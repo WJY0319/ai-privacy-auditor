@@ -1,0 +1,25 @@
+name: Reproduce a problem · 报告问题
+description: Share a minimal example without real audit data. 请使用脱敏样例。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Public form. Do not upload reports, private URLs, original PDFs, credentials or personal data. 公开反馈，请勿提交真实报告或敏感信息。"
+  - type: input
+    id: environment
+    attributes:
+      label: Version, OS, Python and browser · 版本与环境
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps using the demo or synthetic data · 使用模拟数据复现
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed results · 预期与实际结果
+    validations:
+      required: true

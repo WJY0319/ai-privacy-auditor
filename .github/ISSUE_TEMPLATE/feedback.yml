@@ -1,0 +1,15 @@
+name: Suggest an improvement · 改进建议
+description: Tell us about your workflow or propose a new rule. 分享使用场景或建议。
+title: "[Feedback] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What were you trying to review? · 想解决什么问题？
+      description: Public form. Use fictional examples only. 请勿附真实报告、文件或个人信息。
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Proposed change and public sources · 具体建议与公开依据

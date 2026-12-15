@@ -4,7 +4,7 @@ import asyncio
 from .decision import gate, INSTRUCTION
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 from playwright.async_api import Error
@@ -12,10 +12,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import httpx
 from .scan import scan
+from .pdf import MAX_BYTES, document_report
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret
 
-app = FastAPI(title="AI Privacy Auditor", version="0.9.0")
+app = FastAPI(title="AI Privacy Auditor", version="1.0.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 slot = asyncio.Lock()
 
@@ -45,10 +46,7 @@ async def audit(data: Input):
     async with slot:
         try:
             result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language, data.policy_url.strip()), 65)
-            result["legal_review"] = review(result["policy"], data.jurisdictions)
-            result["version"] = "0.9.0"
-            result["comparison"] = compare(result)
-            return result
+            return finish(result, data.jurisdictions)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except (Error, TimeoutError):
@@ -70,3 +68,30 @@ async def interpret_quote(passage: Passage):
         return gate(passage, await interpret(passage, MODEL))
     except (ValueError, KeyError, TypeError, httpx.HTTPError):
         raise HTTPException(502, "模型不可用或引用无法核对，已保留原始证据")
+
+def finish(result, jurisdictions):
+    result["legal_review"] = review(result["policy"], jurisdictions)
+    result["version"] = app.version
+    result["comparison"] = compare(result)
+    return result
+
+
+@app.post("/pdf")
+async def pdf(request: Request, regions: str = Query("AU,EU,CN", max_length=8)):
+    selected = regions.split(",") if regions else []
+    if set(selected) - {"AU", "EU", "CN"}:
+        raise HTTPException(422, "regions")
+    if request.headers.get("content-type") != "application/pdf":
+        raise HTTPException(415, "invalid")
+    if slot.locked():
+        raise HTTPException(429, "busy")
+    async with slot:
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > MAX_BYTES:
+                raise HTTPException(413, "size")
+            data.extend(chunk)
+        try:
+            return finish(await document_report(bytes(data)), selected)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))

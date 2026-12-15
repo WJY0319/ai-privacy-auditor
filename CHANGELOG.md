@@ -1,5 +1,12 @@
 # Community release notes
 
+## 1.0.0
+
+- Review local text PDFs with page and line references, blank-page warnings and optional original-file replay.
+- Navigate report sections, print compact summaries and use the bilingual public feedback forms.
+- Expand the service directory to 20 exact hosts while retaining the earlier catalog for replay.
+- Set up and start the local service on macOS with `bash Start.command`.
+
 ## 0.9.0
 
 - Prefer general privacy notices over specialist notices. Support an optional policy URL and mark the selection method.

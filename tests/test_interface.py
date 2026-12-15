@@ -27,7 +27,7 @@ class Interface(unittest.TestCase):
                 self.assertTrue(server.started)
                 with sync_playwright() as pw:
                     browser = pw.chromium.launch(channel='chrome', chromium_sandbox=True)
-                    page = browser.new_page(locale='en-US', viewport={'width': 1120, 'height': 963})
+                    page = browser.new_page(locale='en-US', viewport={'width': 1120, 'height': 1010})
                     audits, errors = [], []
                     page.on('pageerror', lambda exc: errors.append(str(exc)))
                     page.on('request', lambda req: audits.append(req.url) if req.url.endswith('/audit') else None)
@@ -42,7 +42,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text())
-                    self.assertEqual(data['version'], '0.9.0')
+                    self.assertEqual(data['version'], '1.0.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('证据对照', page.locator('#report').inner_text())
@@ -55,6 +55,26 @@ class Interface(unittest.TestCase):
                     page.locator('.finding').first.wait_for(timeout=55000)
                     self.assertIn('180天', page.locator('.raw').inner_text())
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    fixture = browser.new_page()
+                    fixture.set_content('<p>We use cookies.</p><div style="break-before:page">We retain data for 30 days.</div>')
+                    pdf = fixture.pdf()
+                    page.locator('#doc').click()
+                    page.locator('#file').set_input_files(dict(name='private.pdf', mimeType='application/pdf', buffer=pdf))
+                    page.locator('#start').click()
+                    page.locator('#quotes').wait_for()
+                    self.assertIn('第 2 页', page.locator('#quotes').inner_text())
+                    self.assertEqual(page.locator('#services').count(), 0)
+                    self.assertEqual(len(audits), 2)
+                    page.locator('#lang').click()
+                    self.assertIn('Page 2', page.locator('#quotes').inner_text())
+                    with page.expect_download() as download:
+                        page.get_by_text('Download JSON').click()
+                    doc = json.loads(Path(download.value.path()).read_text())
+                    self.assertEqual(doc['policy']['pages'], 2)
+                    self.assertNotIn('private.pdf', str(doc))
+                    if os.getenv('AUDITOR_PRINT'):
+                        page.set_viewport_size({'width':1120,'height':1010})
+                        page.pdf(path=os.environ['AUDITOR_PRINT'], prefer_css_page_size=True)
                     self.assertFalse(errors, errors)
                     browser.close()
             finally:

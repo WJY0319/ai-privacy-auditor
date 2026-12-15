@@ -1,11 +1,19 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 0.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+
+## Review a PDF without visiting a website
+
+Choose **Local PDF** and pick a trusted, searchable PDF. The local service reads the text in a temporary process. It does not store the file or put its name in the report. The report uses physical page numbers and extracted line numbers. Check the original for tables, reading order and pages without text. Limits are 10 MiB, 100 pages and 50,000 analysed characters. Encrypted PDFs and OCR are unsupported. Download a linked PDF yourself before using this mode.
+
+To check the page mapping and file hash, run `.venv/bin/python -m auditor.replay reports/privacy-report.json --pdf original.pdf`. Keep both files private. JSON includes extracted text.
+
+[Report a bug or suggest a change](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose) with a synthetic example. Do not post real reports, files or private URLs.
 
 ## Reliability checks
 
@@ -23,7 +31,9 @@ Zero flagged discrepancies does not establish compliance. The demo uses simulate
 
 ## Quick start on macOS
 
-Install Python 3.13 and Google Chrome. Download and extract the [latest release](https://github.com/WJY0319/ai-privacy-auditor/releases/latest), then run the following in the project directory.
+Install Python 3.13. Website reviews and the demo also require Chrome. Download and extract the [latest release](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). From the extracted folder, run `bash Start.command` to set up the private environment and start the server. Use `bash Start.command --check` for setup only. The first installation needs network access. Stop with Control+C.
+
+For manual installation run the following instead.
 
 ```sh
 python3 -m venv .venv
@@ -49,11 +59,17 @@ Replay checks internal consistency. It cannot authenticate the original visit. J
 
 ## 中文说明
 
+**Mac 快速启动**　安装 Python 3.13，网站观测和示例另需 Chrome。解压源码后在目录执行 `bash Start.command`，首次联网安装依赖。浏览器打开 [本机页面](http://127.0.0.1:8769)。按 Control+C 停止服务。
+
+**本地 PDF**　选择可信、可搜索的 PDF 文件，无须网站网址。只在本机处理，不保存原文件。上限 10 MiB、100 页，最多分析 5 万字符。暂不支持加密文档或扫描识别。页码依照 PDF 物理页序，跨栏或表格需核对原文。网上的 PDF 请先自行下载。报告包含提取正文，请勿公开真实文件或报告。
+
+[反馈问题或改进建议](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose)，请使用虚构示例。
+
 自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](docs/validation-v0.9.md)。
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.9 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.0 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -114,7 +130,7 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 ## v0.4 第三方服务识别
 
-[服务目录](auditor/services.py) 包含 10 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
+[服务目录](auditor/services.py) 包含 20 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
 
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 

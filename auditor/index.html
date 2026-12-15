@@ -21,7 +21,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  section{padding:3mm 0;margin:2mm 0;border-radius:0;border-top:1px solid #688c85;break-inside:avoid}
  .summary{background:white;color:#153f3b}.finding,.service{padding:2mm 0}
  pre{margin:1.5mm 0;white-space:pre-wrap}section a{padding:0;margin:0;font-size:9pt;border:none}
- .law{break-before:page}#status{margin:2mm 0}.detail{break-inside:auto}
+ .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media screen{
  body{max-width:950px;margin:36px auto 70px;background:#f1f5f3;color:#143b34;line-height:1.52}
@@ -44,16 +44,29 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  @media(max-width:560px){body{margin-top:15px}form,section{padding:15px}.metrics div{padding:0 10px;font-size:12px}header b{letter-spacing:1px}fieldset label{display:block}}
 }
 @media print{.metrics{display:none}.badge{margin-left:1em}}
-details{margin-bottom:16px}summary{cursor:pointer;color:#075c50}</style>
-<header><b>AI PRIVACY AUDITOR　/　v0.9</b><button id="lang" type="button"></button></header>
+details{margin-bottom:16px}summary{cursor:pointer;color:#075c50}
+.modes{display:flex;gap:6px;margin-bottom:20px;border-bottom:1px solid #d5e5df}
+.modes button{background:transparent;border:none;color:#49655f;border-radius:0;margin:0}
+.modes button[aria-pressed=true]{border-bottom:3px solid #087261;color:#075c50;font-weight:700}
+#upload{margin-bottom:18px}input[type=file]{border:1px dashed #61a397;padding:16px;background:#f4faf7}
+#fileHint{color:#48645e}#file::file-selector-button{padding:8px;border:0;background:#d6efe5;color:#075c50;border-radius:6px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}nav a{font-size:14px;padding:6px 10px;margin:0}
+section{scroll-margin-top:18px}section:target{outline:2px solid #61a397}
+footer{margin:32px 0}footer a{font-size:14px;background:none;border:none;padding:0;text-decoration:underline}
+@media print{nav,footer,#intro,.modes{display:none!important}.metrics{display:flex;gap:8mm;font-size:10pt;margin-top:4mm}.metrics strong{margin-right:2mm}#report section{box-shadow:none}#report .detail{break-inside:auto}}
+</style>
+<header><b>AI PRIVACY AUDITOR　/　v1.0</b><button id="lang" type="button"></button></header>
 <h1 id="title"></h1><div id="intro"></div>
 <form id="form">
-<label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
-<details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details>
+<div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
+<div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
+<div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details></div>
 <fieldset><legend id="legend"></legend>
 <label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
 <label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
 <label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
 <button id="start"></button><button type="button" id="demo"></button></form>
 <p id="status" role="status"></p><div id="report"></div>
+<footer><a id="feedback" href="https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose" target="_blank" rel="noopener noreferrer"></a></footer>
 <script src="/ui.js"></script></html>

@@ -1,5 +1,6 @@
 """Compare a saved report against the local rules without visiting the site."""
 import argparse
+import asyncio
 import json
 from pathlib import Path
 
@@ -12,18 +13,26 @@ from .frameworks import review
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--pdf", type=Path, help="Verify original file, page map and extracted text")
     args = parser.parse_args()
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
         if "services" in report:
-            if classify(report["third_party_attempts"]) != report["services"]:
+            if classify(report["third_party_attempts"], report["services"]["version"]) != report["services"]:
                 parser.error("第三方服务分类无法复现")
             print("第三方服务分类与请求记录一致。")
-        if "comparison" in report or report.get("version") in ("0.7.0", "0.8.0", "0.9.0"):
+        if "comparison" in report or report.get("version") in ("0.7.0", "0.8.0", "0.9.0", "1.0.0"):
             if report["comparison"] != compare(report):
                 parser.error("交叉分析无法复现")
             print("交叉分析与证据一致。")
         policy = report["policy"]
+        if args.pdf:
+            from .pdf import read_pdf, MAX_BYTES
+            with args.pdf.open("rb") as source:
+                original = asyncio.run(read_pdf(source.read(MAX_BYTES + 1)))
+            if original != policy:
+                parser.error("PDF 原件或页码与报告不一致")
+            print("PDF 原件摘要、页码和正文一致。")
         if "legal_review" in report:
             saved = report["legal_review"]
             if saved != review(policy, [g["code"] for g in saved["groups"]]):
