@@ -44,11 +44,12 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  @media(max-width:560px){body{margin-top:15px}form,section{padding:15px}.metrics div{padding:0 10px;font-size:12px}header b{letter-spacing:1px}fieldset label{display:block}}
 }
 @media print{.metrics{display:none}.badge{margin-left:1em}}
-</style>
-<header><b>AI PRIVACY AUDITOR　/　v0.8</b><button id="lang" type="button"></button></header>
+details{margin-bottom:16px}summary{cursor:pointer;color:#075c50}</style>
+<header><b>AI PRIVACY AUDITOR　/　v0.9</b><button id="lang" type="button"></button></header>
 <h1 id="title"></h1><div id="intro"></div>
 <form id="form">
 <label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details>
 <fieldset><legend id="legend"></legend>
 <label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
 <label><input type="checkbox" checked value="EU"><span id="EU"></span></label>

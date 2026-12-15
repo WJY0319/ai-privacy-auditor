@@ -1,11 +1,15 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 0.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 0.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+
+## Reliability checks
+
+If discovery stops at an overview, enter a trusted official notice under **Specify a policy URL**. Review the displayed source and any appended collapsed sections. Local model suggestions are withheld when wording and model output conflict. [Read the field checks and bilingual benchmark](docs/validation-v0.9.md).
 
 ## What the demo shows
 
@@ -45,9 +49,11 @@ Replay checks internal consistency. It cannot authenticate the original visit. J
 
 ## 中文说明
 
+自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](docs/validation-v0.9.md)。
+
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.8 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.9 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 

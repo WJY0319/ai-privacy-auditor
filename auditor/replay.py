@@ -19,7 +19,7 @@ def main():
             if classify(report["third_party_attempts"]) != report["services"]:
                 parser.error("第三方服务分类无法复现")
             print("第三方服务分类与请求记录一致。")
-        if "comparison" in report or report.get("version") in ("0.7.0", "0.8.0"):
+        if "comparison" in report or report.get("version") in ("0.7.0", "0.8.0", "0.9.0"):
             if report["comparison"] != compare(report):
                 parser.error("交叉分析无法复现")
             print("交叉分析与证据一致。")

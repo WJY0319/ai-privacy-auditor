@@ -3,6 +3,8 @@ import asyncio
 import json
 import sys
 import time
+from .fresh import FRESH
+from auditor.decision import decision
 from auditor.local_ai import Passage, interpret
 
 CASES = [
@@ -42,10 +44,12 @@ async def run(model, cases):
             out = await interpret(Passage(topic=topic, quote=quote), model)
         except Exception as exc:
             out = dict(stance="rejected", error=type(exc).__name__)
+        out["decision"] = decision(topic, quote, out["stance"]) if "evidence" in out else "error"
         print(json.dumps(dict(topic=topic, quote=quote, expected=expected,
                               seconds=round(time.monotonic()-start, 2), **out),
                          ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
-    asyncio.run(run(sys.argv[1], HOLDOUT if "--holdout" in sys.argv else CASES))
+    cases = FRESH if "--fresh" in sys.argv else HOLDOUT if "--holdout" in sys.argv else CASES
+    asyncio.run(run(sys.argv[1], cases))

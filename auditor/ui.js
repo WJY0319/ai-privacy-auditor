@@ -60,6 +60,8 @@ function render() {
     lang:t('中文','English'), title:t('Website privacy review','网站隐私证据报告'),
     intro:t('One visit · No consent clicks · Local analysis','单次访问 · 不点击同意 · 本地分析') +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
+    manual:t('Specify a policy URL (optional)','指定隐私政策网址（可选）'),
+    policyHint:t('Only use an authorised official page. This replaces automatic discovery.','仅填写获授权的官方页面，将替代自动查找。'),
     address:t('Public URL you have permission to review','获授权的公开网址'),
     legend:t('Review checklists (optional)','复核法域（可选）'),
     AU:t('Australia · APPs','澳大利亚 APPs'), EU:t('EU · GDPR','欧盟 GDPR'),
@@ -94,6 +96,10 @@ function render() {
   const detail = block(t('Evidence comparison','证据对照'),
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. Only simple denials are detected.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
+  if (p.collapsed_sections) add(detail,'p',t(
+    'Collapsed sections: '+p.collapsed_sections+'. Appended from line '+p.collapsed_start_line+' before truncation. Verify each heading on the source page.',
+    '已读取 '+p.collapsed_sections+' 个折叠区域，截断前从第 '+p.collapsed_start_line+' 行追加。请回原页核实章节归属。'))
+  if (p.selection === 'manual') add(detail,'p',t('Manually selected policy. Check its scope and region.','使用手动指定的政策，请核实适用范围和地区。'))
   if (p.status === '正文较短，可能仅为简介') add(detail,'strong',label(p.status),'alert')
   if (!rows.length) add(detail,'p',t('No comparable observations or retention statements.','没有可对照的观测或保留声明。'))
   for (const item of rows) {
@@ -163,6 +169,16 @@ function modelButton(box,topic,quote) {
         note.textContent = t('Check this passage manually. It may contain instructions or exceed input limits.','请人工复核，摘录可能含指令或超出输入限制。')
         return
       }
+      if (r.ok && result.decision !== 'suggest') {
+        const reasons = {
+          unclear:t('Model is uncertain','模型无法确定'),
+          mixed:t('Mixed statements','存在转折或双重否定'),
+          conflict:t('Model and wording rules disagree','模型与用词规则不一致'),
+          topic:t('Topic not verified','主题关联不足')
+        }
+        note.textContent = t('Manual review needed · ','转人工复核 · ') + (reasons[result.decision] || t('Insufficient evidence','证据不足'))
+        return
+      }
       note.textContent = r.ok ? [t('AI suggestion (excluded from report)','AI 建议（不计入报告）'),result.model,label(result.stance),result.evidence].join(' · ') :
         t('Model unavailable or citation could not be verified.','模型不可用或引用无法核对')
     } catch { note.textContent = t('Local model request failed.','模型调用失败') }
@@ -175,7 +191,7 @@ async function run(demo) {
   error = 0
   current = null
   if (download) URL.revokeObjectURL(download)
-  const data = {demo,demo_language:t('en','zh'),url:demo?'':el('url').value,
+  const data = {demo,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
     jurisdictions:Array.from(document.querySelectorAll('fieldset input:checked'),x=>x.value)}
   const controls = document.querySelectorAll('form input,form button')
   controls.forEach(x=>x.disabled=true)

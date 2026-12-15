@@ -1,3 +1,4 @@
+from pathlib import Path
 import asyncio
 import ipaddress
 from .policy import analyze
@@ -54,12 +55,29 @@ EN_POLICY = """<main>Privacy notice<br>We use cookies to remember your theme.
 <img src="https://policy.example.net/logo">"""
 
 
-async def scan(url, demo=False, demo_language="zh"):
+BODY_SCRIPT = Path(__file__).with_name("body.js").read_text()
+
+
+async def extract_body(page):
+    parts = await page.evaluate(BODY_SCRIPT)
+    text = parts["visible"]
+    first = None
+    if parts["sections"]:
+        first = len(text.splitlines()) + 1
+        text = "\n".join(filter(None, [text, *parts["sections"]]))
+    return text, first, len(parts["sections"])
+
+
+async def scan(url, demo=False, demo_language="zh", policy_url=""):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
     elif not await public(url):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
+    if demo:
+        policy_url = ""
+    if policy_url and not await public(policy_url):
+        raise ValueError("请使用公开的 HTTP(S) 政策网址。")
     counts = Counter()
     notes = []
     started = datetime.now(timezone.utc).isoformat()
@@ -102,7 +120,7 @@ async def scan(url, demo=False, demo_language="zh"):
                 raise ValueError("无法确定最终站点。")
             cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                        for c in await ctx.cookies()]
-            link, index = await discover(page, host)
+            link, index = (policy_url, False) if policy_url else await discover(page, host)
             await ctx.close()
             base = site(host)
             requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
@@ -119,19 +137,18 @@ async def scan(url, demo=False, demo_language="zh"):
                         if not link:
                             raise ValueError("政策目录中未发现隐私声明")
                     _, p = await visit(link)
-                    main = p.locator("main, article").first
-                    node = main if await main.count() else p.locator("body")
-                    body = (await node.inner_text()).strip()
+                    body, first, count = await extract_body(p)
                     src = urlsplit(p.url)
                     status = "未提取到正文"
                     if body:
                         status = "正文较短，可能仅为简介" if len(body) < 650 and not demo else "候选正文待核对"
-                    policy = dict(status=status,
+                    policy = dict(status=status, collapsed_sections=count, collapsed_start_line=first,
                                   source=src._replace(query="", fragment="").geturl(),
                                   text=body[:50000], truncated=len(body)>50000,
                                   **analyze(body[:50000]))
                 except (ValueError, Error):
                     policy = {"status": "候选页读取失败或被拦截"}
+            policy["selection"] = "manual" if policy_url else ("directory" if index else "automatic")
             if requests or cookies:
                 notes.append("请对照摘录核实服务提供方和用途。关键词命中也可能出现在否定句中。")
             return dict(demo=demo, started_utc=started, final_host=host,

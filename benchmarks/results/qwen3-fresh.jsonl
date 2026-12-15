@@ -1,0 +1,32 @@
+{"topic": "访问分析", "quote": "我们使用访问分析来改进页面布局。", "expected": "肯定", "seconds": 3.61, "model": "qwen3:4b", "stance": "肯定", "evidence": "我们使用访问分析来改进页面布局。", "decision": "suggest"}
+{"topic": "Cookie", "quote": "这个网页通过 Cookie 记住主题。", "expected": "肯定", "seconds": 0.78, "model": "qwen3:4b", "stance": "有条件", "evidence": "这个网页通过 Cookie 记住主题。", "decision": "conflict"}
+{"topic": "共享", "quote": "联系方式将提供给履约合作伙伴。", "expected": "肯定", "seconds": 0.71, "model": "qwen3:4b", "stance": "肯定", "evidence": "联系方式将提供给履约合作伙伴。", "decision": "suggest"}
+{"topic": "数据保留", "quote": "交易流水保留两年。", "expected": "肯定", "seconds": 0.7, "model": "qwen3:4b", "stance": "肯定", "evidence": "交易流水保留两年。", "decision": "suggest"}
+{"topic": "广告与衡量", "quote": "本服务从不展示个性化广告。", "expected": "否定", "seconds": 0.78, "model": "qwen3:4b", "stance": "肯定", "evidence": "本服务从不展示个性化广告。", "decision": "conflict"}
+{"topic": "Cookie", "quote": "本页面不会设置 Cookie。", "expected": "否定", "seconds": 0.69, "model": "qwen3:4b", "stance": "否定", "evidence": "本页面不会设置 Cookie。", "decision": "suggest"}
+{"topic": "共享", "quote": "您的地址绝不会被分享给推广人员。", "expected": "否定", "seconds": 0.82, "model": "qwen3:4b", "stance": "肯定", "evidence": "您的地址绝不会被分享给推广人员。", "decision": "conflict"}
+{"topic": "访问分析", "quote": "网站未启用流量统计。", "expected": "否定", "seconds": 0.71, "model": "qwen3:4b", "stance": "否定", "evidence": "网站未启用流量统计。", "decision": "suggest"}
+{"topic": "Cookie", "quote": "除非您主动开启，否则我们不会写入 Cookie。", "expected": "有条件", "seconds": 0.96, "model": "qwen3:4b", "stance": "有条件", "evidence": "除非您主动开启，否则我们不会写入 Cookie。", "decision": "suggest"}
+{"topic": "共享", "quote": "我们仅在法律要求时披露资料。", "expected": "有条件", "seconds": 0.78, "model": "qwen3:4b", "stance": "有条件", "evidence": "我们仅在法律要求时披露资料。", "decision": "suggest"}
+{"topic": "数据保留", "quote": "如果发生争议，我们保留日志至争议解决。", "expected": "有条件", "seconds": 0.83, "model": "qwen3:4b", "stance": "有条件", "evidence": "如果发生争议，我们保留日志至争议解决。", "decision": "suggest"}
+{"topic": "访问分析", "quote": "取得同意后，我们将使用访问分析。", "expected": "有条件", "seconds": 0.74, "model": "qwen3:4b", "stance": "有条件", "evidence": "取得同意后，我们将使用访问分析。", "decision": "suggest"}
+{"topic": "共享", "quote": "请更新您账户中的电话号码。", "expected": "不明确", "seconds": 0.77, "model": "qwen3:4b", "stance": "不明确", "evidence": "请更新您账户中的电话号码。", "decision": "unclear"}
+{"topic": "Cookie", "quote": "服务由多家厂商共同提供。", "expected": "不明确", "seconds": 0.78, "model": "qwen3:4b", "stance": "不明确", "evidence": "服务由多家厂商共同提供。", "decision": "unclear"}
+{"topic": "数据保留", "quote": "您可以修改界面语言。", "expected": "不明确", "seconds": 0.69, "model": "qwen3:4b", "stance": "不明确", "evidence": "您可以修改界面语言。", "decision": "unclear"}
+{"topic": "广告与衡量", "quote": "设备信息用于识别异常登录。", "expected": "不明确", "seconds": 0.74, "model": "qwen3:4b", "stance": "不明确", "evidence": "设备信息用于识别异常登录。", "decision": "unclear"}
+{"topic": "共享", "quote": "We disclose addresses to couriers.", "expected": "肯定", "seconds": 0.71, "model": "qwen3:4b", "stance": "肯定", "evidence": "We disclose addresses to couriers.", "decision": "suggest"}
+{"topic": "Cookie", "quote": "Cookies remember which currency you picked.", "expected": "肯定", "seconds": 0.72, "model": "qwen3:4b", "stance": "肯定", "evidence": "Cookies remember which currency you picked.", "decision": "suggest"}
+{"topic": "数据保留", "quote": "Backups are retained for thirty days.", "expected": "肯定", "seconds": 0.7, "model": "qwen3:4b", "stance": "肯定", "evidence": "Backups are retained for thirty days.", "decision": "suggest"}
+{"topic": "访问分析", "quote": "We rely on analytics for performance reports.", "expected": "肯定", "seconds": 0.73, "model": "qwen3:4b", "stance": "肯定", "evidence": "We rely on analytics for performance reports.", "decision": "suggest"}
+{"topic": "共享", "quote": "We never share records with sponsors.", "expected": "否定", "seconds": 0.73, "model": "qwen3:4b", "stance": "否定", "evidence": "We never share records with sponsors.", "decision": "suggest"}
+{"topic": "Cookie", "quote": "Our help centre sets no cookies.", "expected": "否定", "seconds": 0.71, "model": "qwen3:4b", "stance": "否定", "evidence": "Our help centre sets no cookies.", "decision": "suggest"}
+{"topic": "数据保留", "quote": "We do not retain uploaded images.", "expected": "否定", "seconds": 0.72, "model": "qwen3:4b", "stance": "否定", "evidence": "We do not retain uploaded images.", "decision": "suggest"}
+{"topic": "访问分析", "quote": "Analytics is not enabled on this page.", "expected": "否定", "seconds": 0.73, "model": "qwen3:4b", "stance": "否定", "evidence": "Analytics is not enabled on this page.", "decision": "suggest"}
+{"topic": "广告与衡量", "quote": "We show advertising only if you agree.", "expected": "有条件", "seconds": 0.72, "model": "qwen3:4b", "stance": "有条件", "evidence": "We show advertising only if you agree.", "decision": "suggest"}
+{"topic": "Cookie", "quote": "We set cookies once you opt in.", "expected": "有条件", "seconds": 0.71, "model": "qwen3:4b", "stance": "有条件", "evidence": "We set cookies once you opt in.", "decision": "suggest"}
+{"topic": "共享", "quote": "We share contact details with your consent.", "expected": "有条件", "seconds": 0.72, "model": "qwen3:4b", "stance": "肯定", "evidence": "We share contact details with your consent.", "decision": "conflict"}
+{"topic": "数据保留", "quote": "Unless a court requires it, we never retain messages.", "expected": "有条件", "seconds": 0.83, "model": "qwen3:4b", "stance": "有条件", "evidence": "Unless a court requires it, we never retain messages.", "decision": "suggest"}
+{"topic": "共享", "quote": "The newsletter is published weekly.", "expected": "不明确", "seconds": 0.68, "model": "qwen3:4b", "stance": "不明确", "evidence": "The newsletter is published weekly.", "decision": "unclear"}
+{"topic": "Cookie", "quote": "The map shows nearby stores.", "expected": "不明确", "seconds": 0.68, "model": "qwen3:4b", "stance": "不明确", "evidence": "The map shows nearby stores.", "decision": "unclear"}
+{"topic": "访问分析", "quote": "Our support desk can reset your login.", "expected": "不明确", "seconds": 0.72, "model": "qwen3:4b", "stance": "不明确", "evidence": "Our support desk can reset your login.", "decision": "unclear"}
+{"topic": "数据保留", "quote": "Invoices are sent by email.", "expected": "不明确", "seconds": 0.73, "model": "qwen3:4b", "stance": "不明确", "evidence": "Invoices are sent by email.", "decision": "unclear"}

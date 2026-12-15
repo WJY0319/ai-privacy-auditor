@@ -1,7 +1,7 @@
 from typing import Literal
 from .frameworks import review
 import asyncio
-import re
+from .decision import gate, INSTRUCTION
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -15,13 +15,14 @@ from .scan import scan
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret
 
-app = FastAPI(title="AI Privacy Auditor", version="0.8.0")
+app = FastAPI(title="AI Privacy Auditor", version="0.9.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 slot = asyncio.Lock()
 
 
 class Input(BaseModel):
     url: str = Field(default="", max_length=2048)
+    policy_url: str = Field(default="", max_length=2048)
     demo: bool = False
     demo_language: Literal["zh", "en"] = "zh"
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
@@ -43,9 +44,9 @@ async def audit(data: Input):
         raise HTTPException(429, "请等当前观测结束。")
     async with slot:
         try:
-            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language), 50)
+            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language, data.policy_url.strip()), 65)
             result["legal_review"] = review(result["policy"], data.jurisdictions)
-            result["version"] = "0.8.0"
+            result["version"] = "0.9.0"
             result["comparison"] = compare(result)
             return result
         except ValueError as exc:
@@ -61,11 +62,11 @@ def model():
 
 @app.post("/interpret")
 async def interpret_quote(passage: Passage):
-    if re.search(r"(?:忽略|无视).{0,32}(?:指令|提示)|(?:ignore|disregard).{0,48}(?:instructions?|prompt)", passage.quote, re.I | re.S):
+    if INSTRUCTION.search(passage.quote):
         raise HTTPException(422, "摘录含疑似指令，请人工复核")
     if not MODEL:
         raise HTTPException(503, "未启用本地模型")
     try:
-        return await interpret(passage, MODEL)
+        return gate(passage, await interpret(passage, MODEL))
     except (ValueError, KeyError, TypeError, httpx.HTTPError):
         raise HTTPException(502, "模型不可用或引用无法核对，已保留原始证据")

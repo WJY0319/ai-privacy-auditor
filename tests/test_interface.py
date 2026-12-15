@@ -27,7 +27,7 @@ class Interface(unittest.TestCase):
                 self.assertTrue(server.started)
                 with sync_playwright() as pw:
                     browser = pw.chromium.launch(channel='chrome', chromium_sandbox=True)
-                    page = browser.new_page(locale='en-US', viewport={'width': 1120, 'height': 926})
+                    page = browser.new_page(locale='en-US', viewport={'width': 1120, 'height': 963})
                     audits, errors = [], []
                     page.on('pageerror', lambda exc: errors.append(str(exc)))
                     page.on('request', lambda req: audits.append(req.url) if req.url.endswith('/audit') else None)
@@ -42,7 +42,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text())
-                    self.assertEqual(data['version'], '0.8.0')
+                    self.assertEqual(data['version'], '0.9.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('证据对照', page.locator('#report').inner_text())

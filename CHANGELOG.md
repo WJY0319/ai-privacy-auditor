@@ -1,5 +1,12 @@
 # Community release notes
 
+## 0.9.0
+
+- Prefer general privacy notices over specialist notices. Support an optional policy URL and mark the selection method.
+- Read already loaded collapsed policy sections without clicking. Record the start line for manual review.
+- Withhold uncertain or conflicting local model suggestions. AI remains off by default.
+- Publish a [32-item bilingual evaluation](docs/validation-v0.9.md) with per-item results and reproducible summaries.
+
 ## 0.8.0
 
 - Switch between English and Chinese while keeping the same evidence and source lines.
