@@ -23,133 +23,36 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  pre{margin:1.5mm 0;white-space:pre-wrap}section a{padding:0;margin:0;font-size:9pt;border:none}
  .law{break-before:page}#status{margin:2mm 0}.detail{break-inside:auto}
 }
+@media screen{
+ body{max-width:950px;margin:36px auto 70px;background:#f1f5f3;color:#143b34;line-height:1.52}
+ form,section{border:1px solid #d7e4df;box-shadow:0 3px 10px #193e3405;padding:24px 28px}
+ button,a{font-size:15px;padding:10px 16px;font-weight:550}
+ button:hover,a:hover{border-color:#097467}button:disabled{opacity:.6;cursor:wait}
+ h1{letter-spacing:-.035em;font-weight:680;margin:20px 0 4px}
+ #intro,#status,legend,section>pre{color:#49655f}#status{font-size:14px}
+ input[type=url]{padding:12px 14px;background:#fbfdfc}
+ .detail>pre{font-size:14px}.finding{padding:13px 0}
+ .finding p{font-size:15px;color:#48645e}.finding p+p{padding-left:12px;border-left:3px solid #96c8bb}
+ .finding strong{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .badge{font-size:13px;font-weight:550;background:#eaf4f0;color:#1a6b57;padding:3px 10px;border-radius:7px}
+ .alert .badge{color:#904809;background:#fff0dc}
+ .metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#123e37;color:white;border-radius:14px;padding:20px 0;margin:18px 0}
+ .metrics div{padding:0 25px;border-left:1px solid #ffffff36;font-size:14px}
+ .metrics div:first-child{border:0}.metrics strong{display:block;font-size:29px;color:#9fedd4}
+ header{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+ #lang{background:white;color:#13574c;font-size:14px;padding:6px 13px}
+ @media(max-width:560px){body{margin-top:15px}form,section{padding:15px}.metrics div{padding:0 10px;font-size:12px}header b{letter-spacing:1px}fieldset label{display:block}}
+}
+@media print{.metrics{display:none}.badge{margin-left:1em}}
 </style>
-<b>AI PRIVACY AUDITOR　/　LOCAL · v0.7</b><h1>网站隐私证据报告</h1>
-单次访问 · 不点击同意 · 本地规则提取 <span id="mode">· AI 关闭</span>
-<form id="form"><label>获授权的公开网址<input type="url" required id="url" placeholder="https://example.com"></label>
-<fieldset><legend>选择复核法域（可多选，取消全部仅看技术证据）</legend>
-<label><input type="checkbox" checked value="AU">澳大利亚 APPs</label>
-<label><input type="checkbox" checked value="EU">欧盟 GDPR</label>
-<label><input type="checkbox" checked value="CN">中国个人信息保护法</label></fieldset>
-<button>开始观测</button><button type="button" id="demo">运行内置示例</button></form>
-<p id="status" role="status">真实访问会向目标站及其资源提供方暴露你的网络地址。</p>
-<div id="report"></div>
-<script>
-const el=id=>document.getElementById(id)
-function block(title,text){
- const s=document.createElement('section'),h=document.createElement('h2'),p=document.createElement('pre')
- h.textContent=title;p.textContent=text||'本次未观测到';s.append(h,p);el('report').append(s)
-}
-const modelReady=fetch('/model').then(r=>r.json()).then(x=>{
- if(x.enabled)el('mode').textContent='· 本地 AI 可选，按摘录启用'
- return x.enabled
-}).catch(()=>false)
-function comparison(d,enabled){
- const rows=d.comparison.rows
- const alerts=rows.filter(x=>x.status.startsWith('潜在')).length
- block('证据对照 · '+rows.length+' 项，'+alerts+' 项潜在差异',
- d.comparison.limits+(d.policy.truncated?' 仅分析前 5 万字符。':'')+'\n'+d.limits)
- const section=el('report').lastElementChild
- section.className='detail'
- if(!rows.length) section.querySelector('pre').prepend('没有可直接对照的观测或保留声明。\n')
- for(const item of rows){
- const box=document.createElement('div');box.className='finding'
- const h=document.createElement('strong')
- h.textContent=item.topic==='未识别'?'服务未识别 · 请核查运营方':item.topic+' · '+item.status
- if(item.status.startsWith('潜在'))h.className='alert'
- const obs=document.createElement('p')
- obs.textContent=item.observed+(item.requests?' · '+item.requests.map(i=>'R'+(i+1)).join('、'):'')
- box.append(h,obs)
- for(const c of item.citations){
- const line=document.createElement('p')
- line.textContent='第 '+c.line+' 行　'+c.quote
- box.append(line)
- if(enabled){
- const btn=document.createElement('button'), note=document.createElement('p')
- btn.textContent='仅将本句交给本机模型复核';note.className='transient'
- btn.onclick=async()=>{
- btn.disabled=true;note.textContent='正在本机复核…'
- try{
- const resp=await fetch('/interpret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:item.topic,quote:c.quote})})
- const result=await resp.json()
- note.textContent=resp.ok?'AI 建议（不计入报告） · '+result.model+' · '+result.stance+' · '+result.evidence:'模型不可用或引用无法核对'
- }catch{note.textContent='模型调用失败'}finally{btn.disabled=false}
- }
- box.append(btn,note)
- }
- }
- section.append(box)
- }
-}
-let previous
-async function run(demo){
- el('report').replaceChildren()
- if(previous)URL.revokeObjectURL(previous)
- el('status').textContent='正在访问并提取证据…'
- const buttons=document.querySelectorAll('button')
- buttons.forEach(b=>b.disabled=true)
- try{
- const r=await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({demo,jurisdictions:Array.from(document.querySelectorAll('fieldset input:checked'),x=>x.value),url:demo?'':el('url').value})})
- const d=await r.json()
- if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'请检查输入')
- const p=d.policy
- el('status').textContent=(demo?'模拟数据 · ':'')+d.final_host+' · '+new Date(d.started_utc).toLocaleString()
- const a=document.createElement('a');a.href=previous=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}))
- a.download='privacy-report.json';a.textContent='下载 JSON 报告';el('report').append(a)
- const printButton=document.createElement('button')
- printButton.textContent='打印 / 另存为 PDF';printButton.onclick=()=>window.print()
- el('report').append(printButton)
- comparison(d,await modelReady)
- const hosts=d.services.hosts
- const known=hosts.filter(h=>h.service).length
- block('第三方服务 · '+known+' / '+hosts.length+' 个主机已识别',
- (demo?'模拟请求，均由本地响应。\n':'')+d.services.limits)
- const panel=el('report').lastElementChild
- for(const h of hosts){
- const row=document.createElement('div')
- row.className='service'
- const label=document.createElement('strong')
- label.textContent=h.service?h.service+' · '+h.category:'未识别 · 需人工核对'
- const detail=document.createElement('div')
- detail.textContent=h.host+' · '+h.request_indices.map(i=>{
- const req=d.third_party_attempts[i];return req.type+' × '+req.count
- }).join('，')
- row.append(label,detail)
- if(h.source){
- const ref=document.createElement('a')
- ref.href=h.source;ref.target='_blank';ref.rel='noopener noreferrer'
- ref.textContent='服务商文档 ↗';row.append(ref)
- }
- panel.append(row)
- }
- block('跨站请求尝试',d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
- block('Cookie 快照',d.cookies.map(x=>x.name+' @ '+x.domain+' · '+(x.cross_site?'跨站':'同站')+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
- if(p.matched_lines && p.text){
- const rows=Object.entries(p.matched_lines).map(([k,n])=>k+'　'+(n?n+' 行命中':'本段文本未匹配'))
- block('复核清单 · 规则 '+p.rules_version,rows.join('\n')+'\n\n每项最多展示 5 条。未匹配不代表政策未披露。命中可能包含否定句。'+(p.truncated?' 仅分析前 5 万字符。':''))
- if(p.matched_lines['数据保留'])block('数据保留 · 待核实','请确认数据类型、期限和起算点。浏览器无法验证服务器实际保存了多久。')
- }
- block('政策摘录 · '+p.status,[p.source,...(p.excerpts||[]).map(x=>'第 '+x.line+' 行〔'+x.topic+'〕 '+x.quote)].filter(Boolean).join('\n')||'没有可用来源')
- if(p.sha256)block('证据索引 · SHA-256',p.sha256+'\n正文及请求明细以 JSON 为准。规则版本 '+p.rules_version+' / 服务目录 '+d.services.version+' / 对照 '+d.comparison.version)
- if(d.legal_review?.groups.length){
- block('法域复核 · '+d.legal_review.version,d.legal_review.scope)
- el('report').lastElementChild.className='law'
- for(const g of d.legal_review.groups){
- const lines=g.checks.map(c=>{
- const nums=[...new Set(c.excerpt_indices.map(i=>p.excerpts[i].line))]
- return c.topic+' · '+c.article+' · '+c.status+(nums.length?'（第 '+nums.join('、')+' 行）':'')+'\n'+c.question
- })
- block(g.name,lines.join('\n\n'))
- const link=document.createElement('a')
- link.href=g.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='查阅官方原文 ↗'
- el('report').lastElementChild.append(link)
- }
- }
- block('人工复核',[...d.review,d.limits].join('\n'))
- if(p.text)block('候选正文'+(p.truncated?'（已截断）':''),p.text)
- if(p.text)el('report').lastElementChild.className='raw'
- }catch(e){el('status').textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}
-}
-el('form').onsubmit=e=>{e.preventDefault();run(false)}
-el('demo').onclick=()=>run(true)
-</script></html>
+<header><b>AI PRIVACY AUDITOR　/　v0.8</b><button id="lang" type="button"></button></header>
+<h1 id="title"></h1><div id="intro"></div>
+<form id="form">
+<label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<fieldset><legend id="legend"></legend>
+<label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
+<label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
+<label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
+<button id="start"></button><button type="button" id="demo"></button></form>
+<p id="status" role="status"></p><div id="report"></div>
+<script src="/ui.js"></script></html>

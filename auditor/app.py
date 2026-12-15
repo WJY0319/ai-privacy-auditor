@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 from playwright.async_api import Error
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -14,7 +14,7 @@ from .scan import scan
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret
 
-app = FastAPI(title="AI Privacy Auditor", version="0.7.0")
+app = FastAPI(title="AI Privacy Auditor", version="0.8.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 slot = asyncio.Lock()
 
@@ -22,6 +22,7 @@ slot = asyncio.Lock()
 class Input(BaseModel):
     url: str = Field(default="", max_length=2048)
     demo: bool = False
+    demo_language: Literal["zh", "en"] = "zh"
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
 
@@ -30,15 +31,20 @@ def home():
     return Path(__file__).with_name("index.html").read_text()
 
 
+@app.get("/ui.js", include_in_schema=False)
+def script():
+    return FileResponse(Path(__file__).with_name("ui.js"), media_type="text/javascript")
+
+
 @app.post("/audit")
 async def audit(data: Input):
     if slot.locked():
         raise HTTPException(429, "请等当前观测结束。")
     async with slot:
         try:
-            result = await asyncio.wait_for(scan(data.url.strip(), data.demo), 50)
+            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language), 50)
             result["legal_review"] = review(result["policy"], data.jurisdictions)
-            result["version"] = "0.7.0"
+            result["version"] = "0.8.0"
             result["comparison"] = compare(result)
             return result
         except ValueError as exc:

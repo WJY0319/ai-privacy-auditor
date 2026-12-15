@@ -46,9 +46,17 @@ async def public(url):
         return False
 
 
-async def scan(url, demo=False):
+EN_POLICY = """<main>Privacy notice<br>We use cookies to remember your theme.
+<br>We may share traffic statistics with third-party analytics providers.
+<br>We retain personal information for 180 days.
+<br>You can withdraw consent or request deletion of personal information.</main>
+<img src="https://policy.example.net/logo">"""
+
+
+async def scan(url, demo=False, demo_language="zh"):
     if demo:
         url = DEMO
+        pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
     elif not await public(url):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
     counts = Counter()
@@ -60,7 +68,7 @@ async def scan(url, demo=False):
         if demo:
             if req.url in PAGES:
                 return await route.fulfill(content_type="text/html; charset=utf-8",
-                                           body=PAGES[req.url])
+                                           body=pages[req.url])
             return await route.fulfill(status=204)
         if req.method in ("GET", "HEAD") and await public(req.url):
             return await route.continue_()

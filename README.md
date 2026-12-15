@@ -1,12 +1,25 @@
 # AI Privacy Auditor
 
-**Community Edition · 0.7.0 · Apache-2.0**
+[![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
+[Community Edition 0.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
-Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. The interface is in Chinese and the rules match English and Chinese text.
+Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
+
+![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+
+## What the demo shows
+
+| Evidence | What to check |
+| --- | --- |
+| A request to an analytics host and a policy reference to traffic statistics | Does the provider actually handle the data described? |
+| A CDN request without a matching phrase | Check the notice manually. The rules may miss other wording. |
+| A statement that data is kept for 180 days | Ask for server-side evidence. The browser cannot verify deletion. |
+
+Zero flagged discrepancies does not establish compliance. The demo uses simulated responses. No API key is required.
 
 ## Quick start on macOS
 
-Install Python 3.13 and Google Chrome. In the repository directory run
+Install Python 3.13 and Google Chrome. Download and extract the [latest release](https://github.com/WJY0319/ai-privacy-auditor/releases/latest), then run the following in the project directory.
 
 ```sh
 python3 -m venv .venv
@@ -14,15 +27,27 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn auditor.app:app --host 127.0.0.1 --port 8769 --no-access-log
 ```
 
-Open [the local app](http://127.0.0.1:8769) and select **运行内置示例** for a simulated visit. The five comparison rows include a retention statement that a browser cannot verify. Export JSON for replay or print a PDF summary. Local model review is optional and off by default.
+Open [the local app](http://127.0.0.1:8769) and select **Run demo** or **运行内置示例** for a simulated visit. The five comparison rows include a retention statement that a browser cannot verify. Export JSON for replay or print a PDF summary. Local model review is optional and off by default.
 
 Only visit trusted sites you have permission to review. Keep the service on loopback. Page scripts execute and real requests expose your network address. Filtering does not guarantee network isolation. A request attempt does not establish tracking, disclosure or a legal violation. Review reports for sensitive text before sharing.
 
 [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Release notes](CHANGELOG.md)
 
+## Reproduce a report
+
+Save the JSON locally under `reports/`. Recalculate the evidence comparison, service labels and checklist using the same version of the rules.
+
+```sh
+.venv/bin/python -m auditor.replay reports/privacy-report.json
+```
+
+Replay checks internal consistency. It cannot authenticate the original visit. JSON retains stable analysis labels in Chinese for compatibility. Only the interface and print view change language.
+
 ## 中文说明
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.7 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
+
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.8 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -99,4 +124,3 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 ## Local review for contributors
 
 Python 3.13 and Google Chrome are required for the tested setup. Follow the commands above, then use the built-in demo. Run `.venv/bin/python -m unittest -v` before contributing. Include a synthetic input, expected result and a counterexample. Remove personal data and secrets from issues. Keep the service on loopback. Do not expose the browser worker as a hosted API.
-
