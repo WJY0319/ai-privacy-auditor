@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.1.0
+
+- Filter findings, expand supporting evidence and search the original policy in the bilingual workspace.
+- Return to the last successful report after an unsuccessful review in the same tab. Printing includes all findings.
+- 中英文工作台支持筛选、展开证据、搜索及定位政策原文。新审计失败后可返回本页上一份报告，打印保留全部发现。
+
 ## 1.0.0
 
 - Review local text PDFs with page and line references, blank-page warnings and optional original-file replay.

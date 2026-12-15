@@ -1,9 +1,11 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.1.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
+
+[Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Download JSON before leaving.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
 
@@ -58,6 +60,8 @@ Save the JSON locally under `reports/`. Recalculate the evidence comparison, ser
 Replay checks internal consistency. It cannot authenticate the original visit. JSON retains stable analysis labels in Chinese for compatibility. Only the interface and print view change language.
 
 ## 中文说明
+
+[查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前请下载 JSON。
 
 **Mac 快速启动**　安装 Python 3.13，网站观测和示例另需 Chrome。解压源码后在目录执行 `bash Start.command`，首次联网安装依赖。浏览器打开 [本机页面](http://127.0.0.1:8769)。按 Control+C 停止服务。
 

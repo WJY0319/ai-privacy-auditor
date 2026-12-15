@@ -23,40 +23,25 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  pre{margin:1.5mm 0;white-space:pre-wrap}section a{padding:0;margin:0;font-size:9pt;border:none}
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
-@media screen{
- body{max-width:950px;margin:36px auto 70px;background:#f1f5f3;color:#143b34;line-height:1.52}
- form,section{border:1px solid #d7e4df;box-shadow:0 3px 10px #193e3405;padding:24px 28px}
- button,a{font-size:15px;padding:10px 16px;font-weight:550}
- button:hover,a:hover{border-color:#097467}button:disabled{opacity:.6;cursor:wait}
- h1{letter-spacing:-.035em;font-weight:680;margin:20px 0 4px}
- #intro,#status,legend,section>pre{color:#49655f}#status{font-size:14px}
- input[type=url]{padding:12px 14px;background:#fbfdfc}
- .detail>pre{font-size:14px}.finding{padding:13px 0}
- .finding p{font-size:15px;color:#48645e}.finding p+p{padding-left:12px;border-left:3px solid #96c8bb}
- .finding strong{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
- .badge{font-size:13px;font-weight:550;background:#eaf4f0;color:#1a6b57;padding:3px 10px;border-radius:7px}
- .alert .badge{color:#904809;background:#fff0dc}
- .metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#123e37;color:white;border-radius:14px;padding:20px 0;margin:18px 0}
- .metrics div{padding:0 25px;border-left:1px solid #ffffff36;font-size:14px}
- .metrics div:first-child{border:0}.metrics strong{display:block;font-size:29px;color:#9fedd4}
- header{display:flex;align-items:center;justify-content:space-between;font-size:13px}
- #lang{background:white;color:#13574c;font-size:14px;padding:6px 13px}
- @media(max-width:560px){body{margin-top:15px}form,section{padding:15px}.metrics div{padding:0 10px;font-size:12px}header b{letter-spacing:1px}fieldset label{display:block}}
+@media print{
+ aside,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
+ .finding[hidden],.finding .extra[hidden]{display:block!important}
+ .finding{padding:2mm 0}.finding p{margin:1mm 0}.badge{margin-left:3mm}
+ .finding .caption{font-weight:bold}.eyebrow{font-size:9pt}section{border:0;border-top:1px solid #779795}
 }
-@media print{.metrics{display:none}.badge{margin-left:1em}}
-details{margin-bottom:16px}summary{cursor:pointer;color:#075c50}
-.modes{display:flex;gap:6px;margin-bottom:20px;border-bottom:1px solid #d5e5df}
-.modes button{background:transparent;border:none;color:#49655f;border-radius:0;margin:0}
-.modes button[aria-pressed=true]{border-bottom:3px solid #087261;color:#075c50;font-weight:700}
-#upload{margin-bottom:18px}input[type=file]{border:1px dashed #61a397;padding:16px;background:#f4faf7}
-#fileHint{color:#48645e}#file::file-selector-button{padding:8px;border:0;background:#d6efe5;color:#075c50;border-radius:6px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}nav a{font-size:14px;padding:6px 10px;margin:0}
-section{scroll-margin-top:18px}section:target{outline:2px solid #61a397}
-footer{margin:32px 0}footer a{font-size:14px;background:none;border:none;padding:0;text-decoration:underline}
-@media print{nav,footer,#intro,.modes{display:none!important}.metrics{display:flex;gap:8mm;font-size:10pt;margin-top:4mm}.metrics strong{margin-right:2mm}#report section{box-shadow:none}#report .detail{break-inside:auto}}
 </style>
-<header><b>AI PRIVACY AUDITOR　/　v1.0</b><button id="lang" type="button"></button></header>
-<h1 id="title"></h1><div id="intro"></div>
+<link rel="stylesheet" href="/workspace.css" media="screen">
+<aside>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.1</small></div>
+<button id="edit" type="button"></button>
+<div class="sideTitle" id="sideTitle"></div>
+<nav id="jump"></nav>
+<div class="sideBottom"><div id="local"></div><a id="feedback" href="https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose" target="_blank" rel="noopener noreferrer"></a></div>
+</aside>
+<main>
+<div class="toolbar"><span id="where"></span><button id="lang" type="button"></button></div>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.1</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <form id="form">
 <div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
 <div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
@@ -68,5 +53,5 @@ footer{margin:32px 0}footer a{font-size:14px;background:none;border:none;padding
 <label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
 <button id="start"></button><button type="button" id="demo"></button></form>
 <p id="status" role="status"></p><div id="report"></div>
-<footer><a id="feedback" href="https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose" target="_blank" rel="noopener noreferrer"></a></footer>
+<div class="hint" id="guide"></div></main>
 <script src="/ui.js"></script></html>

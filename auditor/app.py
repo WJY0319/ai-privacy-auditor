@@ -16,7 +16,7 @@ from .pdf import MAX_BYTES, document_report
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret
 
-app = FastAPI(title="AI Privacy Auditor", version="1.0.0")
+app = FastAPI(title="AI Privacy Auditor", version="1.1.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 slot = asyncio.Lock()
 
@@ -32,6 +32,11 @@ class Input(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 def home():
     return Path(__file__).with_name("index.html").read_text()
+
+
+@app.get("/workspace.css", include_in_schema=False)
+def stylesheet():
+    return FileResponse(Path(__file__).with_name("workspace.css"), media_type="text/css")
 
 
 @app.get("/ui.js", include_in_schema=False)
