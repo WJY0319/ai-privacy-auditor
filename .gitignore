@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.DS_Store
+reports/
+.env
+.env.*
+*.pem
+*.key
+privacy-report*.json
+*.pdf
+.vscode/

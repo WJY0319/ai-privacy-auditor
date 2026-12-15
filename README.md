@@ -1,0 +1,102 @@
+# AI Privacy Auditor
+
+**Community Edition · 0.7.0 · Apache-2.0**
+
+Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. The interface is in Chinese and the rules match English and Chinese text.
+
+## Quick start on macOS
+
+Install Python 3.13 and Google Chrome. In the repository directory run
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-lock.txt
+.venv/bin/python -m uvicorn auditor.app:app --host 127.0.0.1 --port 8769 --no-access-log
+```
+
+Open [the local app](http://127.0.0.1:8769) and select **运行内置示例** for a simulated visit. The five comparison rows include a retention statement that a browser cannot verify. Export JSON for replay or print a PDF summary. Local model review is optional and off by default.
+
+Only visit trusted sites you have permission to review. Keep the service on loopback. Page scripts execute and real requests expose your network address. Filtering does not guarantee network isolation. A request attempt does not establish tracking, disclosure or a legal violation. Review reports for sensitive text before sharing.
+
+[Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Release notes](CHANGELOG.md)
+
+## 中文说明
+
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v0.7 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+
+## 第一次运行
+
+已在 Python 3.13 和 Google Chrome 上验证。进入仓库目录，首次安装执行
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-lock.txt
+```
+
+每次启动执行
+
+```sh
+.venv/bin/python -m uvicorn auditor.app:app --host 127.0.0.1 --port 8769 --no-access-log
+```
+
+打开 [本机页面](http://127.0.0.1:8769)，按 Control+C 停止自己启动的服务。若服务已运行，直接打开页面即可。requirements.txt 列出直接依赖范围，锁定文件记录本次测试环境。
+
+1. 点击「运行内置示例」。浏览器用本地模拟响应加载页面。预期看到 Google Analytics、jsDelivr 和未识别的 metrics.example.org、名为 theme 的 Cookie，以及六条主题摘录。
+2. 对照第 3 行。“可能与第三方分析服务共享访问统计”没有点名该域名。图片请求也无法证明共享了何种数据。将“服务方和用途待核实”作为复核记录。
+3. 下载 JSON，检查 third_party_attempts、cookies、policy.excerpts 和 policy.text。再输入自己管理或有权测试的公开 HTTPS 页面。请勿输入登录、退订、一次性或含密钥的链接。
+
+## 跟着代码走一遍
+
+- [页面](auditor/index.html) 提交 JSON 到 [FastAPI](auditor/app.py) 的 POST /audit。请求体可用 {"demo":true} 或 {"url":"https://example.com"}，也可用 [本机接口文档](http://127.0.0.1:8769/docs) 试验。
+- [scan](auditor/scan.py) 从导航开始记录主页面请求，在 DOMContentLoaded 后等待 1.2 秒，再读取浏览器保留的 Cookie。按最终主机的可注册域比较，包含私有后缀，使用随包提供的后缀表。重定向和失败尝试可能计入，域名差异不等于不同公司。
+- 在新上下文打开首个文字或路径含隐私、隱私或 privacy 的链接。优先取 main 或 article，否则读取 body。最多保留 5 万字符，每个主题最多摘录 5 个命中行，行号基于提取文本。候选可能是设置页，也可能漏掉 PDF、弹窗或动态内容。
+- Cookie 快照不含值，网络汇总不含路径和参数。政策来源去除查询和片段。正文、路径、主机名和 Cookie 名仍可能含敏感信息。服务不主动保存报告，分享前请人工脱敏。
+
+## 使用边界
+
+只在本机单用户使用。真实导航会执行页面脚本并向外部站点发起请求，GET 也可能改变状态。工具不登录、不点击授权、不提交表单。限制常规请求为 GET/HEAD，阻断服务工作线程和 WebSocket，检查公开地址和端口。这会改变部分站点行为。DNS 检查和浏览器连接分离，无法保证网络隔离。不要公开部署、接收他人提交的网址或访问不可信目标。地区、浏览器设置、等待时间和同意状态都会影响结果。
+
+## v0.2 复核与复现
+
+[规则模块](auditor/policy.py) 覆盖 Cookie、第三方、共享、数据保留、删除请求、跨境传输和撤回同意。每个主题每行只计一次。同一行可能匹配多个主题。start 从 0 开始，表示摘录在该行的字符位置。长句可能截断，请对照正文。规则不会判断肯定或否定，也无法核实后台操作。
+
+将新版 JSON 放在项目目录下的 reports/ 内，命名为 privacy-report.json。运行以下命令验证已提取的正文能否重现所有分析字段。需要有成功提取的正文。SHA-256 仅用于比较文本内容，不能证明来源真实性。重新访问站点可能获得不同文本。
+
+```sh
+.venv/bin/python -m auditor.replay reports/privacy-report.json
+```
+
+运行 `.venv/bin/python -m unittest -v` 检查回归。贡献规则时请附正例、反例及脱敏的最小文本。修改规则后更新 VERSION。
+
+## License
+
+Copyright 2026 AI Privacy Auditor contributors
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
+项目允许商业使用、修改与再分发。分发时请遵守许可证第 4 条，包括随附许可证、保留适用声明并标注改动。第三方依赖遵循各自的许可。
+
+## v0.3 多法域人工复核
+
+默认同时展示澳大利亚 APPs、欧盟 GDPR 和中国个人信息保护法。POST /audit 可传入 {"demo":true,"jurisdictions":["AU"]} 单选澳洲，空数组关闭法域模块。适用性需人工确认。当前只覆盖数据保留、共享和跨境传输，不涵盖完整法律要求。规则与官方链接在 auditor/frameworks.py。每次依赖前请复核最新法条、行业规则及例外。
+
+legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts 的从零开始的索引。共享项也引用第三方线索，即使语句否认共享也保留。无正文、文本未匹配和有摘录分开显示。回放比较所选法域生成的清单和文本分析，不验证原始访问真实性或法条时效。
+
+## v0.4 第三方服务识别
+
+[服务目录](auditor/services.py) 包含 10 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
+
+报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
+
+新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
+
+## v0.5–0.7 证据对照、模型复核和导出
+
+- comparison.rows 中 requests 和 cookies 为从零开始的索引。界面从 R1 编号。摘录行号从 1 开始，start 从 0 开始。每个主题最多取前三处。只对简单否定句标记潜在差异，条件、用途和上下文仍需人工判断。未识别服务不猜测用途。保留期限无法由浏览器验证。
+- 复现实验使用 JSON。打印或另存为 PDF 生成便于阅读的摘要，省略完整正文和模型意见。默认示例应有五项对照，无潜在差异。零项差异不等于合规。可用 tests/test_compare.py 查看相反声明和条件性声明的对照样例。
+- 可选 AI 仅用于单句立场分类。默认关闭。若已有 Ollama 和下载好的本地模型，在启动服务的终端设置 AUDITOR_LOCAL_MODEL 为该模型名，再启动。仅在确认模型服务不转发数据时使用。点击具体摘录下的复核按钮后，应用将该句与主题发送给 127.0.0.1:11434/api/chat，不发送整份报告。没有自动脱敏，请只选择不含敏感信息的句子。输出限定四种立场和原文连续片段。校验通过只说明片段存在，不保证理解正确。模型响应未存入报告。当前只用模拟响应验证接口，未验证真实模型效果。
+- 规则回放不会验证报告来源、签名、服务端存储行为或实际法律适用性。请保留生成报告时的代码版本。
+
+## Local review for contributors
+
+Python 3.13 and Google Chrome are required for the tested setup. Follow the commands above, then use the built-in demo. Run `.venv/bin/python -m unittest -v` before contributing. Include a synthetic input, expected result and a counterexample. Remove personal data and secrets from issues. Keep the service on loopback. Do not expose the browser worker as a hosted API.
+

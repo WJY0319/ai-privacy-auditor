@@ -1,0 +1,125 @@
+import asyncio
+import ipaddress
+from .policy import analyze
+from .services import classify
+import socket
+from collections import Counter
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+import tldextract
+from playwright.async_api import async_playwright, Error
+
+extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None,
+                               include_psl_private_domains=True)
+DEMO = "https://shop.example.com/"
+PAGES = {
+    DEMO: """<script>document.cookie='theme=blue; Secure; SameSite=Lax'</script>
+    <script src="https://cdn.jsdelivr.net/demo.js"></script>
+    <img src="https://www.google-analytics.com/demo">
+    <img src="https://metrics.example.org/pixel?id=hidden">
+    <a href="/privacy">隐私政策</a>""",
+    DEMO + "privacy": """<main>隐私政策<br>我们使用 Cookie 保存主题偏好。
+    <br>我们可能与第三方分析服务共享访问统计。<br>我们将保留您的个人信息180天。
+    <br>您可撤回同意，也可申请删除个人信息。</main>
+    <img src="https://policy.example.net/logo">"""
+}
+
+
+def site(host):
+    host = host.lower().strip(".")
+    return extract(host).top_domain_under_public_suffix or host
+
+
+async def public(url):
+    try:
+        u = urlsplit(url)
+        if (u.scheme not in ("http", "https") or not u.hostname or
+                u.username is not None or u.port not in (None, 80, 443)
+                or "\\" in url or any(c.isspace() for c in url)):
+            return False
+        addresses = await asyncio.get_running_loop().getaddrinfo(
+            u.hostname, None, type=socket.SOCK_STREAM)
+        ips = [ipaddress.ip_address(a[4][0]) for a in addresses]
+        return bool(ips) and all(ip.is_global and not ip.is_multicast for ip in ips)
+    except (ValueError, OSError, UnicodeError):
+        return False
+
+
+async def scan(url, demo=False):
+    if demo:
+        url = DEMO
+    elif not await public(url):
+        raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
+    counts = Counter()
+    notes = []
+    started = datetime.now(timezone.utc).isoformat()
+
+    async def guard(route):
+        req = route.request
+        if demo:
+            if req.url in PAGES:
+                return await route.fulfill(content_type="text/html; charset=utf-8",
+                                           body=PAGES[req.url])
+            return await route.fulfill(status=204)
+        if req.method in ("GET", "HEAD") and await public(req.url):
+            return await route.continue_()
+        await route.abort()
+
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(channel="chrome", chromium_sandbox=True)
+        try:
+            async def visit(target, record=False):
+                ctx = await browser.new_context(service_workers="block")
+                await ctx.route("**/*", guard)
+                await ctx.route_web_socket("**/*", lambda ws: ws.close())
+                page = await ctx.new_page()
+                page.set_default_timeout(3500)
+                if record:
+                    def observe(req):
+                        host = urlsplit(req.url).hostname
+                        if host and req.url.startswith(("http:", "https:")):
+                            counts[host, req.resource_type] += 1
+                    page.on("request", observe)
+                response = await page.goto(target, wait_until="domcontentloaded", timeout=15000)
+                if not response or not response.ok:
+                    raise ValueError("页面未返回成功状态。")
+                await page.wait_for_timeout(1200)
+                return ctx, page
+
+            ctx, page = await visit(url, True)
+            host = urlsplit(page.url).hostname
+            if not host:
+                raise ValueError("无法确定最终站点。")
+            cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
+                       for c in await ctx.cookies()]
+            link = await page.locator("a[href]").evaluate_all(r"""links => links.find(
+                a => /^https?:/.test(a.href) && /隐私|隱私|privacy/i.test(
+                a.innerText + ' ' + a.pathname))?.href""")
+            await ctx.close()
+            base = site(host)
+            requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
+                        if site(h) != base]
+            for c in cookies:
+                c["cross_site"] = site(c["domain"]) != base
+            policy = {"status": "未发现候选链接"}
+            if link:
+                try:
+                    _, p = await visit(link)
+                    main = p.locator("main, article").first
+                    node = main if await main.count() else p.locator("body")
+                    body = (await node.inner_text()).strip()
+                    src = urlsplit(p.url)
+                    policy = dict(status="候选正文待核对" if body else "未提取到正文",
+                                  source=src._replace(query="", fragment="").geturl(),
+                                  text=body[:50000], truncated=len(body)>50000,
+                                  **analyze(body[:50000]))
+                except (ValueError, Error):
+                    policy = {"status": "候选页读取失败或被拦截"}
+            if requests or cookies:
+                notes.append("请对照摘录核实服务提供方和用途。关键词命中也可能出现在否定句中。")
+            return dict(demo=demo, started_utc=started, final_host=host,
+                        services=classify(requests), third_party_attempts=requests, cookies=cookies, policy=policy,
+                        review=notes, limits="一次未交互访问。请求可能被拦截或失败，跨站不代表追踪，未观测到也不能证明不存在。不作法律判断。")
+        finally:
+            await browser.close()

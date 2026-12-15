@@ -1,0 +1,47 @@
+"""Compare a saved report against the local rules without visiting the site."""
+import argparse
+import json
+from pathlib import Path
+
+from .policy import analyze
+from .compare import compare
+from .services import classify
+from .frameworks import review
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    args = parser.parse_args()
+    try:
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        if "services" in report:
+            if classify(report["third_party_attempts"]) != report["services"]:
+                parser.error("第三方服务分类无法复现")
+            print("第三方服务分类与请求记录一致。")
+        if "comparison" in report or report.get("version") == "0.7.0":
+            if report["comparison"] != compare(report):
+                parser.error("交叉分析无法复现")
+            print("交叉分析与证据一致。")
+        policy = report["policy"]
+        if "legal_review" in report:
+            saved = report["legal_review"]
+            if saved != review(policy, [g["code"] for g in saved["groups"]]):
+                parser.error("法域清单无法复现")
+        if "services" in report and "text" not in policy and policy.get("status") in (
+                "未发现候选链接", "候选页读取失败或被拦截"):
+            print("没有政策正文，跳过文本分析。")
+            return
+        body = policy["text"]
+        if not isinstance(body, str):
+            raise ValueError
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        parser.error("无法读取报告或报告缺少政策正文")
+    changed = [k for k, v in analyze(body).items() if policy.get(k) != v]
+    if changed:
+        parser.error("以下字段无法复现：" + ", ".join(changed))
+    print("正文摘要、规则版本、命中行数和摘录一致。")
+
+
+if __name__ == "__main__":
+    main()

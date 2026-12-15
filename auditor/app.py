@@ -1,0 +1,62 @@
+from typing import Literal
+from .frameworks import review
+import asyncio
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+from playwright.async_api import Error
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+import httpx
+from .scan import scan
+from .compare import compare
+from .local_ai import MODEL, Passage, interpret
+
+app = FastAPI(title="AI Privacy Auditor", version="0.7.0")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+slot = asyncio.Lock()
+
+
+class Input(BaseModel):
+    url: str = Field(default="", max_length=2048)
+    demo: bool = False
+    jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return Path(__file__).with_name("index.html").read_text()
+
+
+@app.post("/audit")
+async def audit(data: Input):
+    if slot.locked():
+        raise HTTPException(429, "请等当前观测结束。")
+    async with slot:
+        try:
+            result = await asyncio.wait_for(scan(data.url.strip(), data.demo), 50)
+            result["legal_review"] = review(result["policy"], data.jurisdictions)
+            result["version"] = "0.7.0"
+            result["comparison"] = compare(result)
+            return result
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        except (Error, TimeoutError):
+            raise HTTPException(502, "浏览器启动或页面加载失败，请检查 Chrome 和网络。")
+
+
+@app.get("/model")
+def model():
+    return {"enabled": bool(MODEL)}
+
+
+@app.post("/interpret")
+async def interpret_quote(passage: Passage):
+    if not MODEL:
+        raise HTTPException(503, "未启用本地模型")
+    try:
+        return await interpret(passage, MODEL)
+    except (ValueError, KeyError, TypeError, httpx.HTTPError):
+        raise HTTPException(502, "模型不可用或引用无法核对，已保留原始证据")

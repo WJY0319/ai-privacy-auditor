@@ -1,0 +1,68 @@
+"""Join observable evidence to policy sentences, without legal conclusions."""
+import re
+
+TOPICS = {
+    "访问分析": r"Google Analytics|访问统计|访问分析|第三方分析|网站分析|\banalytics\b",
+    "广告与衡量": r"Google Ads|DoubleClick|广告|廣告|\badvertis(?:ing|ements?)\b",
+    "支付组件": r"Stripe|支付|付款|\bpayments?\b",
+    "内容分发": r"jsDelivr|内容分发|\bCDN\b|content delivery",
+    "字体资源": r"Google Fonts|字体|\bfonts?\b",
+    "访问验证": r"Turnstile|验证码|人机验证|captcha",
+    "标签加载": r"Google Tag Manager|标签管理|tag manager",
+    "Cookie": r"\bcookies?\b",
+    "数据保留": r"保留|保存期|留存|retention|\bretain(?:ed|s)?\b",
+}
+DENIAL = re.compile(r"^(?:我们|本站|本网站|本公司)?(?:不会|从不|不|未)(?:使用|设置|投放|加载)|^we (?:do not|don't|never) (?:use|set|load) ", re.I)
+QUALIFIER = re.compile(r"除非|如果|除外|之前|同意|未经|但|仅|除了|必要|而是|之后|待到|时|广告用途|[，,]|for |after |when |until |prior to |(?:unless|except|before|consent|without|only|but|if)\b", re.I)
+
+
+def citations(text, topic):
+    matches = []
+    for number, line in enumerate(text.splitlines(), 1):
+        for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
+            quote = part.group().strip()
+            hit = re.search(TOPICS[topic], quote, re.I)
+            if not hit:
+                continue
+            offset = max(0, hit.start() - 90)
+            denial = bool(DENIAL.search(quote) and not QUALIFIER.search(quote)
+                          and hit.start() < 40 and len(quote) <= 100)
+            matches.append(dict(line=number, start=part.start()+part.group().index(quote)+offset,
+                                quote=quote[offset:hit.end()+100], denial=denial))
+            if len(matches) == 3:
+                return matches
+    return matches
+
+
+def compare(report):
+    policy = report["policy"]
+    text = policy.get("text", "")
+    rows = []
+    for host in report["services"]["hosts"]:
+        topic = host["category"]
+        if topic == "支付页面":
+            topic = "支付组件"
+        rows.append(dict(topic=topic, observed=host["host"], requests=host["request_indices"]))
+    if report["cookies"]:
+        rows.append(dict(topic="Cookie", observed=f'{len(report["cookies"])} 项 Cookie',
+                         cookies=list(range(len(report["cookies"])))))
+    if citations(text, "数据保留"):
+        rows.append(dict(topic="数据保留", observed="浏览器无法观测服务器保存期限"))
+    for row in rows:
+        topic = row["topic"]
+        refs = citations(text, topic) if topic in TOPICS else []
+        if topic == "数据保留":
+            state = "无法验证"
+        elif topic not in TOPICS:
+            state = "服务未识别"
+        elif not text:
+            state = "无可用正文"
+        elif not refs:
+            state = "所分析文本未匹配"
+        elif all(x["denial"] for x in refs):
+            state = "潜在差异，需核实"
+        else:
+            state = "有相关表述"
+        row.update(status=state, citations=refs)
+    return dict(version="0.5.0", rows=rows,
+                limits="同一主题不代表同一服务。请核查声明范围、同意条件与实际请求。每项最多引用前三处，否定识别仅覆盖简单句。")
