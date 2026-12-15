@@ -1,6 +1,7 @@
 from typing import Literal
 from .frameworks import review
 import asyncio
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -60,6 +61,8 @@ def model():
 
 @app.post("/interpret")
 async def interpret_quote(passage: Passage):
+    if re.search(r"(?:忽略|无视).{0,32}(?:指令|提示)|(?:ignore|disregard).{0,48}(?:instructions?|prompt)", passage.quote, re.I | re.S):
+        raise HTTPException(422, "摘录含疑似指令，请人工复核")
     if not MODEL:
         raise HTTPException(503, "未启用本地模型")
     try:

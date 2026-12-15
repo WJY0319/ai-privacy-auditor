@@ -12,7 +12,7 @@ const words = {
   '有相关表述':'Related wording','服务未识别':'Check the provider','无可用正文':'No policy text',
   '所分析文本未匹配':'No text match','潜在差异，需核实':'Potential discrepancy',
   '无法验证':'Cannot verify','有相关摘录':'Related excerpt','候选正文待核对':'Check the source',
-  '未提取到正文':'No text extracted','未发现候选链接':'No policy link found',
+  '正文较短，可能仅为简介':'Short text, possibly an overview only','未提取到正文':'No text extracted','未发现候选链接':'No policy link found',
   '候选页读取失败或被拦截':'Policy page failed or was blocked',
   '肯定':'Affirmative','否定':'Negative','有条件':'Conditional','不明确':'Unclear'
 }
@@ -94,6 +94,7 @@ function render() {
   const detail = block(t('Evidence comparison','证据对照'),
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. Only simple denials are detected.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
+  if (p.status === '正文较短，可能仅为简介') add(detail,'strong',label(p.status),'alert')
   if (!rows.length) add(detail,'p',t('No comparable observations or retention statements.','没有可对照的观测或保留声明。'))
   for (const item of rows) {
     const box = add(detail,'div',null,'finding')
@@ -158,6 +159,10 @@ function modelButton(box,topic,quote) {
     try {
       const r = await fetch('/interpret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,quote})})
       const result = await r.json()
+      if (r.status === 422) {
+        note.textContent = t('Check this passage manually. It may contain instructions or exceed input limits.','请人工复核，摘录可能含指令或超出输入限制。')
+        return
+      }
       note.textContent = r.ok ? [t('AI suggestion (excluded from report)','AI 建议（不计入报告）'),result.model,label(result.stance),result.evidence].join(' · ') :
         t('Model unavailable or citation could not be verified.','模型不可用或引用无法核对')
     } catch { note.textContent = t('Local model request failed.','模型调用失败') }

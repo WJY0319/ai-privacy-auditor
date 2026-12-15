@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 from .policy import analyze
+from .discovery import discover
 from .services import classify
 import socket
 from collections import Counter
@@ -91,7 +92,7 @@ async def scan(url, demo=False, demo_language="zh"):
                     page.on("request", observe)
                 response = await page.goto(target, wait_until="domcontentloaded", timeout=15000)
                 if not response or not response.ok:
-                    raise ValueError("页面未返回成功状态。")
+                    raise ValueError(f"页面未返回成功状态（HTTP {response.status if response else 0}）。")
                 await page.wait_for_timeout(1200)
                 return ctx, page
 
@@ -101,9 +102,7 @@ async def scan(url, demo=False, demo_language="zh"):
                 raise ValueError("无法确定最终站点。")
             cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                        for c in await ctx.cookies()]
-            link = await page.locator("a[href]").evaluate_all(r"""links => links.find(
-                a => /^https?:/.test(a.href) && /隐私|隱私|privacy/i.test(
-                a.innerText + ' ' + a.pathname))?.href""")
+            link, index = await discover(page, host)
             await ctx.close()
             base = site(host)
             requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
@@ -113,12 +112,21 @@ async def scan(url, demo=False, demo_language="zh"):
             policy = {"status": "未发现候选链接"}
             if link:
                 try:
+                    if index:
+                        directory, listing = await visit(link)
+                        link, _ = await discover(listing, host, allow_index=False)
+                        await directory.close()
+                        if not link:
+                            raise ValueError("政策目录中未发现隐私声明")
                     _, p = await visit(link)
                     main = p.locator("main, article").first
                     node = main if await main.count() else p.locator("body")
                     body = (await node.inner_text()).strip()
                     src = urlsplit(p.url)
-                    policy = dict(status="候选正文待核对" if body else "未提取到正文",
+                    status = "未提取到正文"
+                    if body:
+                        status = "正文较短，可能仅为简介" if len(body) < 650 and not demo else "候选正文待核对"
+                    policy = dict(status=status,
                                   source=src._replace(query="", fragment="").geturl(),
                                   text=body[:50000], truncated=len(body)>50000,
                                   **analyze(body[:50000]))
