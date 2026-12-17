@@ -1,6 +1,7 @@
 """Native loopback launcher. Docker runs Uvicorn directly."""
 import argparse
 import errno
+import os
 import socket
 import threading
 import time
@@ -23,7 +24,7 @@ def check_browser():
         return True
     except (Error, OSError) as exc:
         print("Website scans unavailable. Check Chrome and its sandbox. PDF still works.", flush=True)
-        print(str(exc).splitlines()[0])
+        print(str(exc) if os.getenv("AUDITOR_DIAGNOSTICS") == "1" else str(exc).splitlines()[0])
         return False
 
 

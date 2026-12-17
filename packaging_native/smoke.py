@@ -33,11 +33,17 @@ with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
     shutil.unpack_archive(archive, folder)
     package, = Path(folder).iterdir()
     launcher, = package.glob("Open.*")
-    env = dict(os.environ, HOME=folder, USERPROFILE=folder)
+    env = os.environ.copy()
     for key in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
         env.pop(key, None)
     win = os.name == "nt"
-    env["PATH"] = os.environ["SystemRoot"] + r"\System32" if win else "/usr/bin:/bin"
+    if win:
+        # Chrome uses the real Windows profile and system utilities.
+        env["PATH"] = os.pathsep.join(part for part in env["PATH"].split(os.pathsep)
+                                      if "python" not in part.lower())
+    else:
+        env.update(HOME=folder, PATH="/usr/bin:/bin")
+    env["AUDITOR_DIAGNOSTICS"] = "1"
     cmd = ["cmd.exe", "/d", "/c", launcher.name, "--no-browser"] if win else [str(launcher), "--no-browser"]
     log = Path(folder) / "launch.log"
     with log.open("wb") as out:
