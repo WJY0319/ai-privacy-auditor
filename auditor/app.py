@@ -17,8 +17,9 @@ from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
 from .brief import overview, caution
+from . import __version__
 
-app = FastAPI(title="AI Privacy Auditor", version="1.3.0")
+app = FastAPI(title="AI Privacy Auditor", version=__version__)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(router)
 slot = asyncio.Lock()

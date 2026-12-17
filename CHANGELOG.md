@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.4.0
+
+- Install the privacy-auditor CLI, compare exported reports offline or run an authorized post-deployment visit with a GitHub Action.
+- Set exact host exceptions and three review checks in YAML. Keep full JSON private and publish only aggregate Markdown counts.
+- 新增命令行、GitHub Actions、YAML 规则和离线对比。默认提示变化，严格模式可阻止未经复核的变化通过。
+
 ## 1.3.0
 
 - Save, reopen and delete local SQLite snapshots on demand. Compare extracted policy lines, cross-site hosts and Cookie metadata.

@@ -1,13 +1,17 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.3.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.4.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
 [Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+
+## CLI and GitHub Actions
+
+[Install and run the CLI or add the GitHub Action](docs/automation.md). Use two simulated visits to try all three change checks without contacting a website. The command writes a private JSON report and a count-only Markdown summary. No AI service, account or server is needed.
 
 ## Review a PDF without visiting a website
 
@@ -75,6 +79,8 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 ## 中文说明
 
+[命令行和 GitHub Actions 使用指南](docs/automation.md#中文快速入门) · 可用两次模拟访问体验三类变化检查。无需启动工作台或大模型。完整 JSON 仅供私下复核，Markdown 摘要仅包含统计和提醒类别。
+
 [查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前可选「保存到本机」或下载 JSON。
 
 **体验历史对比**　运行内置示例并保存到本机。新建审计，运行变更版示例并保存。在「本地历史与变化对比」勾选较早记录，点击「对比」。示例保存期限从 180 天变为 90 天。重新打开记录不会再次访问目标网站或调用 AI。
@@ -93,7 +99,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.3 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.4 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 

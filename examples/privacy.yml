@@ -1,0 +1,8 @@
+# Exact hosts only. This list affects new-host alerts, never collection.
+allowed_domains:
+  - cdn.jsdelivr.net
+  - www.google-analytics.com
+checks:
+  new_third_party: true
+  new_cookie: true
+  policy_changed: true

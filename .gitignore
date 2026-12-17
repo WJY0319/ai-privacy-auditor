@@ -9,3 +9,7 @@ reports/
 privacy-report*.json
 *.pdf
 .vscode/
+
+*.egg-info/
+build/
+dist/

@@ -25,3 +25,24 @@ jobs:
         run: google-chrome --version
       - name: Run unit and simulated browser tests
         run: python -m unittest discover -v
+      - name: Create an offline baseline
+        run: python -m auditor.cli scan --demo original --out "$RUNNER_TEMP/original"
+      - name: Exercise the published action with simulated changes
+        id: comparison
+        uses: ./
+        with:
+          demo: revised
+          baseline: ${{ runner.temp }}/original/report.json
+          config: examples/privacy.yml
+      - name: Verify review signals and private output
+        env:
+          REPORT: ${{ steps.comparison.outputs.report }}
+          SUMMARY: ${{ steps.comparison.outputs.summary }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          data = json.loads(pathlib.Path(os.environ['REPORT']).read_text())
+          assert data['automation']['review'] == ['new_third_party', 'new_cookie', 'policy_changed']
+          summary = pathlib.Path(os.environ['SUMMARY']).read_text()
+          assert 'insights.example.net' not in summary and '90 days' not in summary
+          PY
