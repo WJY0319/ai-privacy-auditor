@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements-lock.txt
+!auditor/
+!auditor/*.py
+!auditor/*.js
+!auditor/*.css
+!auditor/*.html
+!LICENSE
+!NOTICE

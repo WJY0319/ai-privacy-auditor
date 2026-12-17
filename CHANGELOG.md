@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.5.0
+
+- Deploy locally with Compose, sandboxed Chromium and a persistent history volume. Host Ollama is optional.
+- Add Windows and Linux launchers alongside macOS. Windows PDF processing retains the wall timeout without the Unix CPU limit.
+- 新增 Docker 本地部署、独立历史数据卷及跨平台脚本。默认仅绑定本机端口。
+
 ## 1.4.0
 
 - Install the privacy-auditor CLI, compare exported reports offline or run an authorized post-deployment visit with a GitHub Action.

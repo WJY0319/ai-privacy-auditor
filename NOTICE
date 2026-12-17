@@ -1,2 +1,6 @@
 AI Privacy Auditor
 Copyright 2026 AI Privacy Auditor contributors
+
+docker/seccomp_profile.json is distributed from Microsoft Playwright
+https://github.com/microsoft/playwright/blob/main/utils/docker/seccomp_profile.json
+Copyright Microsoft Corporation. Licensed under Apache-2.0.

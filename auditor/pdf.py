@@ -77,8 +77,9 @@ async def document_report(data):
 
 
 if __name__ == "__main__":
-    import resource
-    resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
+    if sys.platform != "win32":
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
     try:
         result = extract(sys.stdin.buffer.read(MAX_BYTES + 1))
     except Exception as exc:

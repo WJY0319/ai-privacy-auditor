@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import asyncio
 import ipaddress
@@ -55,7 +56,7 @@ EN_POLICY = """<main>Privacy notice<br>We use cookies to remember your theme.
 <img src="https://policy.example.net/logo">"""
 
 
-BODY_SCRIPT = Path(__file__).with_name("body.js").read_text()
+BODY_SCRIPT = Path(__file__).with_name("body.js").read_text(encoding="utf-8")
 
 
 async def extract_body(page):
@@ -98,7 +99,8 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         await route.abort()
 
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(channel="chrome", chromium_sandbox=True)
+        channel = None if os.getenv("AUDITOR_BROWSER") == "chromium" else "chrome"
+        browser = await pw.chromium.launch(channel=channel, chromium_sandbox=True)
         try:
             async def visit(target, record=False):
                 ctx = await browser.new_context(service_workers="block")

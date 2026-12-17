@@ -9,6 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 MODEL = os.getenv("AUDITOR_LOCAL_MODEL", "").strip()
 
 
+def ollama_api():
+    host = "host.docker.internal" if os.getenv("AUDITOR_OLLAMA") == "host" else "127.0.0.1"
+    return f"http://{host}:11434/api/"
+
+
 class Passage(BaseModel):
     topic: str = Field(min_length=1, max_length=30)
     quote: str = Field(min_length=1, max_length=250)
@@ -43,7 +48,7 @@ async def interpret(passage, model, transport=None):
         ])
     messages.append(dict(role="user", content=passage.model_dump_json()))
     async with httpx.AsyncClient(trust_env=False, timeout=45, transport=transport) as client:
-        r = await client.post("http://127.0.0.1:11434/api/chat", json=dict(
+        r = await client.post(ollama_api() + "chat", json=dict(
             model=model, messages=messages, stream=False, think=False, format=Reading.model_json_schema(),
             options={"temperature": 0}))
         r.raise_for_status()
@@ -56,7 +61,7 @@ async def interpret(passage, model, transport=None):
 async def inventory(selected=None, transport=None):
     """Only offer installed models. Reject remote aliases before inference."""
     async with httpx.AsyncClient(trust_env=False, timeout=4, transport=transport,
-                                 base_url="http://127.0.0.1:11434/api/") as client:
+                                 base_url=ollama_api()) as client:
         response = await client.get("tags")
         response.raise_for_status()
         names = []

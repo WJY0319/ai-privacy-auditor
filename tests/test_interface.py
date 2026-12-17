@@ -64,8 +64,8 @@ class Interface(unittest.TestCase):
                         page.pdf(path=os.environ['AUDITOR_PRINT']+'.web.pdf', prefer_css_page_size=True)
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
-                    data = json.loads(Path(event.value.path()).read_text())
-                    self.assertEqual(data['version'], '1.4.0')
+                    data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(data['version'], '1.5.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('证据对照', page.locator('#report').inner_text())
@@ -125,7 +125,7 @@ class Interface(unittest.TestCase):
                     self.assertIn('Page 2', page.locator('#quotes').inner_text())
                     with page.expect_download() as download:
                         page.get_by_text('Download JSON').click()
-                    doc = json.loads(Path(download.value.path()).read_text())
+                    doc = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(doc['policy']['pages'], 2)
                     self.assertNotIn('private.pdf', str(doc))
                     if os.getenv('AUDITOR_PRINT'):

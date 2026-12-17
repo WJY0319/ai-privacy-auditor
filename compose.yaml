@@ -1,0 +1,17 @@
+services:
+  auditor:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:${AUDITOR_PORT:-8769}:8769"
+    shm_size: 1gb
+    environment:
+      AUDITOR_OLLAMA: host
+      AUDITOR_LOCAL_MODEL: "${AUDITOR_LOCAL_MODEL:-}"
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./docker/seccomp_profile.json
+    volumes:
+      - history:/app/reports
+volumes:
+  history:

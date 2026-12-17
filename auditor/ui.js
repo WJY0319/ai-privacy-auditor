@@ -119,7 +119,7 @@ function resetAI(){
 }
 function settings(){
   el('aiTitle').textContent=t('Local AI','本机 AI')+' · '+(selected||t('Off','关闭'))
-  el('aiInfo').textContent=t('Ollama on this Mac · Only requested excerpts and topics are sent. No redaction. Verify your service is local. AI suggestions stay in this tab and are excluded from JSON.','本机 Ollama · 仅按需发送摘录和主题，未经脱敏。请确认服务不会转发内容。AI 建议仅留在本页，不写入 JSON。')
+  el('aiInfo').textContent=t('Local Ollama · Only requested excerpts and topics are sent. No redaction. Verify your service is local. AI suggestions stay in this tab and are excluded from JSON.','本机 Ollama · 仅按需发送摘录和主题，未经脱敏。请确认服务不会转发内容。AI 建议仅留在本页，不写入 JSON。')
   const choice=el('modelChoice')
   choice.setAttribute('aria-label',t('Local model','本机模型'))
   choice.replaceChildren(new Option(t('Off · rules only','关闭 · 仅规则'),''),...models.map(m=>new Option(m,m)))
@@ -419,7 +419,7 @@ function render() {
       [t('02  Check page numbers','02  核对页码'),t('Check multi-column text against the original.','多栏排版请对照原始页面核实。')],
       [t('03  Keep the original','03  保留原件'),t('Replay the JSON with the same PDF to verify its source.','保留原件，可与 JSON 一同复核。')]
     ]:[
-      [t('01  Observe','01  观测'),t('A fresh Chrome session records request attempts and cookie metadata.','临时 Chrome 会话记录请求尝试和 Cookie 属性。')],
+      [t('01  Observe','01  观测'),t('A fresh browser session records request attempts and cookie metadata.','临时浏览器会话记录请求尝试和 Cookie 属性。')],
       [t('02  Compare','02  对照'),t('Check observed services against the original policy wording.','对照服务用途与政策原文，优先查看待核实事项。')],
       [t('03  Review','03  复核'),t('Follow citations and export evidence for manual review.','定位证据行，导出报告供人工复核。')]
     ]
@@ -445,7 +445,7 @@ function render() {
     400:t('Check the public URL and page availability. Use HTTP(S) on port 80 or 443.','请检查公开网址和页面是否可用，仅支持 HTTP(S) 端口 80 或 443。'),
     429:t('Another review is running. Try again shortly.','请等当前观测结束。'),
     422:t('Check the URL and selected checklists.','请检查网址和所选法域。')
-  })[error] || t('Review failed. Check the local server, Chrome and network.','观测失败，请检查本地服务、Chrome 和网络。')
+  })[error] || t('Review failed. Check the local server, browser and network.','观测失败，请检查本地服务、浏览器和网络。')
   if (!resultMode) return
   el('title').textContent=pdfMode?t('Document review','文档复核报告'):current.final_host
   el('intro').textContent=pdfMode?t('Policy text only · No website visit','仅分析政策文字 · 未访问网站'):t('One visit · Findings require manual review','单次访问 · 结果需人工复核')

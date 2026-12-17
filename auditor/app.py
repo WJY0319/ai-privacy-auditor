@@ -34,9 +34,14 @@ class Input(BaseModel):
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
 
+@app.get("/health", include_in_schema=False)
+def health():
+    return {"status": "ok", "version": app.version}
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return Path(__file__).with_name("index.html").read_text()
+    return Path(__file__).with_name("index.html").read_text(encoding="utf-8")
 
 
 @app.get("/workspace.css", include_in_schema=False)
