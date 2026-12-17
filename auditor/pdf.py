@@ -46,11 +46,15 @@ def extract(data):
                 empty_pages=empty, truncated=truncated)
 
 
+def worker_args():
+    return ["--pdf-worker"] if getattr(sys, "frozen", False) else ["-m", "auditor.pdf"]
+
+
 async def read_pdf(data):
     if not data.startswith(b"%PDF-") or len(data) > MAX_BYTES:
         raise ValueError("invalid")
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "auditor.pdf", stdin=asyncio.subprocess.PIPE,
+        sys.executable, *worker_args(), stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
         output, _ = await asyncio.wait_for(proc.communicate(data), 18)
@@ -76,7 +80,7 @@ async def document_report(data):
                 cookies=[], review=[], limits="仅分析文档文本，未访问网站或观测浏览器行为。")
 
 
-if __name__ == "__main__":
+def worker():
     if sys.platform != "win32":
         import resource
         resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
@@ -86,3 +90,7 @@ if __name__ == "__main__":
         reason = str(exc)
         result = {"error": reason if reason in ("encrypted", "pages", "no_text") else "invalid"}
     print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    worker()

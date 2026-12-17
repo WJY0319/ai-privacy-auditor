@@ -1,13 +1,17 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.6.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.7.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
 [Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+
+## Start without installing Python
+
+[Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Chrome is needed for websites and the demo. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
 
 ## Local deployment
 
@@ -85,6 +89,8 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 ## 中文说明
 
+**免装 Python**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。网站与示例仍需 Chrome。详见[兼容性、安全提示与历史记录](docs/portable.md#中文)。
+
 [跨平台本地部署](docs/deployment.md#中文操作) · 在解压目录执行 `docker compose up -d --build --wait`，打开[本机工作台](http://127.0.0.1:8769/)。另提供 macOS、Windows 和 Linux 启动脚本。
 
 [命令行和 GitHub Actions 使用指南](docs/automation.md#中文快速入门) · 可用两次模拟访问体验三类变化检查。无需启动工作台或大模型。完整 JSON 仅供私下复核，Markdown 摘要仅包含统计和提醒类别。
@@ -107,7 +113,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.6 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.7 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 

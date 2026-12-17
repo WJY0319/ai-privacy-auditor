@@ -3,6 +3,7 @@ import hmac
 import json
 import secrets
 import sqlite3
+import sys
 from contextlib import closing, contextmanager
 from difflib import SequenceMatcher
 from hashlib import sha256
@@ -12,6 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 DB = Path(__file__).resolve().parents[1] / "reports" / "history.sqlite3"
+if getattr(sys, "frozen", False):
+    DB = Path.home() / ".ai-privacy-auditor" / "history.sqlite3"
 KEY = secrets.token_bytes(32)
 
 

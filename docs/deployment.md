@@ -1,5 +1,7 @@
 # Local deployment / 本地部署
 
+[Portable builds without system Python · 免装 Python 便携版](portable.md)
+
 [中文操作](#中文操作)
 
 ## Docker Compose

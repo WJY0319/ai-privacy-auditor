@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.7.0
+
+- Portable archives include Python and the Playwright driver for Apple silicon, Windows x64 and Ubuntu x64. Chrome and Ollama remain separate.
+- Extracted archives must pass checks for startup, browser sandbox, UI resources, PDF processing and simulated traffic before release.
+- 新增免装 Python 的便携包、启动错误提示和 SHA-256 校验文件。便携版历史记录独立保存在用户主目录。
+
 ## 1.6.0
 
 - Native launchers check sandboxed Chrome, reserve a loopback port and open the workspace after startup. Use `--no-browser` for manual access.

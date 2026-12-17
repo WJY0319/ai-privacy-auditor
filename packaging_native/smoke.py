@@ -1,0 +1,73 @@
+"""Exercise the extracted distribution outside the checkout."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import build_opener, ProxyHandler, Request
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+from auditor import __version__
+
+checksum, = (root / "dist").glob(f"AI-Privacy-Auditor-{__version__}-*.sha256")
+archive = checksum.with_suffix("")
+with archive.open("rb") as f:
+    assert hashlib.file_digest(f, "sha256").hexdigest() == checksum.read_text().split()[0]
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True)
+    page = browser.new_page()
+    page.set_content("<p>We use cookies for analytics.</p>")
+    pdf = page.pdf()
+    browser.close()
+
+with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
+    shutil.unpack_archive(archive, folder)
+    package, = Path(folder).iterdir()
+    launcher, = package.glob("Open.*")
+    env = dict(os.environ, HOME=folder, USERPROFILE=folder)
+    for key in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
+        env.pop(key, None)
+    win = os.name == "nt"
+    env["PATH"] = os.environ["SystemRoot"] + r"\System32" if win else "/usr/bin:/bin"
+    cmd = ["cmd.exe", "/d", "/c", launcher.name, "--no-browser"] if win else [str(launcher), "--no-browser"]
+    log = Path(folder) / "launch.log"
+    with log.open("wb") as out:
+        proc = subprocess.Popen(cmd, cwd=package if win else folder, env=env, stdout=out, stderr=out, start_new_session=not win)
+    try:
+        for _ in range(600):
+            output = log.read_text(errors="replace")
+            match = re.search(r"Open (http://127[.]0[.]0[.]1:[0-9]+/)", output)
+            if match or proc.poll() is not None:
+                break
+            time.sleep(.1)
+        assert match, output
+        client = build_opener(ProxyHandler({}))
+
+        def call(path, body=None, mime="application/json"):
+            req = Request(match[1]+path, body, {"Content-Type": mime})
+            with client.open(req, timeout=60) as response:
+                return response.read()
+
+        assert json.loads(call("health"))["version"] == __version__
+        assert json.loads(call("setup"))["browser"], output
+        assert b"AI Privacy Auditor" in call("")
+        assert b"onboarding" in call("ui.js") and b"#welcome" in call("workspace.css")
+        assert "cookies" in json.loads(call("pdf", pdf, "application/pdf"))["policy"]["text"]
+        assert len(json.loads(call("audit", b'{"demo":true}'))["third_party_attempts"]) == 3
+        print("Verified portable startup, browser, PDF worker and demo")
+    finally:
+        if proc.poll() is None:
+            if win:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], check=True)
+            else:
+                os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=15)
