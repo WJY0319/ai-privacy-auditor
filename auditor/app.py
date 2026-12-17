@@ -15,10 +15,12 @@ from .scan import scan
 from .pdf import MAX_BYTES, document_report
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
+from .history import router, signed
 from .brief import overview, caution
 
-app = FastAPI(title="AI Privacy Auditor", version="1.2.0")
+app = FastAPI(title="AI Privacy Auditor", version="1.3.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.include_router(router)
 slot = asyncio.Lock()
 
 
@@ -26,6 +28,7 @@ class Input(BaseModel):
     url: str = Field(default="", max_length=2048)
     policy_url: str = Field(default="", max_length=2048)
     demo: bool = False
+    revised: bool = False
     demo_language: Literal["zh", "en"] = "zh"
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
@@ -51,8 +54,8 @@ async def audit(data: Input):
         raise HTTPException(429, "请等当前观测结束。")
     async with slot:
         try:
-            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language, data.policy_url.strip()), 65)
-            return finish(result, data.jurisdictions)
+            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language, data.policy_url.strip(), data.revised), 65)
+            return signed(finish(result, data.jurisdictions))
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except (Error, TimeoutError):
@@ -112,6 +115,6 @@ async def pdf(request: Request, regions: str = Query("AU,EU,CN", max_length=8)):
                 raise HTTPException(413, "size")
             data.extend(chunk)
         try:
-            return finish(await document_report(bytes(data)), selected)
+            return signed(finish(await document_report(bytes(data)), selected))
         except ValueError as exc:
             raise HTTPException(422, str(exc))

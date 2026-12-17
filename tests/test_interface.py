@@ -7,6 +7,8 @@ import socket
 import threading
 import time
 import unittest
+import tempfile
+from unittest.mock import patch
 
 import uvicorn
 from playwright.sync_api import sync_playwright
@@ -14,6 +16,8 @@ from playwright.sync_api import sync_playwright
 
 class Interface(unittest.TestCase):
     def test_language_and_evidence(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch('auditor.history.DB', Path(tmp)/'test.db'))
         server = uvicorn.Server(uvicorn.Config('auditor.app:app', log_level='error'))
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
@@ -61,7 +65,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text())
-                    self.assertEqual(data['version'], '1.2.0')
+                    self.assertEqual(data['version'], '1.3.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('证据对照', page.locator('#report').inner_text())
@@ -77,13 +81,33 @@ class Interface(unittest.TestCase):
                     page.locator('#edit').click()
                     self.assertEqual(page.locator('.finding').count(), 5)
                     self.assertEqual(len(audits), 1)
+                    page.on('dialog', lambda dialog: dialog.accept())
+                    page.locator('#saveLocal').click()
+                    page.locator('.savedRow').wait_for()
                     page.reload()
                     page.get_by_text('运行内置示例', exact=True).wait_for()
                     page.set_viewport_size({'width': 375, 'height': 812})
-                    page.locator('#demo').click()
+                    page.locator('#revision').click()
                     page.locator('.finding').first.wait_for(timeout=55000)
-                    self.assertIn('180天', page.locator('.raw').inner_text())
+                    self.assertIn('90天', page.locator('.raw').inner_text())
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    page.locator('#saveLocal').click()
+                    page.locator('.savedRow').nth(1).wait_for()
+                    page.locator('.savedRow input:not(:checked)').first.click()
+                    page.locator('#compareSaved').click()
+                    page.locator('#difference .added').first.wait_for()
+                    self.assertIn('180 days', page.inner_text('#difference'))
+                    self.assertIn('90天', page.inner_text('#difference'))
+                    self.assertIn('insights.example.net', page.inner_text('#difference'))
+                    self.assertIn('preference', page.inner_text('#difference'))
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    page.locator('.reopen').last.click()
+                    page.locator('#archive:not([open])').wait_for()
+                    self.assertIn('180 days', page.inner_text('.raw'))
+                    page.click('#archiveTitle')
+                    page.locator('.remove').first.click()
+                    page.locator('.savedRow').nth(1).wait_for(state='detached')
+                    page.click('#archiveTitle')
                     fixture = browser.new_page()
                     fixture.set_content('<p>We use cookies.</p><div style="break-before:page">We retain data for 30 days.</div>')
                     pdf = fixture.pdf()
@@ -107,6 +131,14 @@ class Interface(unittest.TestCase):
                     if os.getenv('AUDITOR_PRINT'):
                         page.set_viewport_size({'width':1120,'height':1010})
                         page.pdf(path=os.environ['AUDITOR_PRINT'], prefer_css_page_size=True)
+                    page.click('#saveLocal')
+                    page.locator('.savedRow').nth(1).wait_for()
+                    page.reload()
+                    page.click('#archiveTitle')
+                    page.locator('.reopen').first.click()
+                    page.locator('#quotes').wait_for()
+                    self.assertIn('Page 2', page.inner_text('#quotes'))
+                    self.assertEqual(len(audits), 2)
                     self.assertFalse(errors, errors)
                     browser.close()
             finally:

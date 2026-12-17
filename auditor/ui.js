@@ -104,7 +104,7 @@ function switchMode(value) {
   el('upload').hidden = !value
   el('url').required = !value
   el('file').required = value
-  el('demo').hidden = value
+  el('revision').hidden = el('demo').hidden = value
   el('url').disabled = el('policyUrl').disabled = value
   el('file').disabled = !value
   render()
@@ -239,7 +239,145 @@ function brief(d,locationOf,anchor){
   }
 }
 
+let snapshots=[], checked=[], difference=null, storedId='', rawReport='', signature='', loadingHistory=false
+const historyHeaders={'X-History':'1'}
+async function archiveRequest(path='',options={}){
+  const response=await fetch('/history'+path,{...options,headers:{...historyHeaders,...options.headers},cache:'no-store'})
+  if(!response.ok) throw Error(String(response.status))
+  return response
+}
+function installReport(raw,token,id=''){
+  const data=JSON.parse(raw)
+  current=data
+  rawReport=raw
+  signature=token
+  storedId=id
+  resetAI()
+  if(download) URL.revokeObjectURL(download)
+  editing=false
+  reportPdf=data.mode==='pdf'
+  expanded.clear()
+  activeFilter='all'
+  download=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+}
+async function historyAction(task){
+  if(loadingHistory||busy)return
+  loadingHistory=true
+  el('notice').textContent=t('Loading…','处理中…')
+  try{
+    const message=await task()
+    el('notice').textContent=message||''
+  }catch(e){
+    el('notice').textContent=e.message==='409'?t('Report changed or server restarted. Download JSON to keep a copy.','报告已变更或服务已重启，请下载 JSON 留存。'):
+      t('History unavailable. Refresh the list and retry.','记录不可用，请刷新列表后重试。')
+  }finally{
+    loadingHistory=false
+    archiveView()
+  }
+}
+async function refreshHistory(){
+  snapshots=await (await archiveRequest()).json()
+  checked=checked.filter(id=>snapshots.some(s=>s.id===id))
+  if(checked.length!==2)difference=null
+}
+el('archive').ontoggle=()=>{
+  if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
+}
+function saveCurrent(){
+  if(!confirm(t('Save the full report including policy text in an unencrypted SQLite file on this computer?','将含政策正文的完整报告保存至本机未加密的 SQLite 文件？')))return
+  el('archive').open=true
+  historyAction(async()=>{
+    const report=current
+    const r=await archiveRequest('',{method:'POST',headers:{'X-Review':signature,'Content-Type':'application/json'},body:rawReport})
+    const {id}=await r.json()
+    if(current===report)storedId=id
+    await refreshHistory()
+    checked=[id]
+    difference=null
+    render()
+    el('archive').scrollIntoView({block:'start'})
+    return t('Saved. Select an earlier review to compare.','已保存。可勾选另一份记录进行对比。')
+  })
+}
+function archiveView(){
+  el('archiveTitle').textContent=t('Local history & changes','本地历史与变化对比')
+  el('storage').textContent=t('Manual saves only · Unencrypted on this computer. Select two reviews of the same host or two versions of one PDF.','仅手动保存 · 本机明文存储。请选择同一主机的两次记录，或同一 PDF 的两个版本。')
+  const list=el('savedList')
+  list.replaceChildren()
+  const selectedRows=snapshots.filter(s=>checked.includes(s.id))
+  const format=s=>new Date(s.started).toLocaleString(en?'en-US':'zh-CN')
+  const toolbar=add(list,'div',null,'archiveBar')
+  const compare=add(toolbar,'button',t('Compare','对比')+' ('+checked.length+'/2)')
+  compare.id='compareSaved'
+  compare.disabled=busy||checked.length!==2
+  compare.onclick=()=>historyAction(async()=>{
+    difference=await (await archiveRequest('/'+checked[0]+'/compare/'+checked[1])).json()
+    return ''
+  })
+  add(toolbar,'button',t('Refresh list','刷新列表')).onclick=()=>historyAction(refreshHistory)
+  const entries=add(list,'div',null,'entries')
+  if(!snapshots.length) add(entries,'p',t('No saved reviews yet. Save a report to start.','暂无历史记录。可在报告中点击「保存到本机」。'))
+  for(const s of snapshots){
+    const row=add(entries,'div',null,'savedRow')
+    const title=add(row,'label')
+    const check=add(title,'input')
+    check.type='checkbox'
+    check.checked=checked.includes(s.id)
+    const first=selectedRows[0]
+    check.disabled=busy||(!check.checked && (checked.length>=2||!!first&&(s.kind!==first.kind||s.host!==first.host)))
+    check.onchange=()=>{
+      checked=check.checked?[...checked,s.id]:checked.filter(k=>k!==s.id)
+      difference=null
+      el('notice').textContent=''
+      archiveView()
+    }
+    const desc=add(title,'span',(s.kind==='demo'?t('Demo · ','示例 · '):'')+(s.host||'PDF')+' · '+format(s))
+    add(desc,'small',' #'+s.id.slice(0,7))
+    const open=add(row,'button',t('Open','打开'),'reopen')
+    open.disabled=busy
+    open.onclick=()=>historyAction(async()=>{
+      if(current&&!storedId&&!confirm(t('Replace the unsaved report in this tab?','替换当前未保存的报告？')))return
+      const r=await archiveRequest('/'+s.id)
+      if(busy)return
+      installReport(await r.text(),r.headers.get('X-Review'),s.id)
+      switchMode(reportPdf)
+      el('archive').open=false
+      goTop()
+    })
+    add(row,'button',t('Delete','删除'),'remove').onclick=()=>historyAction(async()=>{
+      if(!confirm(t('Delete this saved copy? This cannot be undone.','永久删除此条本地记录？此操作无法撤销。')+' '+format(s)))return
+      await archiveRequest('/'+s.id,{method:'DELETE'})
+      if(storedId===s.id){storedId='';render()}
+      await refreshHistory()
+      return t('Saved copy deleted.','已删除本地副本。')
+    })
+  }
+  const out=el('difference')
+  out.replaceChildren()
+  if(!difference||selectedRows.length!==2)return
+  const d=difference
+  add(out,'h3',selectedRows.slice().reverse().map(format).join(' → '))
+  add(out,'p',t('Earlier → later · Differences may reflect extraction, language or visit conditions.','较早 → 较晚 · 提取范围、语言和访问条件都可能造成差异。'))
+  if(d.sources[0]!==d.sources[1])add(out,'p',t('Policy sources differ. Verify both URLs.','政策来源不同，请核对两个网址。')+' '+d.sources.join(' → '))
+  if(d.partial)add(out,'p',t('Only extracted portions were compared.','正文存在截断，仅比较已提取部分。'))
+  if(!d.pdf){
+    for(const [key,name] of [['hosts',t('Cross-site hosts','跨站主机')],['cookies','Cookie']]){
+      const group=d[key]
+      add(out,'h4',name+'  +'+group.added.length+' / −'+group.absent.length)
+      for(const side of ['added','absent']) for(const x of group[side]){
+        const desc=key==='hosts'?x:x[0]+' @ '+x[1]+' · Secure='+x[2]+' · HttpOnly='+x[3]+' · SameSite='+x[4]
+        add(out,'p',(side==='added'?t('+ Newly observed · ','+ 新观测到 · '):t('− Not observed this time · ','− 本次未观测到 · '))+desc,side)
+      }
+    }
+  }
+  add(out,'h4',!d.available?t('Missing text · comparison unavailable','正文缺失，无法比较政策'):d.count?t('Changed lines · ','变动行数 · ')+d.count:t('Extracted policy lines match','提取的政策文本行一致'))
+  if(d.count>d.lines.length)add(out,'p',t('Showing the first 200 changed lines.','仅展示前 200 行变化。'))
+  for(const [side,n,line] of d.lines)add(out,'p',side+' L'+n+'  '+line,side==='+'?'added':'absent')
+  out.scrollIntoView({block:'nearest'})
+}
+
 function render() {
+  archiveView()
   settings()
   el('web').setAttribute('aria-pressed',String(!pdfMode))
   el('doc').setAttribute('aria-pressed',String(pdfMode))
@@ -267,7 +405,7 @@ function render() {
     address:t('Public URL you have permission to review','获授权的公开网址'),
     legend:t('Review checklists (optional)','复核法域（可选）'),
     AU:t('Australia · APPs','澳大利亚 APPs'), EU:t('EU · GDPR','欧盟 GDPR'),
-    CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始观测'), demo:t('Run demo','运行内置示例')
+    CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始观测'), demo:t('Run demo','运行内置示例'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
   if (!resultMode) {
@@ -315,6 +453,10 @@ function render() {
   status.textContent = (d.demo ? t('Simulated visit · ','模拟数据 · ') : '') + (pdfMode?t('Local PDF','本地 PDF'):d.final_host) + ' · ' +
     new Date(d.started_utc).toLocaleString(document.documentElement.lang)
   const actions = add(report,'div',null,'export')
+  const save=add(actions,'button',storedId?t('Saved locally','已保存到本机'):t('Save locally','保存到本机'))
+  save.id='saveLocal'
+  save.disabled=!!storedId
+  save.onclick=saveCurrent
   const a = add(actions,'a',t('Download JSON','下载 JSON 报告'))
   a.download = 'privacy-report.json'
   a.href = download
@@ -515,12 +657,12 @@ function modelButton(box,topic,quote) {
     finally { button.disabled = false }
   }
 }
-async function run(demo) {
+async function run(demo,revised=false) {
   if (busy) return
   editing=!!current
   busy = true
   error = 0
-  const data = {demo,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
+  const data = {demo,revised,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
     jurisdictions:Array.from(document.querySelectorAll('fieldset input:checked'),x=>x.value)}
   const controls = document.querySelectorAll('form input,form button')
   controls.forEach(x=>x.disabled=true)
@@ -531,14 +673,7 @@ async function run(demo) {
     const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
     if (!r.ok) error = pdfMode && r.status===422 ? (await r.json()).detail : r.status
     else {
-      current = await r.json()
-      resetAI()
-      if (download) URL.revokeObjectURL(download)
-      editing=false
-      reportPdf=pdfMode
-      expanded.clear()
-      activeFilter='all'
-      download = URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}))
+      installReport(await r.text(),r.headers.get('X-Review'))
     }
   } catch { error = 500 }
   finally {
@@ -553,6 +688,7 @@ async function run(demo) {
 el('policyUrl').oninvalid = () => {el('policyUrl').closest('details').open=true}
 el('form').onsubmit = event => { event.preventDefault(); run(false) }
 el('demo').onclick = () => run(true)
+el('revision').onclick = () => run(true,true)
 el('lang').onclick = () => {
   en = !en
   localStorage.setItem('language',t('en','zh'))

@@ -1,11 +1,11 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.2.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.3.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
-[Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Download JSON before leaving.
+[Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
 
@@ -59,6 +59,14 @@ Save the JSON locally under `reports/`. Recalculate the evidence comparison, ser
 
 Replay checks internal consistency. It cannot authenticate the original visit. JSON retains stable analysis labels in Chinese for compatibility. Only the interface and print view change language.
 
+### Compare saved reviews
+
+Run **Run demo** → **Save locally** → **New review** → **Run changed demo** → **Save locally**. Select the earlier review under **Local history & changes** and press **Compare**. The simulated retention period changes from 180 to 90 days. Reopening does not visit the site or run AI.
+
+Compare two visits to the same final host, or choose two versions of the same PDF yourself. Check the source, language and extraction scope. The view shows up to 200 changed lines, distinct cross-site hosts and Cookie metadata. A missing observation does not prove removal. PDFs have no browser observations.
+
+Saving is opt-in. The full report including extracted text is stored unencrypted in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
+
 ### Local AI and policy highlights
 
 Open **Local AI → Test connection**, choose an installed Ollama model such as `qwen3:4b`, then run the demo and select **Review … topics locally**. Detection queries the loopback model list without sending document text. Inference is opt-in. Use a trusted local-only Ollama instance. The app sends one unredacted excerpt and topic at a time. Switch models to clear suggestions.
@@ -67,7 +75,13 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 ## 中文说明
 
-[查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前请下载 JSON。
+[查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前可选「保存到本机」或下载 JSON。
+
+**体验历史对比**　运行内置示例并保存到本机。新建审计，运行变更版示例并保存。在「本地历史与变化对比」勾选较早记录，点击「对比」。示例保存期限从 180 天变为 90 天。重新打开记录不会再次访问目标网站或调用 AI。
+
+同一最终主机的两次访问可比较跨站主机、Cookie 元数据和政策文本行。PDF 请自行选择同一文档的两个版本。最多展示前 200 行变化，请核对语言、来源和提取范围。本次未观测到不代表已经移除。
+
+仅在确认后将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
 
 **Mac 快速启动**　安装 Python 3.13，网站观测和示例另需 Chrome。解压源码后在目录执行 `bash Start.command`，首次联网安装依赖。浏览器打开 [本机页面](http://127.0.0.1:8769)。按 Control+C 停止服务。
 
@@ -79,7 +93,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.2 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.3 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 

@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.3.0
+
+- Save, reopen and delete local SQLite snapshots on demand. Compare extracted policy lines, cross-site hosts and Cookie metadata.
+- Try both demo versions without a live site. Missing policy text is marked unavailable.
+- 支持手动保存、重开、删除和对比本地记录。内置两个版本的模拟政策，正文缺失时不推断删除。
+
 ## 1.2.0
 
 - Select installed Ollama models, review topic excerpts on demand and trace the AI summary to source lines.

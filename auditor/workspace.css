@@ -58,3 +58,21 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 .brief .check{color:#814809;background:#fff6e3;padding:8px 12px;border-radius:6px}
 .brief .transient{color:var(--accent);font-weight:600}
 .digest{background:#edf7f3;border-radius:12px;padding:14px;margin-top:14px}.digest p{margin:5px 0}
+#archive{margin:14px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#archive[open]{background:white;padding:16px;border:1px solid var(--line);border-radius:12px}
+#archive summary{cursor:pointer;color:var(--accent);font-weight:600}
+#archive button{padding:6px 10px;font-size:13px}
+#archive button:disabled,#saveLocal:disabled{cursor:default;opacity:.56}
+.archiveBar,.savedRow,.savedRow label{display:flex;align-items:center;gap:8px}
+.savedRow{padding:10px 0;border-bottom:1px solid var(--line)}
+.savedRow label{flex:1;min-width:0;cursor:pointer}
+.savedRow input{width:auto;flex:none;accent-color:var(--accent)}
+#archive .remove{color:#923b30}
+.entries{max-height:255px;overflow:auto;margin-top:10px}
+#difference{max-height:55vh;overflow:auto}
+#difference p{margin:5px 0;padding:5px 8px;white-space:pre-wrap}
+#difference .added{color:#145844;background:#e4f7ef}
+#difference .absent{color:#863e30;background:#fff0eb}
+#difference h4{margin:14px 0 6px}
+.export{flex-wrap:wrap}
+#revision{margin-top:8px}

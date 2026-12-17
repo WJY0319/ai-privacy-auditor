@@ -68,10 +68,14 @@ async def extract_body(page):
     return text, first, len(parts["sections"])
 
 
-async def scan(url, demo=False, demo_language="zh", policy_url=""):
+async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
+        if revised:
+            pages = {**pages, DEMO: pages[DEMO].replace("metrics.example.org", "insights.example.net")
+                     .replace("theme=blue", "preference=blue"),
+                     DEMO+"privacy": pages[DEMO+"privacy"].replace("180", "90")}
     elif not await public(url):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
     if demo:
