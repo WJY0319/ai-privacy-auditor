@@ -29,6 +29,10 @@ PAGES = {
 }
 
 
+def browser_channel():
+    return None if os.getenv("AUDITOR_BROWSER") == "chromium" else "chrome"
+
+
 def site(host):
     host = host.lower().strip(".")
     return extract(host).top_domain_under_public_suffix or host
@@ -99,7 +103,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         await route.abort()
 
     async with async_playwright() as pw:
-        channel = None if os.getenv("AUDITOR_BROWSER") == "chromium" else "chrome"
+        channel = browser_channel()
         browser = await pw.chromium.launch(channel=channel, chromium_sandbox=True)
         try:
             async def visit(target, record=False):

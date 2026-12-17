@@ -24,7 +24,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media print{
- aside,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ aside,#welcome,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
  .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
@@ -34,15 +34,23 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.5</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.6</small></div>
 <button id="edit" type="button"></button>
 <div class="sideTitle" id="sideTitle"></div>
 <nav id="jump"></nav>
 <div class="sideBottom"><div id="local"></div><a id="feedback" href="https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose" target="_blank" rel="noopener noreferrer"></a></div>
 </aside>
 <main>
-<div class="toolbar"><span id="where"></span><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.5</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.6</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<div id="welcome" hidden>
+<strong id="welcomeTitle"></strong>
+<p id="welcomeText" role="status"></p>
+<div><button id="tryDemo" type="button"></button>
+<button id="tryPdf" type="button"></button>
+<button id="tryAi" type="button"></button>
+<button id="dismiss" type="button"></button></div>
+</div>
 <details id="archive"><summary id="archiveTitle"></summary>
 <p id="storage"></p><div id="savedList"></div><p id="notice" role="status"></p><div id="difference"></div></details>
 <details id="aiSettings"><summary id="aiTitle"></summary>

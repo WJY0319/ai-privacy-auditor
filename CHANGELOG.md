@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.6.0
+
+- Native launchers check sandboxed Chrome, reserve a loopback port and open the workspace after startup. Use `--no-browser` for manual access.
+- A dismissible English and Chinese guide offers a simulated visit, local PDF review and optional model setup.
+- 原生启动支持空闲端口回退和自动打开浏览器。首次引导可跳过，缺少 Chrome 时仍可使用 PDF 模式。
+
 ## 1.5.0
 
 - Deploy locally with Compose, sandboxed Chromium and a persistent history volume. Host Ollama is optional.

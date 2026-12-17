@@ -34,6 +34,11 @@ class Input(BaseModel):
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
 
+@app.get("/setup", include_in_schema=False)
+def setup_status():
+    return {"browser": getattr(app.state, "browser_ready", None)}
+
+
 @app.get("/health", include_in_schema=False)
 def health():
     return {"status": "ok", "version": app.version}

@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.5.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.6.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -10,6 +10,8 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
 
 ## Local deployment
+
+On macOS or Windows, extract the release and double-click `Start.command` or `Start.bat` if your system permits it. Linux users can run `bash start.sh`. Install Python 3.13 first. The launcher installs dependencies on first use, checks sandboxed Chrome and opens the workspace when ready. If 8769 is busy, use the address printed in the terminal. Keep the terminal open. Use `--no-browser` to skip opening the tab or `--check` for setup and diagnostics only. A Chrome warning allows PDF-only use. Local AI is optional.
 
 Run `docker compose up -d --build --wait` in the release folder and open [the workspace](http://127.0.0.1:8769/). [Docker, macOS, Windows and Linux guide](docs/deployment.md) · [中文部署指南](docs/deployment.md#中文操作)
 
@@ -95,7 +97,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 仅在确认后将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
 
-**Mac 快速启动**　安装 Python 3.13，网站观测和示例另需 Chrome。解压源码后在目录执行 `bash Start.command`，首次联网安装依赖。浏览器打开 [本机页面](http://127.0.0.1:8769)。按 Control+C 停止服务。
+**本地启动**　安装 Python 3.13，解压后在系统允许时双击 Mac 的 `Start.command` 或 Windows 的 `Start.bat`。Linux 执行 `bash start.sh`。首次启动需联网安装依赖，随后检测 Chrome 沙箱并自动打开工作台。端口被占用时以终端打印的地址为准。保持终端开启，按 Ctrl+C 停止。追加 `--no-browser` 可关闭自动打开网页，`--check` 只安装依赖并检测环境。没有 Chrome 仍可分析 PDF。首次引导可跳过，也可从「快速入门」重新打开。无需安装模型。
 
 **本地 PDF**　选择可信、可搜索的 PDF 文件，无须网站网址。只在本机处理，不保存原文件。上限 10 MiB、100 页，最多分析 5 万字符。暂不支持加密文档或扫描识别。页码依照 PDF 物理页序，跨栏或表格需核对原文。网上的 PDF 请先自行下载。报告包含提取正文，请勿公开真实文件或报告。
 
@@ -105,7 +107,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.5 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.6 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 

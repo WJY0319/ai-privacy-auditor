@@ -76,3 +76,11 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 #difference h4{margin:14px 0 6px}
 .export{flex-wrap:wrap}
 #revision{margin-top:8px}
+#helpStart{margin-left:auto;margin-right:8px}
+#welcome{margin:16px 0;padding:18px 22px;border:1px solid #b8ded1;border-radius:14px;background:#e7f6ef}
+#welcome p{margin:5px 0 12px;font-size:14px;color:var(--muted)}
+#welcome div,.toolbar{flex-wrap:wrap;gap:6px}
+#welcome div{display:flex}
+#welcome button,.toolbar button{padding:7px 12px;font-size:13px}
+#welcome #tryDemo{background:var(--accent);color:white;border-color:var(--accent)}
+#welcome #dismiss{background:transparent;border-color:transparent}

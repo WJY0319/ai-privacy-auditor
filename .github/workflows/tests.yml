@@ -62,7 +62,7 @@ jobs:
       - name: Install with the Windows launcher
         run: .\Start.bat --check
       - name: Verify Windows PDF worker, browser and storage
-        run: .\.venv\Scripts\python.exe -m unittest tests.test_pdf tests.test_deployment tests.test_interface -v
+        run: .\.venv\Scripts\python.exe -m unittest tests.test_pdf tests.test_deployment tests.test_interface tests.test_launcher -v
 
   container:
     runs-on: ubuntu-latest

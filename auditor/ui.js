@@ -376,6 +376,39 @@ function archiveView(){
   out.scrollIntoView({block:'nearest'})
 }
 
+let welcome = localStorage.getItem('guideClosed') !== '1'
+let browserReady = null
+function onboarding(hidden){
+  el('helpStart').hidden = hidden || welcome
+  el('helpStart').textContent = t('Quick start','快速入门')
+  el('welcome').hidden = hidden || !welcome
+  if (el('welcome').hidden) return
+  el('welcomeTitle').textContent = t('Start with a simulated visit or your own PDF','从模拟访问或自己的 PDF 开始')
+  const webStatus = browserReady === false
+    ? t('Chrome unavailable. Check installation and restart.','Chrome 不可用，请检查安装后重启工作台。')
+    : browserReady ? t('Browser ready.','浏览器就绪。') : t('Try the demo to check your browser.','可运行示例验证浏览器。')
+  el('welcomeText').textContent = webStatus + t(' PDF works locally. AI is optional · ',' PDF 可在本机分析。AI 可选 · ') + el('connection').textContent
+  el('tryDemo').textContent = t('Try a sample','试用示例')
+  el('tryDemo').disabled = browserReady === false
+  el('tryPdf').textContent = t('Choose PDF mode','分析 PDF')
+  el('tryAi').textContent = t('Set up local AI','配置本机 AI')
+  el('dismiss').textContent = t('Skip guide','跳过引导')
+}
+function dismissGuide(){
+  welcome=false
+  localStorage.setItem('guideClosed','1')
+  onboarding(false)
+}
+el('dismiss').onclick=dismissGuide
+el('helpStart').onclick=()=>{welcome=true;onboarding(false)}
+el('tryDemo').onclick=()=>{dismissGuide();switchMode(false);el('demo').click()}
+el('tryPdf').onclick=()=>{dismissGuide();switchMode(true);el('file').focus()}
+el('tryAi').onclick=()=>{dismissGuide();el('aiSettings').open=true;el('modelChoice').focus()}
+fetch('/setup').then(r=>r.json()).then(data=>{
+  browserReady=data.browser
+  onboarding(busy || !!(current && !editing))
+}).catch(()=>{})
+
 function render() {
   archiveView()
   settings()
@@ -383,6 +416,7 @@ function render() {
   el('doc').setAttribute('aria-pressed',String(pdfMode))
   document.documentElement.lang = t('en','zh-CN')
   const resultMode = current && !editing
+  onboarding(busy || !!resultMode)
   el('form').hidden = !!resultMode
   el('edit').disabled = busy
   el('guide').hidden = !!resultMode || busy
