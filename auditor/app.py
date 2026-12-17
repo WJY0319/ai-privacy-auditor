@@ -14,9 +14,10 @@ import httpx
 from .scan import scan
 from .pdf import MAX_BYTES, document_report
 from .compare import compare
-from .local_ai import MODEL, Passage, interpret
+from .local_ai import MODEL, Passage, interpret, inventory
+from .brief import overview, caution
 
-app = FastAPI(title="AI Privacy Auditor", version="1.1.0")
+app = FastAPI(title="AI Privacy Auditor", version="1.2.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 slot = asyncio.Lock()
 
@@ -63,21 +64,35 @@ def model():
     return {"enabled": bool(MODEL)}
 
 
+@app.get("/models")
+async def models():
+    try:
+        return {"models": await inventory(), "default": MODEL}
+    except (ValueError, KeyError, TypeError, AttributeError, httpx.HTTPError):
+        raise HTTPException(503, "Ollama unavailable")
+
+
 @app.post("/interpret")
-async def interpret_quote(passage: Passage):
+async def interpret_quote(passage: Passage, selected: str = Query("", max_length=160)):
     if INSTRUCTION.search(passage.quote):
         raise HTTPException(422, "摘录含疑似指令，请人工复核")
-    if not MODEL:
+    if not (selected or MODEL):
         raise HTTPException(503, "未启用本地模型")
     try:
-        return gate(passage, await interpret(passage, MODEL))
-    except (ValueError, KeyError, TypeError, httpx.HTTPError):
+        if selected:
+            await inventory(selected)
+        result = gate(passage, await interpret(passage, selected or MODEL))
+        if result["decision"] == "suggest" and caution(passage.quote):
+            result.update(decision="uncertain", stance=None, evidence=passage.quote)
+        return result
+    except (ValueError, KeyError, TypeError, AttributeError, httpx.HTTPError):
         raise HTTPException(502, "模型不可用或引用无法核对，已保留原始证据")
 
 def finish(result, jurisdictions):
     result["legal_review"] = review(result["policy"], jurisdictions)
     result["version"] = app.version
     result["comparison"] = compare(result)
+    result["overview"] = overview(result)
     return result
 
 

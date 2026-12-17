@@ -51,3 +51,27 @@ async def interpret(passage, model, transport=None):
     if not result.evidence.strip() or result.evidence not in passage.quote:
         raise ValueError("引用无法核对")
     return dict(model=model, **result.model_dump())
+
+
+async def inventory(selected=None, transport=None):
+    """Only offer installed models. Reject remote aliases before inference."""
+    async with httpx.AsyncClient(trust_env=False, timeout=4, transport=transport,
+                                 base_url="http://127.0.0.1:11434/api/") as client:
+        response = await client.get("tags")
+        response.raise_for_status()
+        names = []
+        for entry in response.json()["models"]:
+            name = entry["name"]
+            if (isinstance(name, str) and re.fullmatch(r"[\w./:-]{1,160}", name)
+                    and "cloud" not in name.lower() and not entry.get("remote_host")
+                    and not entry.get("remote_model") and entry.get("size", 0) > 0):
+                names.append(name)
+        if selected:
+            if selected not in names:
+                raise ValueError("Model unavailable")
+            response = await client.post("show", json={"model": selected})
+            response.raise_for_status()
+            info = response.json()
+            if info.get("remote_host") or info.get("remote_model") or not info.get("model_info"):
+                raise ValueError("Local weights required")
+        return names

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from .policy import analyze
+from .brief import overview
 from .compare import compare
 from .services import classify
 from .frameworks import review
@@ -25,6 +26,8 @@ def main():
             if report["comparison"] != compare(report):
                 parser.error("交叉分析无法复现")
             print("交叉分析与证据一致。")
+        if report.get("version") == "1.2.0" and report.get("overview") != overview(report):
+            parser.error("摘要与原文不一致")
         policy = report["policy"]
         if args.pdf:
             from .pdf import read_pdf, MAX_BYTES

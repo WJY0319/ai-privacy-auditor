@@ -1,9 +1,12 @@
 """Conservative review gate. A conflict suppresses the suggestion."""
 import re
 from .compare import TOPICS
+from .policy import RULES
 
 SIGNALS = {
+    **RULES,
     **TOPICS,
+    "收集": r"收集|采集|\bcollect(?:s|ed|ing)?\b",
     "共享": r"分享|共享|披露|提供给|传给|分[享发]给|\b(?:shar(?:e[ds]?|ing)|disclos\w*|send|sent|transfer\w*)\b",
     "访问分析": TOPICS["访问分析"] + r"|统计工具|统计服务|流量统计",
 }

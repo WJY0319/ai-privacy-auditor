@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.1.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.2.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated Chrome visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -59,6 +59,12 @@ Save the JSON locally under `reports/`. Recalculate the evidence comparison, ser
 
 Replay checks internal consistency. It cannot authenticate the original visit. JSON retains stable analysis labels in Chinese for compatibility. Only the interface and print view change language.
 
+### Local AI and policy highlights
+
+Open **Local AI → Test connection**, choose an installed Ollama model such as `qwen3:4b`, then run the demo and select **Review … topics locally**. Detection queries the loopback model list without sending document text. Inference is opt-in. Use a trusted local-only Ollama instance. The app sends one unredacted excerpt and topic at a time. Switch models to clear suggestions.
+
+Rules select one example per matched topic and flag wording about recipients, purpose and retention. The AI summary groups those examples by stance with line numbers. Partial sentences are skipped in batch review. Check surrounding clauses and other recipients. A topic match does not establish what data was transmitted. Only rule highlights are saved in JSON. AI results are omitted from JSON and printing.
+
 ## 中文说明
 
 [查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前请下载 JSON。
@@ -73,7 +79,7 @@ Replay checks internal consistency. It cannot authenticate the original visit. J
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.0 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.2 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -144,7 +150,8 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 - comparison.rows 中 requests 和 cookies 为从零开始的索引。界面从 R1 编号。摘录行号从 1 开始，start 从 0 开始。每个主题最多取前三处。只对简单否定句标记潜在差异，条件、用途和上下文仍需人工判断。未识别服务不猜测用途。保留期限无法由浏览器验证。
 - 复现实验使用 JSON。打印或另存为 PDF 生成便于阅读的摘要，省略完整正文和模型意见。默认示例应有五项对照，无潜在差异。零项差异不等于合规。可用 tests/test_compare.py 查看相反声明和条件性声明的对照样例。
-- 可选 AI 仅用于单句立场分类。默认关闭。若已有 Ollama 和下载好的本地模型，在启动服务的终端设置 AUDITOR_LOCAL_MODEL 为该模型名，再启动。仅在确认模型服务不转发数据时使用。点击具体摘录下的复核按钮后，应用将该句与主题发送给 127.0.0.1:11434/api/chat，不发送整份报告。没有自动脱敏，请只选择不含敏感信息的句子。输出限定四种立场和原文连续片段。校验通过只说明片段存在，不保证理解正确。模型响应未存入报告。已做[本地模型与公开页面抽样验证](docs/validation-2026-12-15.md)，仍可能误读否定句。
+- 打开「本机 AI」→「测试连接」，选择已安装的 Ollama 模型（如 `qwen3:4b`），运行内置示例后点击「用本机 AI 复核」。默认关闭推理，可通过 AUDITOR_LOCAL_MODEL 预选已安装模型。自动检测只读取本机模型列表。请使用可信且不会转发数据的本地服务。复核时逐条发送未经脱敏的摘录与主题，切换模型清空建议。
+- 规则从每个匹配主题选取一条原文，提示核对接收方、用途和期限。AI 摘要按立场归纳并标注行号，批量复核跳过被截取的长句。请核对上下文和其他条款。主题匹配无法证明实际传输了哪些数据。JSON 保存规则摘要，模型建议不写入 JSON 或打印件。
 - 规则回放不会验证报告来源、签名、服务端存储行为或实际法律适用性。请保留生成报告时的代码版本。
 
 ## Local review for contributors

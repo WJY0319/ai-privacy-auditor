@@ -31,11 +31,17 @@ class Interface(unittest.TestCase):
                     audits, errors = [], []
                     page.on('pageerror', lambda exc: errors.append(str(exc)))
                     page.on('request', lambda req: audits.append(req.url) if req.url.endswith('/audit') else None)
+                    page.route('**/models', lambda route: route.fulfill(status=503, json={}))
                     page.goto(f'http://127.0.0.1:{sock.getsockname()[1]}')
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
                         page.screenshot(path='docs/start.png')
                     page.get_by_text('Run demo', exact=True).click()
                     page.locator('.finding').first.wait_for(timeout=55000)
+                    self.assertEqual(page.locator('#brief article').count(), 4)
+                    self.assertEqual(page.locator('#reviewAll').count(), 0)
+                    page.locator('#brief article .trace').first.click()
+                    self.assertIn('theme', page.locator('.raw .focus').inner_text())
+                    page.evaluate('window.scrollTo(0,0)')
                     self.assertEqual(page.locator('.finding').count(), 5)
                     self.assertEqual(page.get_by_text('Official text ↗').count(), 3)
                     self.assertIsNone(re.search(r'[\u4e00-\u9fff]', page.locator('#report').inner_text()))
@@ -55,7 +61,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text())
-                    self.assertEqual(data['version'], '1.1.0')
+                    self.assertEqual(data['version'], '1.2.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('证据对照', page.locator('#report').inner_text())

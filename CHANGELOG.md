@@ -1,5 +1,11 @@
 # Community release notes
 
+## 1.2.0
+
+- Select installed Ollama models, review topic excerpts on demand and trace the AI summary to source lines.
+- Review wording about recipients, purpose and retention alongside related observations. Offline rule highlights support JSON replay.
+- 本机模型可选。按主题复核摘录并定位原文，结合观测证据核对接收方、用途和保存期限。未启用模型时仍可查看规则摘要。
+
 ## 1.1.0
 
 - Filter findings, expand supporting evidence and search the original policy in the bilingual workspace.

@@ -4,6 +4,7 @@ let en = (localStorage.getItem('language') || navigator.language).startsWith('en
 let current, download, enabled = false, busy = false, error = 0
 const t = (english, chinese) => en ? english : chinese
 const words = {
+  '收集':'Collection',
   '访问分析':'Analytics','共享':'Sharing','第三方':'Third parties','跨境传输':'International transfers',
   '删除请求':'Deletion requests','撤回同意':'Consent withdrawal','数据保留':'Retention',
   '支付组件':'Payment tools','支付页面':'Checkout','内容分发':'Content delivery',
@@ -110,7 +111,136 @@ function switchMode(value) {
 }
 el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
+let selected='', models=[], connection='checking', runId=0, readings=[], pending=false
+function resetAI(){
+  runId++
+  readings=[]
+  pending=false
+}
+function settings(){
+  el('aiTitle').textContent=t('Local AI','本机 AI')+' · '+(selected||t('Off','关闭'))
+  el('aiInfo').textContent=t('Ollama on this Mac · Only requested excerpts and topics are sent. No redaction. Verify your service is local. AI suggestions stay in this tab and are excluded from JSON.','本机 Ollama · 仅按需发送摘录和主题，未经脱敏。请确认服务不会转发内容。AI 建议仅留在本页，不写入 JSON。')
+  const choice=el('modelChoice')
+  choice.setAttribute('aria-label',t('Local model','本机模型'))
+  choice.replaceChildren(new Option(t('Off · rules only','关闭 · 仅规则'),''),...models.map(m=>new Option(m,m)))
+  choice.value=selected
+  el('detect').textContent=t('Test connection','测试连接')
+  el('detect').disabled=connection==='checking'
+  el('connection').textContent={
+    checking:t('Checking…','检测中…'), offline:t('Start Ollama and retry.','请启动 Ollama 后重试。'),
+    empty:t('Connected · No local models found','已连接 · 未发现本地模型'),
+    ok:t('Connected · '+models.length+' models','已连接 · '+models.length+' 个模型')
+  }[connection]
+}
+async function detect(first=false){
+  connection='checking'
+  settings()
+  try{
+    const r=await fetch('/models')
+    if(!r.ok) throw Error()
+    const data=await r.json()
+    models=data.models
+    connection=models.length?'ok':'empty'
+    if(first && models.includes(data.default)) selected=data.default
+  }catch{ models=[]; connection='offline' }
+  if(!models.includes(selected)){selected='';resetAI()}
+  enabled=!!selected
+  render()
+}
+el('detect').onclick=()=>detect()
+el('modelChoice').onchange=e=>{
+  selected=e.target.value
+  enabled=!!selected
+  resetAI()
+  render()
+}
+const interpretUrl=()=>'/interpret?selected='+encodeURIComponent(selected)
+function brief(d,locationOf,anchor){
+  if(!d.overview?.length) return
+  const panel=block(t('Policy highlights','政策摘要'),null,'brief')
+  anchor(panel,'brief',t('Highlights','政策摘要'))
+  const items=d.overview
+  const total=items.filter(c=>!c.truncated).length
+  add(panel,'p',t('One excerpt per matched topic. Check nearby clauses for exceptions.','每个匹配主题选取一条原文，请结合上下文核实例外条件。'))
+  if(enabled && total){
+    const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
+    action.id='reviewAll'
+    action.disabled=pending
+    action.onclick=async()=>{
+      resetAI()
+      const id=runId
+      pending=true
+      render()
+      for(const [i,c] of items.entries()){
+        if(c.truncated) continue
+        try{
+          const r=await fetch(interpretUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:c.topic,quote:c.quote})})
+          const answer=await r.json()
+          if(id!==runId) return
+          readings[i]=r.ok?answer:{decision:'failed'}
+          if(r.status===503) break
+        }catch{if(id!==runId)return; readings[i]={decision:'failed'};break}
+        render()
+      }
+      pending=false
+      render()
+    }
+  }else if(!enabled){
+    add(panel,'button',t('Choose a local model','选择本机模型'),'trace').onclick=()=>{
+      el('aiSettings').open=true
+      el('modelChoice').focus()
+    }
+  }
+  const prompts={
+    recipient:t('Who are the partners? Check the recipient list and data categories.','“合作伙伴”指谁？核对接收方清单与共享数据类别。'),
+    duration:t('What ends the retention period? Check deletion triggers and backup schedules.','何时停止保存？核对删除条件和备份清理周期。'),
+    purpose:t('Which feature requires this data? Check the stated purpose against the data fields.','哪些功能需要这些数据？逐项核对用途与数据字段。')
+  }
+  const groups=new Map()
+  for(const [i,c] of items.entries()){
+    const key=c.line+'-'+c.start
+    if(!groups.has(key)) groups.set(key,[])
+    groups.get(key).push(i)
+  }
+  if(readings.length){
+    const summary=add(panel,'div',null,'transient digest')
+    add(summary,'strong',t('AI summary · ','AI 摘要 · ')+selected)
+    for(const stance of ['肯定','否定','有条件',null]){
+      const topics=items.flatMap((c,i)=>readings[i] && readings[i].stance===stance?[label(c.topic)+' ('+c.line+')']:[])
+      if(topics.length) add(summary,'p',({
+        '肯定':t('Affirmative wording','原文肯定提及'),
+        '否定':t('Negative wording','原文否定提及'),
+        '有条件':t('Check conditions','需核实适用条件'),
+        'null':t('Needs manual interpretation','需人工解读')
+      })[stance]+' · '+topics.join(t(', ','、')))
+    }
+    add(summary,'small',t('Numbers refer to source lines. Statements describe the policy, not verified behaviour.','括号内为原文行号。仅解释政策措辞，实际行为仍需核实。'))
+  }
+  for(const indices of groups.values()){
+    const c=items[indices[0]]
+    const box=add(panel,'article')
+    add(box,'strong',indices.map(i=>label(items[i].topic)).join(' · '))
+    add(box,'button',locationOf(c.line)+' ↗','trace').onclick=()=>revealLine(c.line)
+    add(box,'p',c.quote)
+    if(c.truncated) add(box,'small',t('Partial sentence · Read the full line','句子已截取 · 请查看完整原文'))
+    for(const flag of new Set(indices.flatMap(i=>items[i].flags))) add(box,'p',t('Check wording · ','措辞待核实 · ')+prompts[flag],'check')
+    for(const i of indices){
+      const matches=d.comparison.rows.filter(x=>x.topic===items[i].topic && (x.requests||x.cookies))
+      const ai=readings[i]
+      if(ai) add(box,'p',label(items[i].topic)+' · '+(ai.decision==='failed'?t('Local review failed. Check the model and retry.','复核失败，请检查模型后重试。'):
+        selected+' · '+(ai.stance?label(ai.stance):t('Uncertain · verify manually','不确定 · 请人工核实'))),'transient')
+      if(matches.length){
+        const ids=matches.map(row=>row.requests?row.requests.map(n=>'R'+(n+1)).join(', '):row.cookies.length+' Cookie').join(', ')
+        add(box,'p',ids+' · '+(ai?.stance==='否定'?t('Check whether the denial covers the observed service.','请核实否定表述是否涵盖观测到的服务。'):
+          ai?.stance==='有条件'?t('Compare the stated condition to consent at the time of observation.','对照观测时的同意状态，核实条件是否满足。'):
+          t('Same topic only. Verify provider and purpose.','仅主题相同，请核对提供方与用途。')),ai?.stance?'transient why':'why')
+      }
+    }
+  }
+}
+
 function render() {
+  settings()
   el('web').setAttribute('aria-pressed',String(!pdfMode))
   el('doc').setAttribute('aria-pressed',String(pdfMode))
   document.documentElement.lang = t('en','zh-CN')
@@ -214,6 +344,7 @@ function render() {
       nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link))
     }
   }
+  brief(d,locationOf,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. Only simple denials are detected.',d.comparison.limits) +
@@ -362,7 +493,7 @@ function modelButton(box,topic,quote) {
     button.disabled = true
     note.textContent = t('Reviewing locally…','正在本机复核…')
     try {
-      const r = await fetch('/interpret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,quote})})
+      const r = await fetch(interpretUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,quote})})
       const result = await r.json()
       if (r.status === 422) {
         note.textContent = t('Check this passage manually. It may contain instructions or exceed input limits.','请人工复核，摘录可能含指令或超出输入限制。')
@@ -401,6 +532,7 @@ async function run(demo) {
     if (!r.ok) error = pdfMode && r.status===422 ? (await r.json()).detail : r.status
     else {
       current = await r.json()
+      resetAI()
       if (download) URL.revokeObjectURL(download)
       editing=false
       reportPdf=pdfMode
@@ -427,4 +559,4 @@ el('lang').onclick = () => {
   render()
 }
 render()
-fetch('/model').then(r=>r.json()).then(x=>{enabled=x.enabled;render()}).catch(()=>{})
+detect(true)

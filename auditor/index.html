@@ -16,7 +16,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 @page{size:A4;margin:16mm}
 @media print{
  body{margin:0;padding:0;font:10pt/1.45 system-ui;background:white;color:#153f3b}
- form,button,#report>a,#mode,.raw,.service a,.transient{display:none!important}
+ #aiSettings,form,button,#report>a,#mode,.raw,.service a,.transient{display:none!important}
  h1{font-size:22pt;margin:3mm 0}h2{font-size:13pt;break-after:avoid}
  section{padding:3mm 0;margin:2mm 0;border-radius:0;border-top:1px solid #688c85;break-inside:avoid}
  .summary{background:white;color:#153f3b}.finding,.service{padding:2mm 0}
@@ -25,6 +25,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 }
 @media print{
  aside,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
  .finding{padding:2mm 0}.finding p{margin:1mm 0}.badge{margin-left:3mm}
@@ -33,7 +34,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.1</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.2</small></div>
 <button id="edit" type="button"></button>
 <div class="sideTitle" id="sideTitle"></div>
 <nav id="jump"></nav>
@@ -41,7 +42,10 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.1</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.2</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<details id="aiSettings"><summary id="aiTitle"></summary>
+<p id="aiInfo"></p><select id="modelChoice"></select>
+<button id="detect" type="button"></button><span role="status" id="connection"></span></details>
 <form id="form">
 <div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
 <div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
