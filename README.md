@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -113,7 +113,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.8 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.9 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -179,6 +179,16 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 
 新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
+
+## v1.9 · Cookie consent / 手动同意对比
+
+Compare Cookie choices in desktop Chrome. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
+
+在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
+
+Each run compares its own first visit with a repeat load through two seconds after DOM readiness. Click-time traffic is excluded. POST and other non-GET/HEAD requests are blocked, which can prevent consent persistence. Manual labels cannot verify consent or prove compliance. Only the latest pair per choice stays in the tab. Comparison JSON is separate from audit history and replay. Requires a graphical desktop, unavailable in headless Docker.
+
+每轮独立比较首次加载和选择后再次加载，均记录至 DOM 就绪后两秒，不含点击瞬间的流量。POST 等请求受限，选择可能没有保存。手动标签不证明同意已生效或网站合规。每种选择在页面保留最近一轮，对比 JSON 独立于历史记录和回放。无桌面的 Docker 环境不支持此功能。
 
 ## v1.8 · Website evidence / 网站证据对照
 

@@ -1,7 +1,8 @@
 # AI Privacy Auditor · Portable / 便携版
 
-- Website evidence now labels direct denials, possible conditions and exceptions. A later matching clause can displace the third denial so reviewers see both readings.
-- 网站对照报告新增中英文句式标签和核对建议。前三处均为直接否定时，保留后续不同表述，减少误报。旧报告沿用原规则回放。
+Compare Cookie choices in desktop Chrome. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
+
+在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
 
 Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). Choose a named package below, not the automatic Source code archive. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 

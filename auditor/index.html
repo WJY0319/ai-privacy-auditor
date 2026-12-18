@@ -42,7 +42,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.8</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.9</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
@@ -60,6 +60,11 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
 <div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
 <div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<details><summary id="consentTitle"></summary><p id="consentHint"></p>
+<button type="button" id="beginChoice"></button>
+<div id="choiceStatus" role="status"></div>
+<div id="confirmChoice" hidden><button type="button" id="rejectChoice"></button> <button type="button" id="acceptChoice"></button></div>
+<button type="button" hidden id="cancelChoice"></button><div id="choiceReport"></div></details>
 <details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details></div>
 <fieldset><legend id="legend"></legend>
 <label><input type="checkbox" checked value="AU"><span id="AU"></span></label>

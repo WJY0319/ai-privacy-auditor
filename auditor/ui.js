@@ -96,8 +96,87 @@ function goTop() {
   window.scrollTo(0,0)
   el('title').focus({preventScroll:true})
 }
+let choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
+function drawChoice(){
+  const active=Boolean(choiceToken)
+  el('beginChoice').disabled=active || busy
+  el('cancelChoice').hidden=!active
+  el('confirmChoice').hidden=choiceState!=='ready'
+  for(const id of ['start','demo','revision','doc','url']) el(id).disabled=active || busy || (id==='url' && pdfMode)
+  el('choiceStatus').textContent=({
+    loading:t('Opening Chrome. Wait here before interacting.','正在启动 Chrome，请先不要操作新窗口。'),
+    ready:t('Choose on the website now. Return here within 3 minutes to confirm what you clicked. Cancel if no banner appears.','现在请在新窗口操作网站弹窗，3 分钟内回到这里确认刚才的选择。没有弹窗请取消。'),
+    measuring:t('Reloading and recording…','正在重新加载并记录…'),
+    failed:t('Check the public URL and desktop Chrome. The window may have closed or timed out.','请检查公开网址和桌面版 Chrome，窗口可能已关闭或超时。'),
+    busy:t('Another review is running.','已有观测正在进行。'),
+    cancelled:t('Cancelled','已取消')
+  })[choiceState]||''
+  const box=el('choiceReport')
+  box.replaceChildren()
+  for(const [key,r] of Object.entries(choiceReports)){
+    const a=r.before,b=r.after
+    add(box,'h3',a.host+' · '+(key==='accept'?t('Accepted','已同意'):t('Rejected','已拒绝')))
+    add(box,'small',t('First visit → reload · 2 seconds after DOM ready','首次访问 → 重新加载 · 记录至 DOM 就绪后 2 秒'))
+    const values=(title,x,y)=>add(box,'p',title+'   '+x+' → '+y+'  ('+(y>x?'+':'')+(y-x)+')')
+    values(t('Cross-site attempts','跨站请求尝试'),a.total,b.total)
+    values('Cookie',a.cookies.length,b.cookies.length)
+    const details=add(box,'details')
+    add(details,'summary',t('Compare domains and cookies','核对域名与 Cookie'))
+    for(const [title,items] of [['Cookie',s=>s.cookies.map(c=>c.name+' @ '+c.domain)],
+        [t('Attempts','请求尝试'),s=>s.attempts.map(c=>c.host+' · '+c.type+' × '+c.count)]]){
+      add(details,'strong',title)
+      for(const [name,s] of [[t('Before','首次'),a],[t('After','选择后'),b]])
+        add(details,'p',name+' · '+(items(s).join(' / ')||'—'))
+    }
+    add(box,'p',t('Manual label only. Blocked requests may prevent saving. Attempts do not prove tracking. Blocked: ','仅记录用户选择。拦截可能导致选择未保存，请求尝试不能证明追踪。拦截统计：')+JSON.stringify(r.blocked_methods))
+    const save=add(box,'button',t('Download comparison JSON','下载对比 JSON'))
+    save.type='button'
+    save.onclick=()=>{
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}))
+      link.download='consent-'+key+'.json'
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+    }
+  }
+}
+let choiceSeq=0
+async function choiceCommand(action){
+  clearTimeout(choiceTimer)
+  const seq=++choiceSeq
+  if(action==='start'){
+    if(!el('url').reportValidity())return
+    if(choiceUrl!==el('url').value)choiceReports={}
+    choiceUrl=el('url').value
+    choiceToken=crypto.randomUUID().replaceAll('-','')
+    choiceState='loading'
+  }
+  if(['accept','reject','cancel'].includes(action))choiceState='measuring'
+  if(action!=='poll')drawChoice()
+  try{
+    const response=await fetch('/consent',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action,token:choiceToken,url:action==='start'?choiceUrl:''})})
+    const data=await response.json()
+    if(seq!==choiceSeq)return
+    const old=choiceState
+    choiceState=response.ok?data.state:response.status===429?'busy':'failed'
+    if(data.report)choiceReports[data.report.manual_choice]=data.report
+    if(['loading','ready','measuring'].includes(choiceState)){
+      choiceTimer=setTimeout(()=>choiceCommand('poll'),800)
+      if(old===choiceState)return
+    }else choiceToken=''
+  }catch{
+    if(seq!==choiceSeq)return
+    choiceState='failed'
+    choiceToken=''
+  }
+  drawChoice()
+}
+for(const [id,action] of Object.entries({beginChoice:'start',cancelChoice:'cancel',acceptChoice:'accept',rejectChoice:'reject'}))
+  el(id).onclick=()=>choiceCommand(action)
+
 el('edit').onclick = () => {
-  if (busy) return
+  if (busy || choiceToken) return
   editing = !!current && !editing
   switchMode(current && !editing ? reportPdf : pdfMode)
   goTop()
@@ -116,6 +195,13 @@ function switchMode(value) {
   el('file').disabled = !value
   render()
 }
+el('url').addEventListener('input',()=>{
+  if(!choiceToken && choiceUrl!==el('url').value){
+    choiceReports={}
+    choiceState=''
+    drawChoice()
+  }
+})
 el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
 let selected='', models=[], connection='checking', runId=0, readings=[], pending=false
@@ -441,6 +527,10 @@ function render() {
     lang:t('中文','English'), title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私证据报告'),
     intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('One visit · No consent clicks · Local analysis','单次访问 · 不点击同意 · 本地分析')) +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
+    consentTitle:t('Compare Cookie choices','Cookie 同意前后对比'),
+    consentHint:t('Desktop Chrome only. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面版 Chrome。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
+    beginChoice:t('Open fresh window','打开独立窗口'),cancelChoice:t('Cancel comparison','取消对比'),
+    acceptChoice:t('I accepted on the site','我已在网站同意'),rejectChoice:t('I rejected on the site','我已在网站拒绝'),
     manual:t('Specify a policy URL (optional)','指定隐私政策网址（可选）'),
     policyHint:t('Only use an authorised official page. This replaces automatic discovery.','仅填写获授权的官方页面，将替代自动查找。'),
     address:t('Public URL you have permission to review','获授权的公开网址'),
@@ -449,6 +539,7 @@ function render() {
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始观测'), demo:t('Run demo','运行内置示例'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
+  drawChoice()
   if (!resultMode) {
     for (const id of ['web','doc']) {
       const b=add(el('jump'),'button',labels[id],(id==='doc')===pdfMode?'active':'')
@@ -704,7 +795,7 @@ function modelButton(box,topic,quote) {
   }
 }
 async function run(demo,revised=false) {
-  if (busy) return
+  if (busy || choiceToken) return
   editing=!!current
   busy = true
   error = 0
