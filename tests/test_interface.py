@@ -142,6 +142,20 @@ class Interface(unittest.TestCase):
                             page.get_by_text('Baseline saved.', exact=False).wait_for(timeout=5000)
                             button.click()
                             page.get_by_text('Changed lines 2', exact=False).wait_for(timeout=5000)
+                            self.assertEqual(page.locator('.visitBar').count(), 2)
+                            self.assertEqual(page.locator('[data-filter=changed] strong').inner_text(), '1')
+                            page.locator('#projectSearch').fill('does-not-match')
+                            self.assertTrue(page.locator('#noSites').is_visible())
+                            page.locator('#projectSearch').fill('')
+                            page.locator('#projectFilter').select_option('scheduled')
+                            self.assertTrue(page.locator('#noSites').is_visible())
+                            page.locator('#projectFilter').select_option('all')
+                            page.set_viewport_size({'width':375,'height':812})
+                            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                            page.locator('#lang').click()
+                            self.assertIn('近期观测',page.locator('.siteTrend').inner_text())
+                            page.locator('#lang').click()
+                            page.set_viewport_size({'width':1360,'height':1030})
                             page.get_by_text('View changes', exact=True).click()
                             page.locator('#difference').get_by_text('Updated policy', exact=False).wait_for(timeout=5000)
                         for entry in page.evaluate("fetch('/history',{headers:{'X-History':'1'}}).then(r=>r.json())"):
@@ -149,7 +163,8 @@ class Interface(unittest.TestCase):
 
                     page.reload()
                     page.locator('#helpStart').click()
-                    page.get_by_text('Start Ollama and retry.', exact=False).first.wait_for()
+                    self.assertIn('No account or AI setup needed', page.locator('#welcomeText').inner_text())
+                    page.wait_for_function("document.getElementById('connection').textContent.includes('Start Ollama and retry.')")
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
                         page.screenshot(path='docs/start.png')
                     page.locator('#tryDemo').click()
@@ -164,7 +179,8 @@ class Interface(unittest.TestCase):
                     self.assertIsNone(re.search(r'[\u4e00-\u9fff]', page.locator('#report').inner_text()))
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
                         page.screenshot(path='docs/demo.png')
-                    page.locator('[data-key="review"]').click()
+                    page.locator('.metricJump[data-target="review"]').click()
+                    self.assertEqual(page.locator('[data-key="review"]').get_attribute('aria-pressed'), 'true')
                     self.assertEqual(page.locator('.finding:visible').count(), 2)
                     page.locator('[data-key="related"]').click()
                     box = page.locator('.finding.related').first
@@ -179,7 +195,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '2.2.0')
+                    self.assertEqual(data['version'], '2.3.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())

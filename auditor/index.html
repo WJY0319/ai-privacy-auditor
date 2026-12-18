@@ -16,7 +16,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 @page{size:A4;margin:16mm}
 @media print{
  body{margin:0;padding:0;font:10pt/1.45 system-ui;background:white;color:#153f3b}
- #archive,#aiSettings,form,button,#report>a,#mode,.raw,.service a,.transient{display:none!important}
+ #overview,#archive,#aiSettings,form,button,#report>a,#mode,.raw,.service a,.transient{display:none!important}
  h1{font-size:22pt;margin:3mm 0}h2{font-size:13pt;break-after:avoid}
  section{padding:3mm 0;margin:2mm 0;border-radius:0;border-top:1px solid #688c85;break-inside:avoid}
  .summary{background:white;color:#153f3b}.finding,.service{padding:2mm 0}
@@ -44,28 +44,31 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>1.7</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>2.3</small></div>
 <button id="edit" type="button"></button>
+<div class="workspaceNav"><button id="dashboardNav" aria-controls="projects"></button><button id="historyNav" aria-controls="archive"></button></div>
 <div class="sideTitle" id="sideTitle"></div>
 <nav id="jump"></nav>
 <div class="sideBottom"><div id="local"></div><a id="feedback" href="https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose" target="_blank" rel="noopener noreferrer"></a></div>
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 2.2</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 2.3</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
 <div><button id="tryDemo" type="button"></button>
+<button id="tryProject" type="button"></button>
 <button id="tryPdf" type="button"></button>
 <button id="tryAi" type="button"></button>
 <button id="dismiss" type="button"></button></div>
 </div>
+<div id="overview" hidden></div>
 <details id="projects"><summary id="projectTitle"></summary>
-<p id="projectHelp"></p><form id="projectForm">
+<button id="projectBack"></button><p id="projectHelp"></p><form id="projectForm">
 <input id="projectName" required maxlength="80"><input id="projectUrl" type="url" required maxlength="2048" placeholder="https://example.com/">
 <button id="projectAdd"></button> <button type="button" id="projectRefresh"></button></form>
-<p id="projectNotice" role="status"></p><div id="projectList"></div><div id="savedChoices"></div>
+<p id="projectNotice" role="status"></p><div class="projectSearch"><input id="projectSearch" type="search"><select id="projectFilter"></select></div><p id="noSites"></p><div id="projectList"></div><div id="savedChoices"></div>
 <div id="choiceHistory"></div></details>
 <details id="archive"><summary id="archiveTitle"></summary>
 <p id="storage"></p><div id="savedList"></div><p id="notice" role="status"></p><div id="difference"></div></details>

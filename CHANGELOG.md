@@ -1,5 +1,11 @@
 # Community release notes
 
+## 2.3.0
+
+Open **Project dashboard** to search by name or URL. Select a summary tile to filter the list. The chart shows distinct cross-site hosts and cookie counts for up to eight successful visits, oldest first. Select a column to reopen that visit without rescanning. In a website report, select a nonzero metric to jump to the corresponding evidence.
+
+打开 **项目仪表盘**，可按名称、网址或概览卡片筛选。趋势图按时间展示最近八次成功观测的跨站主机数和 Cookie 数。选择柱形可直接打开当次记录，不会重新访问网站。网站报告中点击非零指标即可定位证据。
+
 ## 2.2.0
 
 **Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.

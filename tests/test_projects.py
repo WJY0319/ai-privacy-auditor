@@ -61,6 +61,21 @@ class Projects(unittest.TestCase):
         self.assertEqual(self.client.get('/projects').json()['sites'],[])
         self.assertEqual(self.client.get('/history/'+second).status_code,200)
 
+    def test_dashboard_summary(self):
+        for i in range(10):
+            visit = sample('private text '+str(i), f'2026-01-{i+1:02d}')
+            visit['third_party_attempts'] = [{'host':'cdn.example.org'}]*2
+            visit['comparison'] = {'rows':[{'status':s} for s in
+                ('潜在差异，需核实','服务未识别','无法验证','有相关表述')]}
+            self.scan.return_value = visit
+            self.assertEqual(self.client.post(self.path+'/run').status_code,200)
+        site = self.current()
+        self.assertTrue(site['changed'])
+        self.assertEqual(site['pending'],2)
+        self.assertEqual(len(site['visits']),10)
+        self.assertEqual([v.get('hosts') for v in site['visits']],[1]*8+[None]*2)
+        self.assertNotIn('private text', str(site))
+
     def test_choice_integrity(self):
         runs = {k:dict(manual_choice=k,after=dict(utc='2026-01-01',host='example.org'))
                 for k in ('accept','reject')}

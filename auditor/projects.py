@@ -58,6 +58,32 @@ async def create(site: Site):
     return {"id": key}
 
 
+def summarize(db, visits):
+    """Bound chart reads and never send policy bodies to the dashboard."""
+    recent = []
+    for visit in visits[:8]:
+        report = history.read(db, visit["id"])
+        visit.update(hosts=len({r["host"] for r in report["third_party_attempts"]}),
+                     cookies=len(report["cookies"]))
+        if len(recent) < 2:
+            recent.append(report)
+    if not recent:
+        return False, 0
+    pending = sum(row["status"] not in ("有相关表述", "无法验证")
+                  for row in recent[0].get("comparison", {}).get("rows", []))
+    if len(recent) < 2:
+        return False, pending
+
+    def footprint(report):
+        policy = report["policy"]
+        return (report["final_host"], policy.get("source"), policy.get("text"),
+                {r["host"] for r in report["third_party_attempts"]},
+                {(c["name"], c["domain"], c["secure"], c["httpOnly"], c["sameSite"])
+                 for c in report["cookies"]})
+
+    return footprint(recent[0]) != footprint(recent[1]), pending
+
+
 @router.get("")
 def overview():
     if not history.DB.exists():
@@ -70,7 +96,8 @@ def overview():
             visits = [dict(id=k, started=s, host=h) for k, s, h in db.execute(
                 """SELECT id,started,host FROM snapshots JOIN visits ON id=snapshot
                    WHERE project=? ORDER BY started DESC,id DESC""", (key,))]
-            sites.append(dict(id=key, name=name, url=url, days=days, due=due, last=last,
+            changed, pending = summarize(db, visits)
+            sites.append(dict(changed=changed, pending=pending, id=key, name=name, url=url, days=days, due=due, last=last,
                               status=status, visits=visits))
         choices = [dict(id=k, host=h, started=s) for k, h, s in db.execute(
             "SELECT id,host,started FROM choices ORDER BY started DESC")]

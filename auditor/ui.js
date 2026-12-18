@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.2.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.3.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -236,7 +236,7 @@ function combinedReport(box,runs){
       try{
         await projectAPI('/choices','POST',{url:choiceUrl.trim(),runs,stamps:choiceStamps})
         store.textContent=t('Saved in Website projects','已保存到网站项目')
-        if(el('projects').open)await projectsAction()
+        await projectsAction()
       }catch(e){store.disabled=false;store.textContent=projectError(e)}
     }
   }
@@ -346,7 +346,9 @@ for(const [id,action] of Object.entries({beginChoice:'start',cancelChoice:'cance
 
 el('edit').onclick = () => {
   if (busy || choiceToken) return
-  editing = !!current && !editing
+  const onDashboard=el('projects').open
+  el('projects').open=false
+  editing = !!current && (onDashboard || !editing)
   switchMode(current && !editing ? reportPdf : pdfMode)
   goTop()
   if (!current || editing) el(pdfMode?'file':'url').focus()
@@ -541,8 +543,111 @@ async function projectsAction(work){
   el('projectNotice').textContent=error
   projectView()
 }
+let dashboardFilter='all'
+function openProjects(filter='all'){
+  dashboardFilter=filter
+  el('projectSearch').value=''
+  const alreadyOpen=el('projects').open
+  el('projects').open=true
+  if(alreadyOpen)projectView()
+  window.scrollTo(0,0)
+  el('projectTitle').focus({preventScroll:true})
+}
+function matchesProject(site,key){
+  if(key==='scheduled')return site.days>0
+  if(key==='changed')return site.changed
+  if(key==='attention')return site.status==='failed'||site.pending>0
+  return true
+}
+function filterSites(){
+  const query=el('projectSearch').value.trim().toLowerCase()
+  let visible=0
+  Array.from(el('projectList').children).forEach((card,i)=>{
+    const site=projectData.sites[i]
+    card.hidden=!matchesProject(site,dashboardFilter)||!(site.name+' '+site.url).toLowerCase().includes(query)
+    if(!card.hidden)visible++
+  })
+  requestAnimationFrame(()=>{
+    for(const plot of el('projectList').querySelectorAll('.visitPlot:not([data-ready])')){
+      if(plot.clientWidth){plot.scrollLeft=plot.scrollWidth;plot.dataset.ready='1'}
+    }
+  })
+  el('noSites').hidden=visible>0
+  el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
+}
+function dashboard(){
+  const sites=projectData.sites
+  const panel=el('overview')
+  panel.replaceChildren()
+  panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open
+  const options=[['all',t('All projects','全部项目')],['scheduled',t('Scheduled','定期检查')],['changed',t('Latest changes','最近有变化')],['attention',t('Needs attention','待核查项目')]]
+  const select=el('projectFilter')
+  select.replaceChildren()
+  for(const [key,name] of options){
+    const count=sites.filter(s=>matchesProject(s,key)).length
+    select.add(new Option(name+' · '+count,key,false,key===dashboardFilter))
+    const tile=add(panel,'button',null,'statTile')
+    tile.dataset.filter=key
+    tile.setAttribute('aria-pressed',String(el('projects').open && dashboardFilter===key))
+    add(tile,'span',name)
+    add(tile,'strong',count)
+    add(tile,'small','↗').setAttribute('aria-hidden','true')
+    tile.onclick=()=>openProjects(key)
+  }
+  el('projectSearch').placeholder=t('Find by name or URL','搜索名称或网址')
+  el('projectSearch').setAttribute('aria-label',el('projectSearch').placeholder)
+  select.setAttribute('aria-label',t('Filter projects','筛选项目'))
+  if(el('projects').open)el('edit').textContent=t('+  New review','＋  新建审计')
+  else if(current&&editing)el('edit').textContent=t('← Back to report','← 返回报告')
+  if(el('projects').open)el('where').textContent=t('Workspace  /  Projects','工作台  /  项目')
+  else el('where').textContent=current&&!editing?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计')
+  el('dashboardNav').textContent=t('Project dashboard','项目仪表盘')
+  el('dashboardNav').setAttribute('aria-expanded',String(el('projects').open))
+  el('historyNav').textContent=t('Review history','历史报告')
+  el('projectBack').textContent=t('← Back to workspace','← 返回工作台')
+}
+function trend(card,site,openVisit){
+  const points=site.visits.slice(0,8).reverse()
+  if(points.length<2)return
+  const chart=add(card,'div',null,'siteTrend')
+  const caption=add(chart,'div',null,'chartCaption')
+  add(caption,'strong',t('Recent visits','近期观测'))
+  add(caption,'span',t('Cross-site hosts','跨站主机'),'hostKey')
+  add(caption,'span','Cookie','cookieKey')
+  const plot=add(chart,'div',null,'visitPlot')
+  const max=Math.max(1,...points.flatMap(v=>[v.hosts,v.cookies]))
+  for(const v of points){
+    const date=new Date(v.started)
+    const bar=add(plot,'button',null,'visitBar')
+    bar.title=date.toLocaleString()+t(' · Open report',' · 打开报告')
+    bar.setAttribute('aria-label',bar.title+' · '+v.hosts+t(' hosts',' 个主机')+' · '+v.cookies+' Cookie')
+    bar.onclick=()=>openVisit(v)
+    const bars=add(bar,'span',null,'columns')
+    for(const n of [v.hosts,v.cookies]){
+      const mark=add(bars,'span')
+      mark.style.height=(n/max*64)+'px'
+      add(mark,'span',String(n))
+    }
+    add(bar,'small',date.toLocaleDateString(t('en-US','zh-CN'),{month:'numeric',day:'numeric'}))
+  }
+  add(chart,'small',t('Oldest to newest · Select a visit to open its evidence.','从早到晚排列，选择一列查看当次证据。'))
+}
+window.addEventListener('resize',()=>{
+  for(const plot of el('projectList').querySelectorAll('.visitPlot'))plot.scrollLeft=plot.scrollWidth
+})
+el('projectSearch').oninput=filterSites
+el('projectFilter').onchange=e=>{dashboardFilter=e.target.value;dashboard();filterSites()}
+el('dashboardNav').onclick=()=>openProjects()
+el('historyNav').onclick=()=>{
+  el('projects').open=false
+  el('archive').open=true
+  el('archiveTitle').focus()
+}
+el('projectBack').onclick=()=>{el('projects').open=false;goTop()}
+
 function projectView(){
-  el('projectTitle').textContent=t('Website projects & Cookie history','网站项目与 Cookie 历史')
+  dashboard()
+  el('projectTitle').textContent=el('projects').open?t('Project dashboard','项目仪表盘'):t('Website projects & Cookie history','网站项目与 Cookie 历史')
   el('projectHelp').textContent=t('Only add authorized public URLs. Paths and full reports are saved locally without encryption. Checks never click banners. Schedules run while the local server is on. One catch-up per overdue project.','仅添加获授权的公开网址。网址、路径及完整报告明文保存在本机。检查不点击弹窗。定期任务仅在本地服务运行时执行，逾期项目各补查一次。')
   el('projectName').placeholder=t('Project name','项目名称')
   el('projectName').setAttribute('aria-label',el('projectName').placeholder)
@@ -550,12 +655,17 @@ function projectView(){
   el('projectAdd').textContent=t('Add project','添加项目')
   el('projectRefresh').textContent=t('Refresh','刷新')
   const list=el('projectList')
+  if(!el('projects').open)return
   const expandedSites=new Set([...list.querySelectorAll('details[open]')].map(d=>d.dataset.site))
   list.replaceChildren()
   const date=n=>new Date(n*1000).toLocaleString()
   for(const site of projectData.sites){
     const card=add(list,'article',null,'projectCard')
-    add(card,'h3',site.name)
+    const heading=add(card,'div',null,'projectHeading')
+    add(heading,'h3',site.name)
+    if(site.status==='failed')add(heading,'span',t('Check failed','检查失败'),'attentionTag')
+    if(site.changed)add(heading,'span',t('Changed','有变化'),'changedTag')
+    if(site.pending)add(heading,'span',site.pending+t(' to review',' 项待核查'),'attentionTag')
     add(card,'small',site.url)
     const line=add(card,'div',null,'projectTools')
     const run=add(line,'button',t('Check now & save','立即检查并保存'))
@@ -582,7 +692,7 @@ function projectView(){
           (!d.available?t('Policy unavailable','政策不可比'):d.count?t('Changed lines ','变动行数 ')+d.count:t('Policy text matches','政策文本一致'))+
           (d.partial?t(' · Partial',' · 部分正文'):'')+(d.sources[0]!==d.sources[1]?t(' · Source changed',' · 来源变化'):'')
       }).catch(()=>summary.textContent=t('Refresh to retry comparison','刷新重试对比'))
-      add(card,'button',t('View changes','查看变化')).onclick=()=>historyAction(async()=>{
+      if(latest.host===previous.host)add(card,'button',t('View changes','查看变化')).onclick=()=>historyAction(async()=>{
         await refreshHistory()
         checked=[previous.id,latest.id]
         difference=await (await archiveRequest('/'+previous.id+'/compare/'+latest.id)).json()
@@ -594,8 +704,7 @@ function projectView(){
       log.dataset.site=site.id
       log.open=expandedSites.has(site.id)
       add(log,'summary',t('Saved visits','历史观测')+' · '+site.visits.length)
-      for(const visit of site.visits){
-        add(log,'button',new Date(visit.started).toLocaleString()).onclick=()=>historyAction(async()=>{
+      const openVisit=visit=>historyAction(async()=>{
           if(current&&!storedId&&!confirm(t('Replace unsaved report?','替换未保存报告？')))return
           const r=await archiveRequest('/'+visit.id)
           installReport(await r.text(),r.headers.get('X-Review'),visit.id)
@@ -603,9 +712,13 @@ function projectView(){
           el('projects').open=false
           goTop()
         })
-      }
+      const latestButton=add(heading,'button',t('Latest report ↗','最新报告 ↗'),'latestReport')
+      latestButton.onclick=()=>openVisit(latest)
+      for(const visit of site.visits)add(log,'button',new Date(visit.started).toLocaleString()).onclick=()=>openVisit(visit)
+      trend(card,site,openVisit)
     }
   }
+  filterSites()
   const pairs=el('savedChoices')
   pairs.replaceChildren()
   add(pairs,'h3',t('Saved Cookie comparisons','已保存的 Cookie 对比')+' · '+projectData.choices.length)
@@ -626,11 +739,15 @@ function projectView(){
   if(openedPair && !projectData.choices.some(x=>x.id===openedPair.id))openedPair=null
   if(openedPair)combinedReport(el('choiceHistory'),openedPair.runs)
 }
-el('projects').ontoggle=()=>{if(el('projects').open)projectsAction()}
+el('projects').ontoggle=()=>{
+  dashboard()
+  if(!el('projects').open)el('projectTitle').textContent=t('Website projects & Cookie history','网站项目与 Cookie 历史')
+  if(el('projects').open){window.scrollTo(0,0);el('projectTitle').textContent=t('Project dashboard','项目仪表盘');projectsAction()}
+}
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
 setInterval(async()=>{
-  if(document.hidden || !el('projects').open || projectLoading || !projectData.sites.some(s=>s.days))return
+  if(document.hidden || projectLoading || !projectData.sites.some(s=>s.days))return
   const previous=projectData
   try{
     const next=await projectAPI()
@@ -643,6 +760,8 @@ el('projectForm').onsubmit=e=>{
   e.preventDefault()
   projectsAction(async()=>{
     await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value})
+    dashboardFilter='all'
+    el('projectSearch').value=''
     el('projectForm').reset()
   })
 }
@@ -742,13 +861,14 @@ function archiveView(){
       if(busy)return
       installReport(await r.text(),r.headers.get('X-Review'),s.id)
       switchMode(reportPdf)
+      el('projects').open=false
       el('archive').open=false
       goTop()
     })
     add(row,'button',t('Delete','删除'),'remove').onclick=()=>historyAction(async()=>{
       if(!confirm(t('Delete this saved copy? This cannot be undone.','永久删除此条本地记录？此操作无法撤销。')+' '+format(s)))return
       await archiveRequest('/'+s.id,{method:'DELETE'})
-      if(el('projects').open)await projectsAction()
+      await projectsAction()
       if(storedId===s.id){storedId='';render()}
       await refreshHistory()
       return t('Saved copy deleted.','已删除本地副本。')
@@ -785,12 +905,13 @@ function onboarding(hidden){
   el('helpStart').textContent = t('Quick start','快速入门')
   el('welcome').hidden = hidden || !welcome
   if (el('welcome').hidden) return
-  el('welcomeTitle').textContent = t('Start with a simulated visit or your own PDF','从模拟访问或自己的 PDF 开始')
+  el('welcomeTitle').textContent = t('Explore a report in one click','一键体验审计报告')
   const webStatus = browserReady === false
     ? t('Browser unavailable. Check the runtime folder or source setup and restart.','浏览器不可用，请检查便携包 runtime 目录或源码环境并重启。')
     : browserReady ? t('Browser ready.','浏览器就绪。') : t('Try the demo to check your browser.','可运行示例验证浏览器。')
-  el('welcomeText').textContent = webStatus + t(' PDF works locally. AI is optional · ',' PDF 可在本机分析。AI 可选 · ') + el('connection').textContent
-  el('tryDemo').textContent = t('Try a sample','试用示例')
+  el('welcomeText').textContent = webStatus + t(' The sample stays offline. No account or AI setup needed.',' 示例全程离线，无需账号或配置 AI。')
+  el('tryDemo').textContent = t('Open sample report','查看示例报告')
+  el('tryProject').textContent=t('Monitor a website','监测网站')
   el('tryDemo').disabled = browserReady === false
   el('tryPdf').textContent = t('Choose PDF mode','分析 PDF')
   el('tryAi').textContent = t('Set up local AI','配置本机 AI')
@@ -804,6 +925,7 @@ function dismissGuide(){
 el('dismiss').onclick=dismissGuide
 el('helpStart').onclick=()=>{welcome=true;onboarding(false)}
 el('tryDemo').onclick=()=>{dismissGuide();switchMode(false);el('demo').click()}
+el('tryProject').onclick=()=>{dismissGuide();openProjects()}
 el('tryPdf').onclick=()=>{dismissGuide();switchMode(true);el('file').focus()}
 el('tryAi').onclick=()=>{dismissGuide();el('aiSettings').open=true;el('modelChoice').focus()}
 fetch('/setup').then(r=>r.json()).then(data=>{
@@ -812,7 +934,6 @@ fetch('/setup').then(r=>r.json()).then(data=>{
 }).catch(()=>{})
 
 function render() {
-  projectView()
   archiveView()
   settings()
   el('web').setAttribute('aria-pressed',String(!pdfMode))
@@ -849,6 +970,7 @@ function render() {
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始观测'), demo:t('Run demo','运行内置示例'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
+  projectView()
   drawChoice()
   if (!resultMode) {
     for (const id of ['web','doc']) {
@@ -915,7 +1037,21 @@ function render() {
     [count('alert'),t('Potential discrepancies','潜在差异')],[count('review'),t('Needs review','待核实')],
     [d.services.hosts.length,t('Cross-site hosts','跨站主机')],[d.cookies.length,t('Cookies','Cookie 数量')]]
   for (const [n,name] of stats) {
+    const target=['alert','review','services','cookieSnapshot'][metrics.children.length]
     const cell = add(metrics,'div')
+    if(!pdfMode && n){
+      const jump=add(cell,'button','↗','metricJump')
+      jump.dataset.target=target
+      jump.setAttribute('aria-label',t('Show evidence: ','查看证据：')+name)
+      jump.onclick=()=>{
+        const filter=['alert','review'].includes(target)
+        if(filter)applyFilter(target)
+        const section=el(filter?'evidence':target)
+        section.tabIndex=-1
+        section.focus({preventScroll:true})
+        section.scrollIntoView({block:'start'})
+      }
+    }
     add(cell,'strong',n)
     cell.append(name)
   }
@@ -1017,8 +1153,9 @@ function render() {
     if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
   }
   block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
-  block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
+  const cookiePanel=block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
     purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
+  anchor(cookiePanel,'cookieSnapshot',t('Cookies','Cookie 快照'))
   }
   if (p.text) {
     const counts = Object.entries(p.matched_lines).map(([k,n])=>label(k)+' · '+n)
@@ -1142,4 +1279,7 @@ el('lang').onclick = () => {
   render()
 }
 render()
+projectAPI().then(data=>{
+  if(!projectLoading && !el('projects').open){projectData=data;dashboard()}
+}).catch(()=>{})
 detect(true)
