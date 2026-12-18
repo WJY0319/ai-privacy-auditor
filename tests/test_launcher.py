@@ -32,3 +32,26 @@ class Launcher(unittest.TestCase):
     def test_missing_browser_allows_pdf(self, _):
         from auditor.launch import check_browser
         self.assertFalse(check_browser())
+
+    def test_portable_browser_is_local(self):
+        from pathlib import Path
+        import sys
+        from auditor.scan import browser_options, bundled_browser
+        with patch.object(sys, "frozen", True, create=True):
+            expected = bundled_browser(Path(sys.executable).resolve().parent, sys.platform)
+            self.assertEqual(browser_options(), {"executable_path": str(expected)})
+            self.assertIn("browser", expected.parts)
+
+    def test_archive_integrity_before_unpack(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from packaging_native.chromium import install, SNAPSHOTS
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            downloads = root / "build" / "downloads"
+            downloads.mkdir(parents=True)
+            for (system, arch), (_, name, revision, _) in SNAPSHOTS.items():
+                (downloads / f"{name}-{revision}.zip").write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                    install(root, root / "runtime", system, arch)
+                self.assertFalse((root / "runtime").exists())

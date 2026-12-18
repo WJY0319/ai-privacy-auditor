@@ -22,16 +22,18 @@ checksum, = (root / "dist").glob(f"AI-Privacy-Auditor-{__version__}-*.sha256")
 archive = checksum.with_suffix("")
 with archive.open("rb") as f:
     assert hashlib.file_digest(f, "sha256").hexdigest() == checksum.read_text().split()[0]
-with sync_playwright() as pw:
-    browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True)
-    page = browser.new_page()
-    page.set_content("<p>We use cookies for analytics.</p>")
-    pdf = page.pdf()
-    browser.close()
-
 with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
     shutil.unpack_archive(archive, folder)
     package, = Path(folder).iterdir()
+    from auditor.scan import bundled_browser
+    binary = bundled_browser(package / "runtime", sys.platform)
+    assert binary.is_file()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=str(binary), chromium_sandbox=True)
+        page = browser.new_page()
+        page.set_content("<p>We use cookies for analytics.</p>")
+        pdf = page.pdf()
+        browser.close()
     launcher, = package.glob("Open.*")
     env = os.environ.copy()
     for key in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):

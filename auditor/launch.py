@@ -11,7 +11,7 @@ import uvicorn
 from playwright.sync_api import Error, sync_playwright
 
 from auditor.app import app
-from auditor.scan import browser_channel
+from auditor.scan import browser_options
 
 HOST = "127.0.0.1"
 
@@ -19,11 +19,11 @@ HOST = "127.0.0.1"
 def check_browser():
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel=browser_channel(), chromium_sandbox=True, timeout=10000)
+            browser = pw.chromium.launch(**browser_options(), chromium_sandbox=True, timeout=10000)
             browser.close()
         return True
     except (Error, OSError) as exc:
-        print("Website scans unavailable. Check Chrome and its sandbox. PDF still works.", flush=True)
+        print("Website scans unavailable. Check the browser files and sandbox. PDF still works.", flush=True)
         print(str(exc) if os.getenv("AUDITOR_DIAGNOSTICS") == "1" else str(exc).splitlines()[0])
         return False
 

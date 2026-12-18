@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
-from .scan import browser_channel, public, site
+from .scan import browser_options, public, site
 
 
 async def measure(page, url, expected=None):
@@ -48,7 +48,7 @@ async def run(url, job):
         await route.abort()
 
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(channel=browser_channel(), headless=False,
+        browser = await pw.chromium.launch(**browser_options(), headless=False,
                                            chromium_sandbox=True)
         try:
             ctx = await browser.new_context(service_workers="block", accept_downloads=False)

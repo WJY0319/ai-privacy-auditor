@@ -71,7 +71,7 @@ async def audit(data: Input):
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except (Error, TimeoutError):
-            raise HTTPException(502, "浏览器启动或页面加载失败，请检查 Chrome 和网络。")
+            raise HTTPException(502, "浏览器启动或页面加载失败，请检查浏览器和网络。")
 
 
 @app.get("/model")

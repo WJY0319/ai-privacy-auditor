@@ -1,5 +1,10 @@
 # Community release notes
 
+## 1.10.0
+
+- Portable builds include pinned Chromium for scans, demos and manual Cookie comparisons. The browser runs with its sandbox enabled. Update the entire archive for browser fixes.
+- 便携包内置 Chromium，网站检测、示例和手动同意对比均无需另装 Chrome。源码版与 Docker 配置不变。
+
 ## 1.9.0
 
 Compare Cookie choices in desktop Chrome. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.

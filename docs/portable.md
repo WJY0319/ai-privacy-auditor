@@ -1,6 +1,6 @@
 # AI Privacy Auditor · Portable / 便携版
 
-Compare Cookie choices in desktop Chrome. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
+Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 
 在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
 
@@ -12,7 +12,7 @@ Download the archive for your computer from [Releases](https://github.com/WJY031
 | Windows x64 | Windows-x86_64.zip | Open.bat |
 | Ubuntu x64 | Linux-x86_64.tar.gz | bash Open.sh |
 
-Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python is included. Website scans and the demo need Google Chrome with sandbox support. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
+Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
 These builds have no publisher certificate or Apple notarization. A security policy may block them. Verify the SHA-256 checksum against the release, follow your device policy and use the source or Docker option if blocked. Linux dialogs require Zenity. Startup errors before the launcher runs can only be reported by the OS.
 
@@ -22,7 +22,7 @@ Saved reviews use ~/.ai-privacy-auditor/history.sqlite3 in your home directory. 
 
 在发布页按上表下载对应系统的便携包，完整解压到新目录，保留启动文件旁的 runtime 文件夹。双击 Mac 或 Windows 启动文件，Linux 运行 bash Open.sh。保持终端开启，网页未自动打开时使用终端显示的地址，按 Ctrl+C 停止。
 
-已包含 Python。网站和示例需要启用沙箱的 Google Chrome，PDF 不需要 Chrome。Ollama 和模型可选，需单独安装。
+已包含 Python 和 Chromium，无需单独安装 Chrome。保留 runtime/browser 目录并确保系统允许浏览器沙箱。请更新整个便携包以获取浏览器安全修复，PDF 不需要 Chrome。Ollama 和模型可选，需单独安装。
 
 便携包没有发行者证书或 Apple 公证。请核对发布页的 SHA-256 校验值，遵守设备安全策略。如系统拦截，请使用源码或 Docker 版。Linux 弹窗需要 Zenity，脚本运行前的拦截由系统提示。
 

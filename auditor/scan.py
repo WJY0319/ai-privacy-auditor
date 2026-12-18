@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 import asyncio
 import ipaddress
@@ -31,6 +32,19 @@ PAGES = {
 
 def browser_channel():
     return None if os.getenv("AUDITOR_BROWSER") == "chromium" else "chrome"
+
+
+def bundled_browser(runtime, platform):
+    binary = {"darwin": "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+              "linux": "chrome-linux/chrome", "win32": "chrome-win/chrome.exe"}
+    return runtime / "browser" / binary[platform]
+
+
+def browser_options():
+    if getattr(sys, "frozen", False):
+        runtime = Path(sys.executable).resolve().parent
+        return {"executable_path": str(bundled_browser(runtime, sys.platform))}
+    return {"channel": browser_channel()}
 
 
 def site(host):
@@ -103,8 +117,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         await route.abort()
 
     async with async_playwright() as pw:
-        channel = browser_channel()
-        browser = await pw.chromium.launch(channel=channel, chromium_sandbox=True)
+        browser = await pw.chromium.launch(**browser_options(), chromium_sandbox=True)
         try:
             async def visit(target, record=False):
                 ctx = await browser.new_context(service_workers="block")

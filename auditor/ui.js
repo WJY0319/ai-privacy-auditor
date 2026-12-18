@@ -104,10 +104,10 @@ function drawChoice(){
   el('confirmChoice').hidden=choiceState!=='ready'
   for(const id of ['start','demo','revision','doc','url']) el(id).disabled=active || busy || (id==='url' && pdfMode)
   el('choiceStatus').textContent=({
-    loading:t('Opening Chrome. Wait here before interacting.','正在启动 Chrome，请先不要操作新窗口。'),
+    loading:t('Opening the browser. Wait here before interacting.','正在启动浏览器，请先不要操作新窗口。'),
     ready:t('Choose on the website now. Return here within 3 minutes to confirm what you clicked. Cancel if no banner appears.','现在请在新窗口操作网站弹窗，3 分钟内回到这里确认刚才的选择。没有弹窗请取消。'),
     measuring:t('Reloading and recording…','正在重新加载并记录…'),
-    failed:t('Check the public URL and desktop Chrome. The window may have closed or timed out.','请检查公开网址和桌面版 Chrome，窗口可能已关闭或超时。'),
+    failed:t('Check the public URL and desktop browser. The window may have closed or timed out.','请检查公开网址和桌面环境，窗口可能已关闭或超时。'),
     busy:t('Another review is running.','已有观测正在进行。'),
     cancelled:t('Cancelled','已取消')
   })[choiceState]||''
@@ -478,7 +478,7 @@ function onboarding(hidden){
   if (el('welcome').hidden) return
   el('welcomeTitle').textContent = t('Start with a simulated visit or your own PDF','从模拟访问或自己的 PDF 开始')
   const webStatus = browserReady === false
-    ? t('Chrome unavailable. Check installation and restart.','Chrome 不可用，请检查安装后重启工作台。')
+    ? t('Browser unavailable. Check the runtime folder or source setup and restart.','浏览器不可用，请检查便携包 runtime 目录或源码环境并重启。')
     : browserReady ? t('Browser ready.','浏览器就绪。') : t('Try the demo to check your browser.','可运行示例验证浏览器。')
   el('welcomeText').textContent = webStatus + t(' PDF works locally. AI is optional · ',' PDF 可在本机分析。AI 可选 · ') + el('connection').textContent
   el('tryDemo').textContent = t('Try a sample','试用示例')
@@ -528,7 +528,7 @@ function render() {
     intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('One visit · No consent clicks · Local analysis','单次访问 · 不点击同意 · 本地分析')) +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
     consentTitle:t('Compare Cookie choices','Cookie 同意前后对比'),
-    consentHint:t('Desktop Chrome only. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面版 Chrome。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
+    consentHint:t('Requires a graphical desktop. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面环境。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
     beginChoice:t('Open fresh window','打开独立窗口'),cancelChoice:t('Cancel comparison','取消对比'),
     acceptChoice:t('I accepted on the site','我已在网站同意'),rejectChoice:t('I rejected on the site','我已在网站拒绝'),
     manual:t('Specify a policy URL (optional)','指定隐私政策网址（可选）'),

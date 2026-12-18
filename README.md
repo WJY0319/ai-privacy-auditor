@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.10.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -11,7 +11,7 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 ## Start without installing Python
 
-[Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Chrome is needed for websites and the demo. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
+[Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
 
 ## Local deployment
 
@@ -89,7 +89,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 ## 中文说明
 
-**免装 Python**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。网站与示例仍需 Chrome。详见[兼容性、安全提示与历史记录](docs/portable.md#中文)。
+**免装 Python 和 Chrome**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。内置 Chromium，无需安装 Chrome。请更新整个便携包以获取浏览器安全修复。详见[兼容性、安全提示与历史记录](docs/portable.md#中文)。
 
 [跨平台本地部署](docs/deployment.md#中文操作) · 在解压目录执行 `docker compose up -d --build --wait`，打开[本机工作台](http://127.0.0.1:8769/)。另提供 macOS、Windows 和 Linux 启动脚本。
 
@@ -113,7 +113,7 @@ Rules select one example per matched topic and flag wording about recipients, pu
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.9 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.10 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -182,7 +182,7 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 ## v1.9 · Cookie consent / 手动同意对比
 
-Compare Cookie choices in desktop Chrome. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
+Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 
 在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
 

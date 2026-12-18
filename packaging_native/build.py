@@ -1,5 +1,6 @@
 """Build from the repository root using an isolated Python 3.13 environment."""
 import hashlib
+import chromium
 import importlib.metadata
 from pathlib import Path
 import platform
@@ -28,6 +29,7 @@ runtime = output / "runtime"
 if runtime.exists():
     shutil.rmtree(runtime)
 (root / "dist" / "Auditor").rename(runtime)
+chromium.install(root, runtime, system, arch)
 launcher = {"Windows": "Open.bat", "Darwin": "Open.command", "Linux": "Open.sh"}[system]
 shutil.copy2(root / "packaging_native" / launcher, output)
 for item in ["LICENSE", "NOTICE", "docs/portable.md"]:
