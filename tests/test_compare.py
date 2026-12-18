@@ -48,3 +48,30 @@ class Model(unittest.IsolatedAsyncioTestCase):
             else:
                 with self.assertRaises(ValueError):
                     await task
+
+
+class Wording(unittest.TestCase):
+    def test_scope(self):
+        for text, kind in [('We do not use ads or analytics.', 'scoped'),
+                           ('我们不使用广告，但使用访问分析。', 'mixed'),
+                           ('We do not use analytics without consent.', 'conditional'),
+                           ('我们不使用访问分析工具。', 'denial'),
+                           ('We do not use analytics cookies.', 'scoped'),
+                           ('We may use analytics.', 'possible'),
+                           ('We use analytics.', 'mention')]:
+            with self.subTest(text=text):
+                row = fixture(text)
+                self.assertEqual(row['citations'][0]['wording'], kind)
+                self.assertEqual(row['status'] == '潜在差异，需核实', kind == 'denial')
+
+    def test_later_evidence_and_replay(self):
+        text = 'We never use analytics.\n' * 5 + '  We use analytics after consent.'
+        row = fixture(text)
+        self.assertEqual(row['status'], '有相关表述')
+        self.assertEqual([c['line'] for c in row['citations']], [1, 2, 6])
+        self.assertEqual(row['citations'][-1]['start'], 2)
+        old = compare(dict(version='1.7.0', policy={'text': text}, cookies=[],
+                           services=classify([dict(host='www.google-analytics.com', count=1)])))
+        self.assertEqual(old['version'], '0.5.0')
+        self.assertEqual(old['rows'][0]['status'], '潜在差异，需核实')
+        self.assertNotIn('wording', old['rows'][0]['citations'][0])

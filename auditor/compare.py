@@ -16,7 +16,28 @@ DENIAL = re.compile(r"^(?:我们|本站|本网站|本公司)?(?:不会|从不|�
 QUALIFIER = re.compile(r"除非|如果|除外|之前|同意|未经|但|仅|除了|必要|而是|之后|待到|时|广告用途|[，,]|for |after |when |until |prior to |(?:unless|except|before|consent|without|only|but|if)\b", re.I)
 
 
-def citations(text, topic):
+CONDITIONAL = re.compile(r"同意|除非|如果|仅在|未经|之前|之后|只有|必要时|\b(?:unless|if|until|before|after|when|consent|permission|except)\b", re.I)
+CONTRAST = re.compile(r"但|然而|而是|不仅|\b(?:but|however|not only|instead)\b", re.I)
+
+
+def wording(quote, hit):
+    if CONTRAST.search(quote):
+        return "mixed"
+    if CONDITIONAL.search(quote):
+        return "conditional"
+    prefix = DENIAL.match(quote)
+    if prefix:
+        # Only accept a direct object. Other purposes or products can change scope.
+        if (prefix.end() == hit.start() and
+                re.fullmatch(r"(?:工具|服务|服務| tools?)?[。.!！]?", quote[hit.end():], re.I)):
+            return "denial"
+        return "scoped"
+    if re.search(r"可能|或许|\b(?:may|might|could)\b", quote, re.I):
+        return "possible"
+    return "mention"
+
+
+def citations(text, topic, *, legacy=False):
     matches = []
     for number, line in enumerate(text.splitlines(), 1):
         for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
@@ -29,7 +50,19 @@ def citations(text, topic):
                           and hit.start() < 40 and len(quote) <= 100)
             matches.append(dict(line=number, start=part.start()+part.group().index(quote)+offset,
                                 quote=quote[offset:hit.end()+100], denial=denial))
-            if len(matches) == 3:
+            if legacy:
+                if len(matches) == 3:
+                    return matches
+                continue
+            current = matches[-1]
+            current["wording"] = wording(quote, hit)
+            current["denial"] = current["wording"] == "denial"
+            if len(matches) > 3:
+                # Preserve the first counterexample even beyond the display limit.
+                candidate = matches.pop()
+                if not candidate["denial"] and all(ref["denial"] for ref in matches):
+                    matches[-1] = candidate
+            if len(matches) == 3 and not all(ref["denial"] for ref in matches):
                 return matches
     return matches
 
@@ -46,11 +79,19 @@ def compare(report):
     if report["cookies"]:
         rows.append(dict(topic="Cookie", observed=f'{len(report["cookies"])} 项 Cookie',
                          cookies=list(range(len(report["cookies"])))))
-    if citations(text, "数据保留"):
+    legacy = bool(re.fullmatch(r"(?:0\.\d+|1\.[0-7])\.\d+", report.get("version", "")))
+    cache = {}
+
+    def evidence(topic):
+        if topic not in cache:
+            cache[topic] = citations(text, topic, legacy=legacy) if topic in TOPICS else []
+        return cache[topic]
+
+    if evidence("数据保留"):
         rows.append(dict(topic="数据保留", observed="浏览器无法观测服务器保存期限"))
     for row in rows:
         topic = row["topic"]
-        refs = citations(text, topic) if topic in TOPICS else []
+        refs = evidence(topic)
         if topic == "数据保留":
             state = "无法验证"
         elif topic not in TOPICS:
@@ -64,5 +105,8 @@ def compare(report):
         else:
             state = "有相关表述"
         row.update(status=state, citations=refs)
+    if not legacy:
+        return dict(version="0.6.0", rows=rows,
+                    limits="每项最多引用三处。前三处均为直接否定时，优先保留后续不同表述。标签仅描述句式，请核对服务、用途和例外条件。")
     return dict(version="0.5.0", rows=rows,
                 limits="同一主题不代表同一服务。请核查声明范围、同意条件与实际请求。每项最多引用前三处，否定识别仅覆盖简单句。")

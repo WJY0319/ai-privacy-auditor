@@ -65,6 +65,13 @@ function priority(row) {
   return 'review'
 }
 function guidance(item) {
+  const kinds = new Set(item.citations.map(c=>c.wording))
+  if (item.status==='有相关表述') {
+    if (kinds.has('denial') && kinds.size>1) return t('Compare the clauses side by side. Check whether they cover different products, regions or consent choices.','请对照不同表述，确认是否分别适用于不同产品、地区或同意选项。')
+    if (kinds.has('conditional')) return t('Check which choice activates the service. Compare a fresh visit with a separate visit after consent.','请核对服务的启用条件，分别记录首次访问和同意后的行为。')
+    if (kinds.has('possible')) return t('Check which features use the service. A possible use does not confirm activity on this page.','请核对哪些功能会启用该服务。政策中的可能用途无法证明本页实际启用了服务。')
+    if (kinds.has('scoped') || kinds.has('mixed')) return t('Identify exactly what is excluded and check the purpose of this request.','请确认否定或例外条款具体指向什么，再核对本次请求的用途。')
+  }
   switch (priority(item)) {
     case 'alert': return t('Check the denial against the request, consent state and applicable exceptions.','请将否定声明与请求、同意状态及例外条件逐一核对。')
     case 'review':
@@ -523,7 +530,7 @@ function render() {
   brief(d,locationOf,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
-    t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. Only simple denials are detected.',d.comparison.limits) +
+    t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
   anchor(detail,'evidence',t('Overview','概览'))
   if (!pdfMode && !p.text) add(detail,'p',t('No usable policy text. Check the policy URL before interpreting these counts.','未取得有效政策正文，请先核对政策网址再解读统计。'),'alert')
@@ -582,7 +589,12 @@ function render() {
     }
     for (const i of item.cookies||[]) add(extra,'p',d.cookies[i].name+' @ '+d.cookies[i].domain)
     for (const c of item.citations) {
-      add(extra,'p',locationOf(c.line)+' · '+c.quote)
+      const kind = {
+        denial:t('Direct denial','直接否定'), conditional:t('Possible condition','可能有条件'),
+        scoped:t('Check denial scope','否定范围待核实'), mixed:t('Contrast or exception','转折或例外'),
+        possible:t('Possible use','可能使用'), mention:t('Topic mention','主题提及')
+      }[c.wording]
+      add(extra,'p',[locationOf(c.line),kind,c.quote].filter(Boolean).join(' · '))
       add(extra,'button',t('Locate original ↗','定位原文 ↗'),'trace').onclick=()=>revealLine(c.line)
       if (enabled) modelButton(extra,item.topic,c.quote)
     }

@@ -68,6 +68,7 @@ class Interface(unittest.TestCase):
                     page.locator('[data-key="related"]').click()
                     box = page.locator('.finding.related').first
                     box.locator('.toggle').click()
+                    self.assertIn('Possible use', box.inner_text())
                     box.locator('.trace').first.click()
                     self.assertIn('analytics', page.locator('.raw .focus').inner_text())
                     page.locator('.raw input').fill('180 days')
@@ -77,9 +78,10 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '1.7.0')
+                    self.assertEqual(data['version'], '1.8.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
+                    self.assertIn('可能使用', box.inner_text())
                     self.assertIn('证据对照', page.locator('#report').inner_text())
                     self.assertIn('180 days', page.locator('.raw').inner_text())
                     self.assertEqual(page.locator('.finding:visible').count(), 2)

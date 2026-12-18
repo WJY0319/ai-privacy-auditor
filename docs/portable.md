@@ -1,5 +1,8 @@
 # AI Privacy Auditor · Portable / 便携版
 
+- Website evidence now labels direct denials, possible conditions and exceptions. A later matching clause can displace the third denial so reviewers see both readings.
+- 网站对照报告新增中英文句式标签和核对建议。前三处均为直接否定时，保留后续不同表述，减少误报。旧报告沿用原规则回放。
+
 Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). Choose a named package below, not the automatic Source code archive. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System | Package | Open |

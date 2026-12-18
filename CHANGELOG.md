@@ -1,5 +1,10 @@
 # Community release notes
 
+## 1.8.0
+
+- Website evidence now labels direct denials, possible conditions and exceptions. A later matching clause can displace the third denial so reviewers see both readings.
+- 网站对照报告新增中英文句式标签和核对建议。前三处均为直接否定时，保留后续不同表述，减少误报。旧报告沿用原规则回放。
+
 ## 1.7.0
 
 - Portable archives include Python and the Playwright driver for Apple silicon, Windows x64 and Ubuntu x64. Chrome and Ollama remain separate.
