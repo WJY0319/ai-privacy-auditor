@@ -10,7 +10,7 @@ SNAPSHOTS = {
     ("Windows", "x86_64"): ("Win_x64", "chrome-win", "1777110",
         "f94f53a3f49ab99280dc07733e2cb148ed1af53a2bf532ba79d7384eb70efe0f"),
     ("Linux", "x86_64"): ("Linux_x64", "chrome-linux", "1777143",
-        "505d246bcbeb2c8d29246555c8bd8370514d57c5bf414c48b27733921fee01f"),
+        "505d246bcbeb2c8d29246555c8bd8370514d57c5bf414c48b27733921fee01f9"),
 }
 
 

@@ -1,6 +1,6 @@
 # Community release notes
 
-## 1.10.0
+## 1.10.1
 
 - Portable builds include pinned Chromium for scans, demos and manual Cookie comparisons. The browser runs with its sandbox enabled. Update the entire archive for browser fixes.
 - 便携包内置 Chromium，网站检测、示例和手动同意对比均无需另装 Chrome。源码版与 Docker 配置不变。

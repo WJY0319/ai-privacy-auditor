@@ -50,7 +50,8 @@ class Launcher(unittest.TestCase):
             root = Path(folder)
             downloads = root / "build" / "downloads"
             downloads.mkdir(parents=True)
-            for (system, arch), (_, name, revision, _) in SNAPSHOTS.items():
+            for (system, arch), (_, name, revision, digest) in SNAPSHOTS.items():
+                self.assertRegex(digest, r"^[a-f0-9]{64}$")
                 (downloads / f"{name}-{revision}.zip").write_bytes(b"invalid")
                 with self.assertRaisesRegex(ValueError, "checksum mismatch"):
                     install(root, root / "runtime", system, arch)
