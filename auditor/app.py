@@ -18,12 +18,13 @@ from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
 from .brief import overview, caution
-from . import __version__
+from . import __version__, projects
 
-app = FastAPI(title="AI Privacy Auditor", version=__version__)
+app = FastAPI(title="AI Privacy Auditor", version=__version__, lifespan=projects.lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(router)
-slot = asyncio.Lock()
+app.include_router(projects.router)
+slot = projects.slot
 
 
 class Input(BaseModel):
@@ -147,6 +148,7 @@ async def observe_choice(url, job):
     try:
         async with slot:
             job["report"] = await asyncio.wait_for(consent_run(url, job), 240)
+            job["stamp"] = projects.stamp(url, job["report"])
             job["state"] = "done"
     except (Error, TimeoutError, ValueError, OSError):
         job["state"] = "failed"
@@ -174,4 +176,4 @@ async def consent(data: ConsentCommand, request: Request):
             raise HTTPException(409)
         job.update(choice=data.action, state="measuring")
         job["event"].set()
-    return dict(state=job["state"], report=job.get("report"))
+    return dict(state=job["state"], report=job.get("report"), stamp=job.get("stamp"))

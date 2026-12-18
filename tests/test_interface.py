@@ -114,8 +114,38 @@ class Interface(unittest.TestCase):
                         page.locator('#lang').click()
                         self.assertIn("核查建议", paper.inner_text())
                         page.locator('#lang').click()
+                        page.get_by_text('Save Cookie history', exact=True).click()
+                        page.get_by_text('Saved in Website projects', exact=True).wait_for(timeout=5000)
                         page.locator('#url').fill("https://other.example.org/")
                         self.assertEqual(paper.count(), 0)
+                    page.reload()
+                    page.locator('#projectTitle').click()
+                    page.locator('#savedChoices button').first.click(timeout=5000)
+                    page.locator('#choiceHistory .consentPaper').wait_for(timeout=5000)
+                    self.assertIn('shop.example.com', page.locator('#choiceHistory').inner_text())
+                    from unittest.mock import AsyncMock
+                    with patch('auditor.projects.public', AsyncMock(return_value=True)):
+                        page.locator('#projectName').fill('Test site')
+                        page.locator('#projectUrl').fill('https://shop.example.com/')
+                        page.locator('#projectAdd').click()
+                        page.locator('.projectCard').wait_for(timeout=5000)
+                        page.locator('.projectCard select').select_option('7')
+                        page.get_by_text('Next check · ', exact=False).first.wait_for(timeout=5000)
+                        page.locator('.projectCard select').select_option('0')
+                        page.get_by_text('Next check · ', exact=False).first.wait_for(state='hidden',timeout=5000)
+                        from tests.test_history import sample
+                        visits = [sample('Old policy'),sample('Updated policy','2026-02-01')]
+                        with patch('auditor.projects.scan', AsyncMock(side_effect=visits)), \
+                                patch('auditor.app.finish', lambda report, regions: report):
+                            button = page.get_by_text('Check now & save', exact=True)
+                            button.click()
+                            page.get_by_text('Baseline saved.', exact=False).wait_for(timeout=5000)
+                            button.click()
+                            page.get_by_text('Changed lines 2', exact=False).wait_for(timeout=5000)
+                            page.get_by_text('View changes', exact=True).click()
+                            page.locator('#difference').get_by_text('Updated policy', exact=False).wait_for(timeout=5000)
+                        for entry in page.evaluate("fetch('/history',{headers:{'X-History':'1'}}).then(r=>r.json())"):
+                            page.request.delete(page.url+'history/'+entry['id'],headers={'X-History':'1'})
 
                     page.reload()
                     page.locator('#helpStart').click()
@@ -149,7 +179,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '2.1.0')
+                    self.assertEqual(data['version'], '2.2.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())

@@ -1,5 +1,13 @@
 # Community release notes
 
+## 2.2.0
+
+**Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
+
+在 **网站项目与 Cookie 历史** 添加获授权的公开网址，不含账号、查询参数或片段。点击两次 **立即检查并保存** 可查看跨站主机、Cookie 元数据和政策行变化。首次成功观测建立基线，失败不会替换基线。手动完成两轮选择后点击 **保存 Cookie 历史**，以后可以从本地证据重新生成报告，无需访问网站。
+
+- Optional local checks every 1, 7 or 30 days while the server runs. No system jobs or remote notifications.
+
 ## 2.1.0
 
 Cookie labels are hints based on names. Review analytics and marketing matches after rejection. Where the top page exposes a complete [Cookiebot response](https://www.cookiebot.com/en/developer/), the report compares preferences, statistics and marketing switches with your manual label. Partial choices require review. Missing signals remain unknown. A match cannot verify the site's actual processing.

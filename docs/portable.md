@@ -1,5 +1,17 @@
 # AI Privacy Auditor · Portable / 便携版
 
+**Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
+
+在 **网站项目与 Cookie 历史** 添加获授权的公开网址，不含账号、查询参数或片段。点击两次 **立即检查并保存** 可查看跨站主机、Cookie 元数据和政策行变化。首次成功观测建立基线，失败不会替换基线。手动完成两轮选择后点击 **保存 Cookie 历史**，以后可以从本地证据重新生成报告，无需访问网站。
+
+Projects start in manual mode. Select 1, 7 or 30 days to schedule the first check one full interval later. The server checks for work every 30 seconds, one site at a time. Keep the app or container running. After downtime each overdue site runs once, then its next interval starts. A manual check does not reset the schedule. Choose Manual to stop future runs. No OS startup job, consent clicks, model calls or outbound alerts. A running visit may finish after pausing. Review changes in the project panel.
+
+默认手动。选择每天、每周或每 30 天后，首次自动检查在一个完整周期后执行。本地服务每 30 秒查看一次到期任务，逐站运行。关闭应用或容器会暂停执行，重启后每个逾期项目补查一次并重新计时。手动检查不重置计划。切回手动可停止未来执行，已开始的访问可能继续。不会添加开机任务、点击同意、调用模型或发送外部提醒。
+
+URLs including paths and full reports are stored unencrypted. Avoid sensitive paths. Removing a project stops future checks and preserves its reports in Local history. Delete snapshots and Cookie comparisons separately. Scheduled checks use automatic policy discovery and AU/EU/CN review checklists. Changes can reflect time, language or extraction differences.
+
+网址路径和完整报告以明文保存，请勿添加敏感路径。移除项目会停止排期，原报告保留在本地历史中。历史报告和 Cookie 对比需分别删除。项目使用自动政策发现及澳大利亚、欧盟、中国复核清单。时间、语言及提取范围均可能引起差异。
+
 Cookie labels are hints based on names. Review analytics and marketing matches after rejection. Where the top page exposes a complete [Cookiebot response](https://www.cookiebot.com/en/developer/), the report compares preferences, statistics and marketing switches with your manual label. Partial choices require review. Missing signals remain unknown. A match cannot verify the site's actual processing.
 
 Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，报告会列出对应证据。支持核对 Cookiebot 页面返回的偏好、统计和营销开关。缺少完整响应时显示未知，部分选择需人工复核。页面信号不能证明网站实际执行了选择。

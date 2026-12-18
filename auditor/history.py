@@ -39,6 +39,7 @@ def database():
         DB.parent.mkdir(exist_ok=True, mode=0o700)
         DB.touch(mode=0o600, exist_ok=True)
         with closing(sqlite3.connect(DB)) as db, db:
+            db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA secure_delete=ON")
             db.execute("""CREATE TABLE IF NOT EXISTS snapshots (
                 id TEXT PRIMARY KEY, started TEXT, kind TEXT, host TEXT, body BLOB)""")

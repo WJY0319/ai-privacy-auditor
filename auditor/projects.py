@@ -1,0 +1,217 @@
+"""Opt-in local monitoring. The application process owns the timer."""
+import asyncio
+from contextlib import asynccontextmanager, suppress
+import hashlib
+import hmac
+import json
+import logging
+import secrets
+import time
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from . import history
+from .history import database, local
+from .scan import public, scan
+
+router = APIRouter(prefix="/projects", dependencies=[Depends(local)])
+slot = asyncio.Lock()
+
+
+def setup(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS projects (
+            id TEXT PRIMARY KEY, name TEXT, url TEXT UNIQUE, days INTEGER DEFAULT 0,
+            due INTEGER, last INTEGER, status TEXT DEFAULT 'new');
+        CREATE TABLE IF NOT EXISTS visits (
+            project TEXT, snapshot TEXT PRIMARY KEY,
+            FOREIGN KEY(project) REFERENCES projects(id) ON DELETE CASCADE,
+            FOREIGN KEY(snapshot) REFERENCES snapshots(id) ON DELETE CASCADE);
+        CREATE INDEX IF NOT EXISTS visits_project ON visits(project);
+        CREATE TABLE IF NOT EXISTS choices (
+            id TEXT PRIMARY KEY, host TEXT, started TEXT, body BLOB);
+    """)
+
+
+class Site(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    url: str = Field(max_length=2048)
+
+
+class Schedule(BaseModel):
+    days: Literal[0, 1, 7, 30]
+
+
+@router.post("")
+async def create(site: Site):
+    url = site.url.strip()
+    if not site.name.strip() or "?" in url or "#" in url or not await public(url):
+        raise HTTPException(422)
+    key = secrets.token_hex(16)
+    with database() as db:
+        setup(db)
+        if not db.execute("INSERT OR IGNORE INTO projects(id,name,url) VALUES(?,?,?)",
+                          (key, site.name.strip(), url)).rowcount:
+            raise HTTPException(409)
+    return {"id": key}
+
+
+@router.get("")
+def overview():
+    if not history.DB.exists():
+        return dict(sites=[], choices=[])
+    with database() as db:
+        setup(db)
+        sites = []
+        for key, name, url, days, due, last, status in db.execute(
+                "SELECT * FROM projects ORDER BY name"):
+            visits = [dict(id=k, started=s, host=h) for k, s, h in db.execute(
+                """SELECT id,started,host FROM snapshots JOIN visits ON id=snapshot
+                   WHERE project=? ORDER BY started DESC,id DESC""", (key,))]
+            sites.append(dict(id=key, name=name, url=url, days=days, due=due, last=last,
+                              status=status, visits=visits))
+        choices = [dict(id=k, host=h, started=s) for k, h, s in db.execute(
+            "SELECT id,host,started FROM choices ORDER BY started DESC")]
+    return dict(sites=sites, choices=choices)
+
+
+@router.put("/{key}")
+def schedule(key: str, settings: Schedule):
+    days = settings.days
+    with database() as db:
+        setup(db)
+        if not db.execute("UPDATE projects SET days=?,due=? WHERE id=?",
+                          (days, int(time.time())+days*86400 if days else None, key)).rowcount:
+            raise HTTPException(404)
+    return {"days": days}
+
+
+@router.delete("/{key}")
+def remove(key: str):
+    with database() as db:
+        setup(db)
+        if not db.execute("DELETE FROM projects WHERE id=?", (key,)).rowcount:
+            raise HTTPException(404)
+    return {"removed": True}
+
+
+async def check(key, automatic=False):
+    from .app import finish
+    if slot.locked():
+        raise HTTPException(429)
+    async with slot:
+        now = int(time.time())
+        with database() as db:
+            setup(db)
+            if automatic and not db.execute(
+                    "UPDATE projects SET due=?+86400*days WHERE id=? AND days>0 AND due<=?",
+                    (now, key, now)).rowcount:
+                return
+            row = db.execute("SELECT url FROM projects WHERE id=?", (key,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+        try:
+            report = finish(await asyncio.wait_for(scan(row[0]), 65), ["AU","EU","CN"])
+            raw = json.dumps(report, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+            digest = hashlib.sha256(raw).hexdigest()
+        except Exception:
+            with database() as db:
+                db.execute("UPDATE projects SET status='failed',last=? WHERE id=?", (now, key))
+            raise HTTPException(502, "Visit failed") from None
+        with database() as db:
+            if not db.execute("UPDATE projects SET status='ok',last=? WHERE id=?", (now, key)).rowcount:
+                raise HTTPException(404)
+            db.execute("INSERT OR IGNORE INTO snapshots VALUES(?,?,?,?,?)",
+                       (digest, report["started_utc"], "web", report["final_host"], raw))
+            db.execute("INSERT OR IGNORE INTO visits VALUES(?,?)", (key, digest))
+        return {"id": digest}
+
+
+@router.post("/{key}/run")
+async def manual(key: str):
+    return await check(key)
+
+
+async def tick():
+    if not history.DB.exists() or slot.locked():
+        return
+    with database() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='projects'").fetchone():
+            return
+        row = db.execute("SELECT id FROM projects WHERE days>0 AND due<=? ORDER BY due LIMIT 1",
+                         (int(time.time()),)).fetchone()
+    if row:
+        await check(row[0], automatic=True)
+
+
+async def monitor():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await tick()
+        except Exception:
+            logging.warning("Local scheduled review unavailable. Check project status.")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(monitor())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+def stamp(url, report):
+    payload = json.dumps([url, report], sort_keys=True, separators=(",", ":")).encode()
+    return hmac.digest(history.KEY, payload, "sha256").hex()
+
+
+class Pair(BaseModel):
+    url: str = Field(max_length=2048)
+    runs: dict
+    stamps: dict[str, str]
+
+
+@router.post("/choices")
+def save_pair(pair: Pair):
+    if set(pair.runs) != {"reject", "accept"}:
+        raise HTTPException(422)
+    for choice, report in pair.runs.items():
+        if not hmac.compare_digest(stamp(pair.url, report).encode(), pair.stamps.get(choice, "").encode()):
+            raise HTTPException(409)
+        if report["manual_choice"] != choice:
+            raise HTTPException(422)
+    hosts = {r["after"]["host"] for r in pair.runs.values()}
+    if len(hosts) != 1:
+        raise HTTPException(422)
+    raw = json.dumps(pair.runs, sort_keys=True).encode()
+    key = hashlib.sha256(raw).hexdigest()
+    with database() as db:
+        setup(db)
+        db.execute("INSERT OR IGNORE INTO choices VALUES(?,?,?,?)",
+                   (key, hosts.pop(), max(r["after"]["utc"] for r in pair.runs.values()), raw))
+    return {"id": key}
+
+
+@router.get("/choices/{key}")
+def load_pair(key: str):
+    with database() as db:
+        setup(db)
+        row = db.execute("SELECT body FROM choices WHERE id=?", (key,)).fetchone()
+        if not row or hashlib.sha256(row[0]).hexdigest() != key:
+            raise HTTPException(404)
+        return json.loads(row[0])
+
+
+@router.delete("/choices/{key}")
+def delete_pair(key: str):
+    with database() as db:
+        setup(db)
+        if not db.execute("DELETE FROM choices WHERE id=?", (key,)).rowcount:
+            raise HTTPException(404)
+    return {"deleted": True}

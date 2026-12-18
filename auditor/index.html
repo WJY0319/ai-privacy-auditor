@@ -52,7 +52,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 2.1</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 2.2</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
@@ -61,6 +61,12 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <button id="tryAi" type="button"></button>
 <button id="dismiss" type="button"></button></div>
 </div>
+<details id="projects"><summary id="projectTitle"></summary>
+<p id="projectHelp"></p><form id="projectForm">
+<input id="projectName" required maxlength="80"><input id="projectUrl" type="url" required maxlength="2048" placeholder="https://example.com/">
+<button id="projectAdd"></button> <button type="button" id="projectRefresh"></button></form>
+<p id="projectNotice" role="status"></p><div id="projectList"></div><div id="savedChoices"></div>
+<div id="choiceHistory"></div></details>
 <details id="archive"><summary id="archiveTitle"></summary>
 <p id="storage"></p><div id="savedList"></div><p id="notice" role="status"></p><div id="difference"></div></details>
 <details id="aiSettings"><summary id="aiTitle"></summary>

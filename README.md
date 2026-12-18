@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.1.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.2.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -79,7 +79,7 @@ Run **Run demo** → **Save locally** → **New review** → **Run changed demo*
 
 Compare two visits to the same final host, or choose two versions of the same PDF yourself. Check the source, language and extraction scope. The view shows up to 200 changed lines, distinct cross-site hosts and Cookie metadata. A missing observation does not prove removal. PDFs have no browser observations.
 
-Saving is opt-in. The full report including extracted text is stored unencrypted in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
+One-off reviews require explicit saving. Project checks save automatically. The full report including extracted text is stored unencrypted in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
 
 ### Local AI and policy highlights
 
@@ -105,7 +105,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 同一最终主机的两次访问可比较跨站主机、Cookie 元数据和政策文本行。PDF 请自行选择同一文档的两个版本。最多展示前 200 行变化，请核对语言、来源和提取范围。本次未观测到不代表已经移除。
 
-仅在确认后将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
+普通报告需手动保存，项目检查自动保存。将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
 
 **本地启动**　安装 Python 3.13，解压后在系统允许时双击 Mac 的 `Start.command` 或 Windows 的 `Start.bat`。Linux 执行 `bash start.sh`。首次启动需联网安装依赖，随后检测 Chrome 沙箱并自动打开工作台。端口被占用时以终端打印的地址为准。保持终端开启，按 Ctrl+C 停止。追加 `--no-browser` 可关闭自动打开网页，`--check` 只安装依赖并检测环境。没有 Chrome 仍可分析 PDF。首次引导可跳过，也可从「快速入门」重新打开。无需安装模型。
 
@@ -117,7 +117,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.1 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.2 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -183,6 +183,20 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 
 新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
+
+## v2.2 · Local monitoring / 本地监测
+
+**Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
+
+在 **网站项目与 Cookie 历史** 添加获授权的公开网址，不含账号、查询参数或片段。点击两次 **立即检查并保存** 可查看跨站主机、Cookie 元数据和政策行变化。首次成功观测建立基线，失败不会替换基线。手动完成两轮选择后点击 **保存 Cookie 历史**，以后可以从本地证据重新生成报告，无需访问网站。
+
+Projects start in manual mode. Select 1, 7 or 30 days to schedule the first check one full interval later. The server checks for work every 30 seconds, one site at a time. Keep the app or container running. After downtime each overdue site runs once, then its next interval starts. A manual check does not reset the schedule. Choose Manual to stop future runs. No OS startup job, consent clicks, model calls or outbound alerts. A running visit may finish after pausing. Review changes in the project panel.
+
+默认手动。选择每天、每周或每 30 天后，首次自动检查在一个完整周期后执行。本地服务每 30 秒查看一次到期任务，逐站运行。关闭应用或容器会暂停执行，重启后每个逾期项目补查一次并重新计时。手动检查不重置计划。切回手动可停止未来执行，已开始的访问可能继续。不会添加开机任务、点击同意、调用模型或发送外部提醒。
+
+URLs including paths and full reports are stored unencrypted. Avoid sensitive paths. Removing a project stops future checks and preserves its reports in Local history. Delete snapshots and Cookie comparisons separately. Scheduled checks use automatic policy discovery and AU/EU/CN review checklists. Changes can reflect time, language or extraction differences.
+
+网址路径和完整报告以明文保存，请勿添加敏感路径。移除项目会停止排期，原报告保留在本地历史中。历史报告和 Cookie 对比需分别删除。项目使用自动政策发现及澳大利亚、欧盟、中国复核清单。时间、语言及提取范围均可能引起差异。
 
 ## v2.1 · Compatibility / 网站兼容性
 
