@@ -16,11 +16,15 @@ def choose(links, base, allow_index=True):
         path = unquote(parsed.path).lower()
         label = " ".join(link["label"].lower().split())
         text = re.sub(r"[_-]+", " ", label + " " + path)
-        if re.search(r"donor|employee|applicant|investor|捐赠|招聘|/mission/|privacy (settings|choices|center|preferences)", text):
+        if re.search(r"do not sell|opt out|your privacy choices|cookie settings|隐私设置|隐私偏好|paramètres de confidentialité|donor|employee|applicant|investor|捐赠|招聘|/mission/|privacy (settings|choices|center|preferences)", text):
             continue
-        if re.search(r"privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
+        if re.search(r"datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
             score = 30
-        elif re.search(r"privacy|隐私|隱私", text):
+        elif link.get("footer") and label in ("données personnelles", "protection des données"):
+            score = 26
+        elif (re.fullmatch(r"datenschutz|privacy|隐私|隱私|隱私權", label)
+              or link.get("accessible", "").strip().lower() in {"datenschutz", "privacy", "隐私"}
+              or re.search(r"/(?:privacy|datenschutz|隐私|隱私)(?:[./]|$)", path)):
             score = 10
         elif (allow_index and parsed.hostname == base and
               re.search(r"legal .{0,6}policies|policies .{0,6}legal|法律与政策", label)):
@@ -32,9 +36,21 @@ def choose(links, base, allow_index=True):
     return max(ranked, key=lambda x: x[0])[1:] if ranked else (None, False)
 
 
-async def discover(page, base, allow_index=True):
-    links = await page.locator("a[href]").evaluate_all("""links => links.map(a => ({
-        url:a.href, label:a.innerText || a.getAttribute('aria-label') || '',
+async def policy_links(page):
+    return await page.locator("a[href]").evaluate_all("""links => links.filter(a => a.href && a.getAttribute('href').trim() && a.getAttribute('href').trim() !== '#').map(a => ({
+        url:a.href, accessible:a.getAttribute('aria-label') || a.title || '', label:[a.innerText, a.getAttribute('aria-label'), a.title].filter(Boolean).join(' '),
         footer:!!a.closest('footer,[role=contentinfo]')
     }))""")
-    return choose(links, base, allow_index)
+
+
+async def discover(page, base, allow_index=True):
+    result = choose(await policy_links(page), base, allow_index)
+    if result[0] or not allow_index:
+        return result
+    # Client-rendered footers may arrive after the initial observation.
+    for delay in (400, 800):
+        await page.wait_for_timeout(delay)
+        result = choose(await policy_links(page), base, allow_index)
+        if result[0]:
+            break
+    return result

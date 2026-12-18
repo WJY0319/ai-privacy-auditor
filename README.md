@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.1.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -117,7 +117,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.0 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.1 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -178,11 +178,19 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 ## v0.4 第三方服务识别
 
-[服务目录](auditor/services.py) 包含 20 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
+[服务目录](auditor/services.py) 包含 28 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
 
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 
 新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
+
+## v2.1 · Compatibility / 网站兼容性
+
+Cookie labels are hints based on names. Review analytics and marketing matches after rejection. Where the top page exposes a complete [Cookiebot response](https://www.cookiebot.com/en/developer/), the report compares preferences, statistics and marketing switches with your manual label. Partial choices require review. Missing signals remain unknown. A match cannot verify the site's actual processing.
+
+Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，报告会列出对应证据。支持核对 Cookiebot 页面返回的偏好、统计和营销开关。缺少完整响应时显示未知，部分选择需人工复核。页面信号不能证明网站实际执行了选择。
+
+[Regression fixtures and public page checks / 回归用例及公开页面验证](benchmarks/compatibility.md)
 
 ## v2.0 · Cookie consent report / 三状态对比报告
 

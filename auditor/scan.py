@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 import asyncio
 import ipaddress
+from .signals import purpose
 from .policy import analyze
 from .discovery import discover
 from .services import classify
@@ -141,14 +142,18 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             host = urlsplit(page.url).hostname
             if not host:
                 raise ValueError("无法确定最终站点。")
+            link, index = (policy_url, False) if policy_url else await discover(page, host)
+            host = urlsplit(page.url).hostname
+            if not host:
+                raise ValueError("无法确定最终站点。")
             cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                        for c in await ctx.cookies()]
-            link, index = (policy_url, False) if policy_url else await discover(page, host)
             await ctx.close()
             base = site(host)
             requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
                         if site(h) != base]
             for c in cookies:
+                c["purpose_hint"] = purpose(c["name"])
                 c["cross_site"] = site(c["domain"]) != base
             policy = {"status": "未发现候选链接"}
             if link:
@@ -161,6 +166,11 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                             raise ValueError("政策目录中未发现隐私声明")
                     _, p = await visit(link)
                     body, first, count = await extract_body(p)
+                    for delay in (600, 1400, 2000):
+                        if body.strip():
+                            break
+                        await p.wait_for_timeout(delay)
+                        body, first, count = await extract_body(p)
                     src = urlsplit(p.url)
                     status = "未提取到正文"
                     if body:

@@ -2,6 +2,7 @@
 import re
 
 TOPICS = {
+    "同意管理": r"同意管理|Cookiebot|OneTrust|consent management|cookie preferences",
     "访问分析": r"Google Analytics|访问统计|访问分析|第三方分析|网站分析|\banalytics\b",
     "广告与衡量": r"Google Ads|DoubleClick|广告|廣告|\badvertis(?:ing|ements?)\b",
     "支付组件": r"Stripe|支付|付款|\bpayments?\b",

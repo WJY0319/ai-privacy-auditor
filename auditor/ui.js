@@ -9,7 +9,7 @@ const words = {
   '删除请求':'Deletion requests','撤回同意':'Consent withdrawal','数据保留':'Retention',
   '支付组件':'Payment tools','支付页面':'Checkout','内容分发':'Content delivery',
   '广告与衡量':'Advertising and measurement','字体资源':'Fonts','访问验证':'Access verification',
-  '标签加载':'Tag loading','Google 标签服务':'Google tags','未识别':'Unknown',
+  '同意管理':'Consent management','标签加载':'Tag loading','Google 标签服务':'Google tags','未识别':'Unknown',
   '有相关表述':'Related wording','服务未识别':'Check the provider','无可用正文':'No policy text',
   '所分析文本未匹配':'No text match','潜在差异，需核实':'Potential discrepancy',
   '无法验证':'Cannot verify','有相关摘录':'Related excerpt','候选正文待核对':'Check the source',
@@ -105,13 +105,27 @@ function consentExample(){
     const cookies=[{name:'theme',domain:host}]
     if(analytics){
       attempts.push({host:'metrics.example.net',type:'image',count:2})
-      cookies.push({name:'visit',domain:host})
+      cookies.push({name:'_ga',domain:host,purpose_hint:'analytics'})
     }
     return {host,utc:'2026-12-18T09:'+time+':00Z',attempts,cookies,total:analytics?3:1}
   }
   const run=(choice,x,y)=>({demo:true,manual_choice:choice,window_ms_after_dom:2000,
-    before:sample(x,false),after:sample(y,choice==='accept'),blocked_methods:{}})
+    before:sample(x,false),after:{...sample(y,choice==='accept'),cookiebot:{
+      preferences:choice==='accept',statistics:choice==='accept',marketing:choice==='accept'}},
+    choice_signal:'consistent',blocked_methods:{}})
   return {reject:run('reject','00','01'),accept:run('accept','02','03')}
+}
+
+function purposeLabel(kind){
+  return ({security:t('Security / potentially essential','安全 / 可能必要'),preferences:t('Consent preferences','同意偏好'),
+    analytics:t('Analytics','统计分析'),marketing:t('Marketing','营销')})[kind] || t('Unclassified','未分类')
+}
+function choiceSignal(run){
+  const flags=run.after.cookiebot
+  if(!flags)return t('No readable Cookiebot response. Choice persistence unknown.','未读取到 Cookiebot 响应，无法确认选择是否保留。')
+  const names={preferences:t('Preferences','偏好'),statistics:t('Statistics','统计'),marketing:t('Marketing','营销')}
+  const state=run.choice_signal==='consistent'?t('matches manual label','与手动标签一致'):t('check manual label','请核对手动标签')
+  return 'Cookiebot · '+state+' · '+Object.entries(flags).map(([k,v])=>names[k]+' '+(v?t('on','开'):t('off','关'))).join(' / ')
 }
 
 // The baseline is a pair, always in reject / accept order.
@@ -123,21 +137,25 @@ function consentSummary(runs){
   function group(kind, entries){
     const map=new Map()
     samples.forEach((sample,i)=>{
-      for(const [label,n] of entries(sample)){
-        if(!map.has(label))map.set(label,[0,0,0,0])
-        map.get(label)[i]+=n
+      for(const [label,n,hint] of entries(sample)){
+        if(!map.has(label))map.set(label,{counts:[0,0,0,0],hint})
+        map.get(label).counts[i]+=n
       }
     })
-    for(const [label,counts] of map)rows.push({kind,label,counts})
+    for(const [label,item] of map)rows.push({kind,label,...item})
   }
   group('request',s=>s.attempts.map(x=>[x.host+' · '+x.type,x.count]))
-  group('cookie',s=>s.cookies.map(x=>[x.name+' @ '+x.domain,1]))
+  group('cookie',s=>s.cookies.map(x=>[x.name+' @ '+x.domain,1,x.purpose_hint||'unknown']))
   rows.sort((a,b)=>Number(b.counts[2]>0)-Number(a.counts[2]>0)||a.label.localeCompare(b.label))
   rows.forEach((row,i)=>row.id='E'+(i+1))
   const checks=[]
   function check(code,text,refs=[]){checks.push({code,text,evidence:refs.map(x=>x.id)})}
   if(Object.values(runs).some(r=>Object.values(r.blocked_methods).some(n=>n>0)))
     check('blocked',t('Verify that the site saved each choice. Inspect blocked methods before interpreting differences.','先核实网站是否保存了选择。查看各轮拦截的方法，再解释差异。'))
+  if(Object.values(runs).some(r=>r.choice_signal==='review'))
+    check('preference_conflict',t('Cookiebot reports a different or partial selection. Reopen preferences and verify all three switches.','Cookiebot 返回了不同或部分选择。请重新打开偏好设置并核对三项开关。'))
+  const flagged=rows.filter(x=>x.counts[2] && ['analytics','marketing'].includes(x.hint))
+  if(flagged.length)check('cookie_purpose',t('Names suggest analytics or marketing after rejection. Check the issuer and actual use before drawing conclusions.','拒绝后出现疑似统计或营销 Cookie。请核实设置方与实际用途，不能仅凭名称判断。'),flagged)
   const drift=rows.filter(x=>x.counts[0]!==x.counts[1])
   if(drift.length)check('baseline',t('First visits differ. Repeat under the same conditions before attributing changes to consent.','两次首次访问有差异。请在相同条件下复测，再判断变化是否与选择有关。'),drift)
   const rejected=rows.filter(x=>x.counts[2] && x.kind==='request')
@@ -148,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.0.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.1.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -196,13 +214,15 @@ function combinedReport(box,runs){
     const line=add(paper,'p',item.text)
     if(item.evidence.length)add(line,'small','  '+item.evidence.join(', '))
   }
-  if(result.rows.length)matrix(t('03   Evidence · counts','03   证据明细 · 次数'),result.rows.map(x=>[x.id+'  '+x.label,x.counts]))
+  if(result.rows.length)matrix(t('03   Evidence · counts','03   证据明细 · 次数'),result.rows.map(x=>[x.id+'  '+x.label+(x.kind==='cookie'?' · '+purposeLabel(x.hint):''),x.counts]))
   else add(paper,'p',t('No cross-site attempts or cookies observed in these windows.','观测窗口内未记录到跨站请求尝试或 Cookie。'))
   for(const key of ['reject','accept']){
     const r=runs[key]
+    add(paper,'p',(key==='reject'?t('Reject','拒绝轮'):t('Accept','同意轮'))+' · '+choiceSignal(r))
     add(paper,'p',(key==='reject'?t('Reject','拒绝轮'):t('Accept','同意轮'))+' · '+r.before.utc+' → '+r.after.utc+
       t(' · Blocked: ',' · 拦截：')+(Object.entries(r.blocked_methods).map(([k,n])=>k+' × '+n).join(', ')||'0'))
   }
+  add(paper,'p',t('Cookie categories are name-based hints. Site-reported preferences do not verify actual processing.','Cookie 用途依名称推测，页面报告的偏好不能证明实际处理行为。'))
   add(paper,'p',result.limits)
   const save=add(box,'button',t('Combined JSON','综合报告 JSON'))
   save.type='button'
@@ -248,6 +268,7 @@ function drawChoice(){
     t('1/2 · Open a fresh window and reject to complete the comparison.','1/2 · 再打开独立窗口并选择拒绝，生成综合报告。'))
   for(const [key,r] of Object.entries(choiceReports)){
     const a=r.before,b=r.after
+    add(box,'p',choiceSignal(r))
     add(box,'h3',a.host+' · '+(key==='accept'?t('Accepted','已同意'):t('Rejected','已拒绝')))
     add(box,'small',t('First visit → reload · 2 seconds after DOM ready','首次访问 → 重新加载 · 记录至 DOM 就绪后 2 秒'))
     const values=(title,x,y)=>add(box,'p',title+'   '+x+' → '+y+'  ('+(y>x?'+':'')+(y-x)+')')
@@ -255,7 +276,7 @@ function drawChoice(){
     values('Cookie',a.cookies.length,b.cookies.length)
     const details=add(box,'details')
     add(details,'summary',t('Compare domains and cookies','核对域名与 Cookie'))
-    for(const [title,items] of [['Cookie',s=>s.cookies.map(c=>c.name+' @ '+c.domain)],
+    for(const [title,items] of [['Cookie',s=>s.cookies.map(c=>c.name+' @ '+c.domain+' · '+purposeLabel(c.purpose_hint))],
         [t('Attempts','请求尝试'),s=>s.attempts.map(c=>c.host+' · '+c.type+' × '+c.count)]]){
       add(details,'strong',title)
       for(const [name,s] of [[t('Before','首次'),a],[t('After','选择后'),b]])
@@ -839,8 +860,8 @@ function render() {
     if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
   }
   block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
-  block(t('Cookie snapshot','Cookie 快照'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
-    (x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
+  block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
+    purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
   }
   if (p.text) {
     const counts = Object.entries(p.matched_lines).map(([k,n])=>label(k)+' · '+n)

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
+from .signals import purpose, preference, consistency
 from .scan import browser_options, public, site
 
 
@@ -32,7 +33,9 @@ async def measure(page, url, expected=None):
                 if site(h) != site(host)]
     return dict(host=host, utc=datetime.now(timezone.utc).isoformat(),
                 attempts=requests, total=sum(r["count"] for r in requests),
-                cookies=[dict(name=c["name"], domain=c["domain"]) for c in cookies])
+                cookiebot=await preference(page),
+                cookies=[dict(name=c["name"], domain=c["domain"], purpose_hint=purpose(c["name"]))
+                         for c in cookies])
 
 
 async def run(url, job):
@@ -64,6 +67,7 @@ async def run(url, job):
             await page.wait_for_timeout(1000)
             after = await measure(page, url, before["host"])
             return dict(before=before, after=after, manual_choice=job["choice"],
+                        choice_signal=consistency(job["choice"], after["cookiebot"]),
                         blocked_methods=dict(blocked), window_ms_after_dom=2000,
                         limits="Manual label, not verified. Reload attempts, not successful transfers. No legal conclusion.")
         finally:

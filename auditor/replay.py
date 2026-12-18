@@ -4,6 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 
+from .signals import purpose
 from .policy import analyze
 from .brief import overview
 from .compare import compare
@@ -18,6 +19,10 @@ def main():
     args = parser.parse_args()
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
+        if report.get("version") == "2.1.0":
+            for cookie in report["cookies"]:
+                if cookie.get("purpose_hint") != purpose(cookie["name"]):
+                    parser.error("Cookie 用途提示无法复现")
         if "services" in report:
             if classify(report["third_party_attempts"], report["services"]["version"]) != report["services"]:
                 parser.error("第三方服务分类无法复现")
@@ -26,7 +31,7 @@ def main():
             if report["comparison"] != compare(report):
                 parser.error("交叉分析无法复现")
             print("交叉分析与证据一致。")
-        if report.get("version") in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.2", "2.0.0") and report.get("overview") != overview(report):
+        if report.get("version") in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.2", "2.0.0", "2.1.0") and report.get("overview") != overview(report):
             parser.error("摘要与原文不一致")
         policy = report["policy"]
         if args.pdf:

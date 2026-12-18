@@ -1,5 +1,9 @@
 # AI Privacy Auditor · Portable / 便携版
 
+Cookie labels are hints based on names. Review analytics and marketing matches after rejection. Where the top page exposes a complete [Cookiebot response](https://www.cookiebot.com/en/developer/), the report compares preferences, statistics and marketing switches with your manual label. Partial choices require review. Missing signals remain unknown. A match cannot verify the site's actual processing.
+
+Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，报告会列出对应证据。支持核对 Cookiebot 页面返回的偏好、统计和营销开关。缺少完整响应时显示未知，部分选择需人工复核。页面信号不能证明网站实际执行了选择。
+
 Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。

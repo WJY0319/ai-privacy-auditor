@@ -3,7 +3,32 @@
   const roots = Array.from(document.querySelectorAll(selector)).filter(n =>
     !n.parentElement?.closest(selector) && n.getClientRects().length && n.innerText.trim())
   if (!roots.length) roots.push(document.body)
-  const visible = roots.map(n => n.innerText.trim()).join('\n')
+  let visible = roots.map(n => n.innerText.trim()).join('\n')
+  // Some component sites have an empty light DOM even when the notice is visible.
+  if (!visible && document.querySelector('main,[role="main"],article')) {
+    const lines = []
+    let remaining = 50000
+    function walk(node, depth) {
+      if (remaining <= 0 || depth > 80) return
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent.trim()
+        if (!text || !node.parentElement?.checkVisibility({opacityProperty:true,visibilityProperty:true})) return
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        if (!range.getClientRects().length) return
+        lines.push(text.slice(0,remaining))
+        remaining -= text.length+1
+        return
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE ||
+          node.matches('script,style,template,noscript,nav,form,dialog,button,svg,[hidden],[aria-hidden="true"]')) return
+      const assigned = node.localName==='slot' ? node.assignedNodes({flatten:true}) : []
+      for (const child of assigned.length ? assigned : (node.shadowRoot || node).childNodes)
+        walk(child,depth+1)
+    }
+    walk(document.querySelector('main,[role="main"],article'),0)
+    visible = lines.join('\n')
+  }
   const clean = s => s.replace(/\s+/g, ' ').trim()
   const existing = clean(visible)
   const added = new Set()

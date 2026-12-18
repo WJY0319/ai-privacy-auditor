@@ -1,6 +1,6 @@
 """Offline, exact-host hints. Never infer a data transfer from a service label."""
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
 STRIPE = "https://docs.stripe.com/security/guide"
 RULES = {
@@ -28,11 +28,22 @@ RULES.update({
     "www.recaptcha.net": ("reCAPTCHA", "访问验证", "https://developers.google.com/recaptcha/docs/faq"),
     "unpkg.com": ("UNPKG", "内容分发", "https://unpkg.com/"),
 })
+V1 = RULES.copy()
+RULES.update({
+    "www.clarity.ms": ("Microsoft Clarity", "访问分析", "https://learn.microsoft.com/clarity/cookie-list"),
+    "scripts.clarity.ms": ("Microsoft Clarity", "访问分析", "https://learn.microsoft.com/clarity/cookie-list"),
+    "static.cloudflareinsights.com": ("Cloudflare Web Analytics", "访问分析", "https://developers.cloudflare.com/web-analytics/"),
+    "plausible.io": ("Plausible", "访问分析", "https://plausible.io/docs/plausible-script"),
+    "consent.cookiebot.com": ("Cookiebot", "同意管理", "https://www.cookiebot.com/en/developer/"),
+    "consentcdn.cookiebot.com": ("Cookiebot", "同意管理", "https://www.cookiebot.com/en/developer/"),
+    "cdn.cookielaw.org": ("OneTrust", "同意管理", "https://developer.onetrust.com/onetrust/docs/javascript-api"),
+    "geolocation.onetrust.com": ("OneTrust", "同意管理", "https://developer.onetrust.com/onetrust/docs/javascript-api"),
+})
 LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不能确认请求成功、追踪行为、传输内容或接收方所在地。"
 
 
 def classify(attempts, version=VERSION):
-    catalog = LEGACY if version == "0.4.0" else RULES
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
@@ -43,4 +54,4 @@ def classify(attempts, version=VERSION):
                                count=0, request_indices=[])
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
-    return dict(version="0.4.0" if catalog is LEGACY else VERSION, limits=LIMIT, hosts=list(hosts.values()))
+    return dict(version=version, limits=LIMIT, hosts=list(hosts.values()))
