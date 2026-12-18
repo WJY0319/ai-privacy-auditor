@@ -28,6 +28,17 @@ with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
     from auditor.scan import bundled_browser
     binary = bundled_browser(package / "runtime", sys.platform)
     assert binary.is_file()
+    if sys.platform == "linux" and os.environ.get("CI_CHROMIUM_PROFILE") == "1":
+        # Ephemeral hosted runner only. No global sysctl changes or sandbox bypass.
+        import atexit
+        profile = Path(folder) / "auditor-test.apparmor"
+        assert re.fullmatch(r"/tmp/Portable test [a-z0-9_]+/AI-Privacy-Auditor-[0-9.]+-Linux-x86_64/runtime/browser/chrome-linux/chrome", str(binary))
+        profile.write_text(
+            f'abi <abi/4.0>,\ninclude <tunables/global>\n'
+            f'profile auditor-ci "{binary}" flags=(unconfined) {{\n  userns,\n}}\n')
+        subprocess.run(["sudo", "apparmor_parser", "-a", str(profile)], check=True)
+        atexit.register(subprocess.run, ["sudo", "apparmor_parser", "-R"],
+                        input=profile.read_bytes(), check=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=str(binary), chromium_sandbox=True)
         page = browser.new_page()

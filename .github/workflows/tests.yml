@@ -110,6 +110,9 @@ jobs:
       - name: Build portable archive
         run: python packaging_native/build.py
       - name: Verify extracted launcher, PDF worker and simulated scan
+        env:
+          CI_CHROMIUM_PROFILE: ${{ runner.os == 'Linux' && '1' || '0' }}
+          TMPDIR: ${{ runner.os == 'Linux' && '/tmp' || runner.temp }}
         run: python packaging_native/smoke.py
       - uses: actions/upload-artifact@v4
         with:

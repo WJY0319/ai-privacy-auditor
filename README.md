@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.10.1](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 1.10.2](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -86,6 +86,10 @@ Saving is opt-in. The full report including extracted text is stored unencrypted
 Open **Local AI → Test connection**, choose an installed Ollama model such as `qwen3:4b`, then run the demo and select **Review … topics locally**. Detection queries the loopback model list without sending document text. Inference is opt-in. Use a trusted local-only Ollama instance. The app sends one unredacted excerpt and topic at a time. Switch models to clear suggestions.
 
 Rules select one example per matched topic and flag wording about recipients, purpose and retention. The AI summary groups those examples by stance with line numbers. Partial sentences are skipped in batch review. Check surrounding clauses and other recipients. A topic match does not establish what data was transmitted. Only rule highlights are saved in JSON. AI results are omitted from JSON and printing.
+
+**Ubuntu 24.04** may restrict user namespaces for unpacked browsers. Website reviews then require an administrator-approved AppArmor profile for the exact bundled Chromium executable, or use the Docker workflow for non-interactive reviews. Never disable the sandbox. PDF review remains available.
+
+Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
 
 ## 中文说明
 

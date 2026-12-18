@@ -18,6 +18,10 @@ These builds have no publisher certificate or Apple notarization. A security pol
 
 Saved reviews use ~/.ai-privacy-auditor/history.sqlite3 in your home directory. This is separate from source and Docker history. Keep the database private. Removing the program does not erase it.
 
+**Ubuntu 24.04** may restrict user namespaces for unpacked browsers. Website reviews then require an administrator-approved AppArmor profile for the exact bundled Chromium executable, or use the Docker workflow for non-interactive reviews. Never disable the sandbox. PDF review remains available.
+
+Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
+
 ## 中文
 
 在发布页按上表下载对应系统的便携包，完整解压到新目录，保留启动文件旁的 runtime 文件夹。双击 Mac 或 Windows 启动文件，Linux 运行 bash Open.sh。保持终端开启，网页未自动打开时使用终端显示的地址，按 Ctrl+C 停止。
