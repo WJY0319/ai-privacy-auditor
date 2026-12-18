@@ -1,3 +1,4 @@
+from .insight import analyze as local_analysis
 from .consent import run as consent_run
 from typing import Literal
 from .frameworks import review
@@ -88,6 +89,14 @@ async def models():
         raise HTTPException(503, "Ollama unavailable")
 
 
+@app.post("/insight")
+async def insight(passage: Passage, selected: str = Query(min_length=1, max_length=160)):
+    try:
+        return await asyncio.wait_for(local_analysis(passage, selected), 50)
+    except (ValueError, KeyError, TypeError, AttributeError, httpx.HTTPError, TimeoutError):
+        raise HTTPException(503, "Local analysis unavailable")
+
+
 @app.post("/interpret")
 async def interpret_quote(passage: Passage, selected: str = Query("", max_length=160)):
     if INSTRUCTION.search(passage.quote):
@@ -95,8 +104,7 @@ async def interpret_quote(passage: Passage, selected: str = Query("", max_length
     if not (selected or MODEL):
         raise HTTPException(503, "未启用本地模型")
     try:
-        if selected:
-            await inventory(selected)
+        await inventory(selected or MODEL)
         result = gate(passage, await interpret(passage, selected or MODEL))
         if result["decision"] == "suggest" and caution(passage.quote):
             result.update(decision="uncertain", stance=None, evidence=passage.quote)

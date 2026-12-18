@@ -24,10 +24,12 @@ class ReviewGate(unittest.TestCase):
 
     def test_endpoint_abstains(self):
         q = "We never share customer data."
-        with patch("auditor.app.MODEL", "local"), patch("auditor.app.interpret", new_callable=AsyncMock) as infer:
+        with patch("auditor.app.MODEL", "local"), patch("auditor.app.inventory") as inventory, \
+                patch("auditor.app.interpret", new_callable=AsyncMock) as infer:
             infer.return_value = dict(model="local", stance="肯定", evidence=q)
             with TestClient(app) as client:
                 r = client.post("/interpret", json=dict(topic="共享", quote=q))
+                inventory.assert_awaited_once_with("local")
                 self.assertIsNone(r.json()["stance"])
                 self.assertEqual(r.json()["decision"], "conflict")
 

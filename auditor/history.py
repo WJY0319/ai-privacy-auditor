@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 from hashlib import sha256
 from pathlib import Path
 
+from .insight import change_excerpts
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -115,6 +116,8 @@ def changes(before, after):
                 for n in range(start, min(end, start+200-len(result["lines"]))):
                     result["lines"].append([side, n+1, lines[n]])
         result["count"] = count
+        if count <= 200 and not result["partial"] and result["sources"][0] == result["sources"][1]:
+            result["excerpts"] = change_excerpts(result["lines"])
     if not pdf:
         def delta(extract):
             a, b = map(extract, (before, after))

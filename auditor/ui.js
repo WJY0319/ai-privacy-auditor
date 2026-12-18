@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.3.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.4.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -376,7 +376,9 @@ el('url').addEventListener('input',()=>{
 el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
 let selected='', models=[], connection='checking', runId=0, readings=[], pending=false
+let reviewController=null
 function resetAI(){
+  reviewController?.abort()
   runId++
   readings=[]
   pending=false
@@ -419,6 +421,102 @@ el('modelChoice').onchange=e=>{
   render()
 }
 const interpretUrl=()=>'/interpret?selected='+encodeURIComponent(selected)
+function nextCheck(focus){
+  return ({
+    retention:t('Compare the period and start date with deletion jobs and backup expiry. Correct any mismatch and retest.','将期限和起算点与删除任务、备份过期时间逐项对照。发现差异后修正并复测。'),
+    recipients:t('Match each recipient to the fields actually shared. Update the recipient list or remove unnecessary fields.','逐一核对接收方和实际共享字段。补齐接收方清单或移除不必要的字段。'),
+    consent:t('Repeat both choices in clean sessions. If optional tags start early, check their consent triggers.','用独立会话分别拒绝和同意。若可选标签提前加载，检查触发条件。'),
+    tracking:t('Identify who loads each tag and why. Check cookie lifetimes and disable unused tags.','核实各标签的加载方和用途，检查 Cookie 有效期，停用闲置标签。'),
+    deletion:t('Test a deletion request with a test account. Check downstream deletion and record the response time.','用测试账号验证删除流程，核对下游删除结果并记录响应时间。'),
+    transfer:t('Check actual processing regions and subprocessors against the transfer notice.','对照跨境声明核实实际处理地区和下游服务商。'),
+    collection:t('Compare the listed fields with the form. Remove unnecessary required fields.','对照表单核实收集字段，取消不必要的必填项。')
+  })[focus]
+}
+async function localInsight(c,model,signal){
+  const response=await fetch('/insight?selected='+encodeURIComponent(model),{
+    method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:c.topic,quote:c.quote})})
+  if(!response.ok)throw Error('unavailable')
+  const result=await response.json()
+  if(result.model!==model||result.evidence!==c.quote)throw Error('unsupported')
+  return result
+}
+function analysisCard(panel,d,c,ai,locationOf){
+  if(!ai?.stance || !ai.focus)return
+  const card=add(panel,'div',null,'aiCard transient')
+  const refs=d.comparison.rows.filter(row=>row.topic===c.topic&&(row.requests||row.cookies))
+  const ids=refs.flatMap(row=>row.requests?row.requests.map(n=>'R'+(n+1)):[row.cookies.length+' Cookie'])
+  const conflict=refs.length && ai.stance==='否定'
+  add(card,'strong',label(c.topic)+' · '+label(ai.stance))
+  add(card,'button',locationOf(c.line)+' ↗','trace').onclick=()=>revealLine(c.line)
+  add(card,'p',c.quote)
+  if(ids.length){
+    const action=add(card,'button',ids.join(', ')+' ↗','trace')
+    action.onclick=()=>{
+      const first=refs[0]
+      const button=el('evidence').querySelector('[data-key="all"]')
+      button?.click()
+      const target=el('evidence').querySelector('[data-row="'+d.comparison.rows.indexOf(first)+'"]')
+      const toggle=target?.querySelector('.toggle')
+      if(toggle?.getAttribute('aria-expanded')==='false')toggle.click()
+      target?.scrollIntoView({block:'center'})
+      toggle?.focus({preventScroll:true})
+    }
+    add(card,'p',conflict?t('Potential difference. Verify whether this denial covers the observed service and purpose.','可能有差异。先确认否定条款是否适用于观测到的服务及用途。'):
+      ai.stance==='有条件'?t('Check which choice was active when the request started.','核实发出请求时的同意状态。'):
+      t('The topic matches. Confirm the service and purpose independently.','主题相同，仍需单独确认服务和用途。'),conflict?'alert':'')
+  }
+  add(card,'p',t('Suggested check · ','建议核查 · ')+nextCheck(ai.focus))
+}
+function historyInsight(out,d){
+  if(!d.excerpts?.length)return
+  const panel=add(out,'div',null,'transient aiCard')
+  add(panel,'strong',t('Policy change review','政策变化解读'))
+  add(panel,'p',t('Up to three topic pairs. Only the quoted lines and topics below go to the local model.','最多三组主题，仅向本机模型发送下方变更行和主题。'))
+  const targets=[]
+  for(const pair of d.excerpts){
+    const group=add(panel,'div',null,'aiPair')
+    add(group,'strong',label(pair[0].topic))
+    pair.forEach((c,i)=>add(group,'p',(i?t('Later','较晚'):t('Earlier','较早'))+' · L'+c.line+'  '+c.quote))
+    targets.push(add(group,'div',null,'aiResult'))
+  }
+  const btn=add(panel,'button',enabled?t('Interpret changes locally','本机 AI 解读变化'):t('Choose a local model','选择本机模型'))
+  btn.onclick=async()=>{
+    if(!enabled){el('aiSettings').open=true;el('modelChoice').focus();return}
+    const model=selected
+    btn.disabled=true
+    btn.textContent=t('Reviewing…','复核中…')
+    try{
+      for(const [i,pair] of d.excerpts.entries()){
+        const readings=[]
+        for(const c of pair){
+          if(!panel.isConnected||model!==selected)return
+          readings.push(await localInsight(c,model))
+        }
+        const [a,b]=readings
+        const result=targets[i]
+        result.replaceChildren()
+        if(!a.stance||!b.stance){
+          add(result,'p',t('Insufficient evidence. Compare the original lines manually.','证据不足，请人工对照两行原文。'))
+          continue
+        }
+        if(pair[0].topic==='数据保留'){
+          const terms=pair.map(c=>c.quote.match(/\d+\s*(?:days?\b|months?\b|years?\b|hours?\b|天|个月|年|小时)/gi)||[])
+          if(terms.every(xs=>xs.length===1)&&terms[0][0]!==terms[1][0])
+            add(result,'p',t('Period mentioned · ','原文期限 · ')+terms[0][0]+' → '+terms[1][0])
+        }
+        add(result,'strong',model+' · '+label(a.stance)+' → '+label(b.stance))
+        add(result,'p',a.stance===b.stance?t('Wording has the same stance. Check changed scope, values and exceptions.','表述立场相同，仍须核对范围、数值和例外。'):t('The wording may have shifted. Verify both clauses in context before updating controls.','表述立场可能变化。调整配置前，请核对两条原文的上下文。'))
+        for(const focus of new Set([a.focus,b.focus])) add(result,'p',nextCheck(focus))
+      }
+    }catch{
+      add(panel,'p',t('Local review interrupted. The original comparison remains available.','本机分析中断，原始变化对比仍可查看。'),'alert')
+    }finally{
+      btn.disabled=false
+      btn.textContent=t('Review again','重新复核')
+    }
+  }
+}
+
 function brief(d,locationOf,anchor){
   if(!d.overview?.length) return
   const panel=block(t('Policy highlights','政策摘要'),null,'brief')
@@ -430,19 +528,27 @@ function brief(d,locationOf,anchor){
     const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
     action.id='reviewAll'
     action.disabled=pending
+    if(pending){
+      add(panel,'button',t('Stop','停止'),'transient').onclick=()=>{
+        reviewController?.abort()
+        runId++
+        pending=false
+        render()
+      }
+      add(panel,'small',' '+readings.filter(Boolean).length+' / '+total,'transient')
+    }
     action.onclick=async()=>{
       resetAI()
       const id=runId
+      reviewController=new AbortController()
       pending=true
       render()
       for(const [i,c] of items.entries()){
         if(c.truncated) continue
         try{
-          const r=await fetch(interpretUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:c.topic,quote:c.quote})})
-          const answer=await r.json()
-          if(id!==runId) return
-          readings[i]=r.ok?answer:{decision:'failed'}
-          if(r.status===503) break
+          const answer=await localInsight(c,selected,reviewController.signal)
+          if(id!==runId)return
+          readings[i]=answer
         }catch{if(id!==runId)return; readings[i]={decision:'failed'};break}
         render()
       }
@@ -469,6 +575,10 @@ function brief(d,locationOf,anchor){
   if(readings.length){
     const summary=add(panel,'div',null,'transient digest')
     add(summary,'strong',t('AI summary · ','AI 摘要 · ')+selected)
+    const reviewed=readings.filter(x=>x?.stance).length
+    add(summary,'p',t('Evidence checks passed: ','证据核对通过：')+reviewed+' / '+total)
+    add(summary,'small',t('The model selects a focus. Suggested checks are local templates.','模型判断核查重点，具体建议来自本地模板。'))
+    if(!pending && readings.filter(Boolean).length<total)add(summary,'p',t('Partial review. Remaining topics use the original rules.','复核未完成，其余主题沿用规则结果。'))
     for(const stance of ['肯定','否定','有条件',null]){
       const topics=items.flatMap((c,i)=>readings[i] && readings[i].stance===stance?[label(c.topic)+' ('+c.line+')']:[])
       if(topics.length) add(summary,'p',({
@@ -480,6 +590,7 @@ function brief(d,locationOf,anchor){
     }
     add(summary,'small',t('Numbers refer to source lines. Statements describe the policy, not verified behaviour.','括号内为原文行号。仅解释政策措辞，实际行为仍需核实。'))
   }
+  for(const [i,c] of items.entries())analysisCard(panel,d,c,readings[i],locationOf)
   for(const indices of groups.values()){
     const c=items[indices[0]]
     const box=add(panel,'article')
@@ -491,6 +602,7 @@ function brief(d,locationOf,anchor){
     for(const i of indices){
       const matches=d.comparison.rows.filter(x=>x.topic===items[i].topic && (x.requests||x.cookies))
       const ai=readings[i]
+      if(ai?.stance && ai.focus)continue
       if(ai) add(box,'p',label(items[i].topic)+' · '+(ai.decision==='failed'?t('Local review failed. Check the model and retry.','复核失败，请检查模型后重试。'):
         selected+' · '+(ai.stance?label(ai.stance):t('Uncertain · verify manually','不确定 · 请人工核实'))),'transient')
       if(matches.length){
@@ -881,6 +993,7 @@ function archiveView(){
   add(out,'h3',selectedRows.slice().reverse().map(format).join(' → '))
   add(out,'p',t('Earlier → later · Differences may reflect extraction, language or visit conditions.','较早 → 较晚 · 提取范围、语言和访问条件都可能造成差异。'))
   if(d.sources[0]!==d.sources[1])add(out,'p',t('Policy sources differ. Verify both URLs.','政策来源不同，请核对两个网址。')+' '+d.sources.join(' → '))
+  historyInsight(out,d)
   if(d.partial)add(out,'p',t('Only extracted portions were compared.','正文存在截断，仅比较已提取部分。'))
   if(!d.pdf){
     for(const [key,name] of [['hosts',t('Cross-site hosts','跨站主机')],['cookies','Cookie']]){
@@ -1099,6 +1212,7 @@ function render() {
   })
   rows.forEach((item,index)=>{
     const box = add(detail,'div',null,'finding '+priority(item))
+    box.dataset.row=d.comparison.rows.indexOf(item)
     const heading = add(box,'div',null,'caption')
     add(heading,'strong',label(item.topic))
     add(heading,'span',label(item.status),'badge')

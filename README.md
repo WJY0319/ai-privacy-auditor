@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.3.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.4.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -117,7 +117,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.3 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.4 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -183,6 +183,20 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 
 新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
+
+## v2.4 · Local evidence review / 本机证据复核
+
+Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. No API key, remote fallback or model download.
+
+在 **本机 AI** 选择已安装的 Ollama 模型，打开报告后主动点击复核，或在 **本地历史与变化对比** 中选择 **本机 AI 解读变化**。模型判断措辞和核查重点，本地规则保留原文并关联观测证据，整改建议采用双语模板。默认无需模型或 API 密钥，不会自动下载模型或转用云端服务。
+
+History review offers at most three topic pairs when each side has a single eligible changed line of 4–250 characters. Different sources, truncated text and comparisons over 200 changed lines are excluded. Check that the clauses describe the same scope. Highlighted periods are literal text, not a verified change in actual storage.
+
+Only the topic and unredacted excerpt are sent per request to the configured local Ollama service. Verify that service does not forward requests. The browser keeps AI output separate from saved evidence, print and JSON. Missing models, conflicting classifications, unverified quotations and ambiguous language leave original evidence available for human review. Scheduled visits do not call a model.
+
+历史解读最多提供三组同主题的变更行，每侧仅选一条符合条件的 4–250 字符原文。政策来源不同、正文截断或变更超过 200 行时跳过。请核实前后条款范围，期限数字只反映文字变化。复核逐次向本机 Ollama 发送未经脱敏的摘录和主题，请确认服务不会转发数据。AI 结果不写入历史、打印或 JSON。定期检查不调用模型。
+
+[Local model check / 本机模型测试](benchmarks/insights.md)
 
 ## v2.3 · Project dashboard / 项目仪表盘
 

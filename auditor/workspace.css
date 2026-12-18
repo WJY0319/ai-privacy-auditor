@@ -159,3 +159,10 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 #projects[open]>summary{padding-right:130px}
 #projectBack{position:absolute;top:0;right:0}
 @media(max-width:620px){#projectBack{position:static}#projects[open]>summary{padding:0}}
+.aiCard{border:1px solid #badbd1;border-left:4px solid #087769;background:#f4faf7;padding:16px;margin:14px 0;border-radius:10px;overflow-wrap:anywhere}
+.aiCard p,.brief .aiCard p{font-weight:400;color:var(--ink);margin:7px 0}
+.aiCard .trace{margin-left:9px}
+.aiCard .alert{color:#973b11}
+.aiPair{padding:12px 0;border-top:1px solid #cfdfda}
+.aiResult:not(:empty){padding:12px;background:white;border-radius:8px;color:var(--accent)}
+#reviewAll{margin:6px 8px 6px 0}

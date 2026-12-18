@@ -1,5 +1,9 @@
 # AI Privacy Auditor · Portable / 便携版
 
+Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. No API key, remote fallback or model download.
+
+在 **本机 AI** 选择已安装的 Ollama 模型，打开报告后主动点击复核，或在 **本地历史与变化对比** 中选择 **本机 AI 解读变化**。模型判断措辞和核查重点，本地规则保留原文并关联观测证据，整改建议采用双语模板。默认无需模型或 API 密钥，不会自动下载模型或转用云端服务。
+
 Open **Project dashboard** to search by name or URL. Select a summary tile to filter the list. The chart shows distinct cross-site hosts and cookie counts for up to eight successful visits, oldest first. Select a column to reopen that visit without rescanning. In a website report, select a nonzero metric to jump to the corresponding evidence.
 
 打开 **项目仪表盘**，可按名称、网址或概览卡片筛选。趋势图按时间展示最近八次成功观测的跨站主机数和 Cookie 数。选择柱形可直接打开当次记录，不会重新访问网站。网站报告中点击非零指标即可定位证据。

@@ -195,7 +195,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '2.3.0')
+                    self.assertEqual(data['version'], '2.4.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())
@@ -270,6 +270,24 @@ class Interface(unittest.TestCase):
                     page.locator('#quotes').wait_for()
                     self.assertIn('Page 2', page.inner_text('#quotes'))
                     self.assertEqual(len(audits), 2)
+                    page.route('**/models',lambda route:route.fulfill(json={'models':['fixture'],'default':''}))
+                    sent=[]
+                    def infer(route):
+                        data=route.request.post_data_json
+                        sent.append(data)
+                        route.fulfill(json=dict(model='fixture',decision='suggest',stance='肯定',
+                            focus='tracking' if data['topic']=='Cookie' else 'retention',evidence=data['quote']))
+                    page.route('**/insight?*',infer)
+                    page.click('#aiTitle')
+                    page.click('#detect')
+                    page.select_option('#modelChoice','fixture')
+                    self.assertFalse(sent)
+                    page.click('#reviewAll')
+                    page.locator('.aiCard').nth(1).wait_for(timeout=5000)
+                    self.assertTrue(all(set(item)=={'topic','quote'} for item in sent))
+                    self.assertIn('backup expiry',page.inner_text('#brief'))
+                    page.select_option('#modelChoice','')
+                    self.assertEqual(page.locator('.aiCard').count(),0)
                     self.assertFalse(errors, errors)
                     browser.close()
             finally:
