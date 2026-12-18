@@ -1,5 +1,11 @@
 # Community release notes
 
+## 2.0.0
+
+Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
+
+展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
+
 ## 1.10.2
 
 - Portable builds include pinned Chromium for scans, demos and manual Cookie comparisons. The browser runs with its sandbox enabled. Update the entire archive for browser fixes.

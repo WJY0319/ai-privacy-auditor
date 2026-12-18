@@ -1,5 +1,9 @@
 # AI Privacy Auditor · Portable / 便携版
 
+Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
+
+展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
+
 Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 
 在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。

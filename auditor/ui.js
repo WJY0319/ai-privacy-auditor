@@ -96,7 +96,129 @@ function goTop() {
   window.scrollTo(0,0)
   el('title').focus({preventScroll:true})
 }
+let showingExample=false
 let choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
+function consentExample(){
+  const host='shop.example.com'
+  function sample(time,analytics){
+    const attempts=[{host:'cdn.example.org',type:'script',count:1}]
+    const cookies=[{name:'theme',domain:host}]
+    if(analytics){
+      attempts.push({host:'metrics.example.net',type:'image',count:2})
+      cookies.push({name:'visit',domain:host})
+    }
+    return {host,utc:'2026-12-18T09:'+time+':00Z',attempts,cookies,total:analytics?3:1}
+  }
+  const run=(choice,x,y)=>({demo:true,manual_choice:choice,window_ms_after_dom:2000,
+    before:sample(x,false),after:sample(y,choice==='accept'),blocked_methods:{}})
+  return {reject:run('reject','00','01'),accept:run('accept','02','03')}
+}
+
+// The baseline is a pair, always in reject / accept order.
+function consentSummary(runs){
+  const samples=[runs.reject.before,runs.accept.before,runs.reject.after,runs.accept.after]
+  if(new Set(samples.map(x=>x.host)).size!==1 ||
+     runs.accept.window_ms_after_dom!==runs.reject.window_ms_after_dom)return null
+  const rows=[]
+  function group(kind, entries){
+    const map=new Map()
+    samples.forEach((sample,i)=>{
+      for(const [label,n] of entries(sample)){
+        if(!map.has(label))map.set(label,[0,0,0,0])
+        map.get(label)[i]+=n
+      }
+    })
+    for(const [label,counts] of map)rows.push({kind,label,counts})
+  }
+  group('request',s=>s.attempts.map(x=>[x.host+' · '+x.type,x.count]))
+  group('cookie',s=>s.cookies.map(x=>[x.name+' @ '+x.domain,1]))
+  rows.sort((a,b)=>Number(b.counts[2]>0)-Number(a.counts[2]>0)||a.label.localeCompare(b.label))
+  rows.forEach((row,i)=>row.id='E'+(i+1))
+  const checks=[]
+  function check(code,text,refs=[]){checks.push({code,text,evidence:refs.map(x=>x.id)})}
+  if(Object.values(runs).some(r=>Object.values(r.blocked_methods).some(n=>n>0)))
+    check('blocked',t('Verify that the site saved each choice. Inspect blocked methods before interpreting differences.','先核实网站是否保存了选择。查看各轮拦截的方法，再解释差异。'))
+  const drift=rows.filter(x=>x.counts[0]!==x.counts[1])
+  if(drift.length)check('baseline',t('First visits differ. Repeat under the same conditions before attributing changes to consent.','两次首次访问有差异。请在相同条件下复测，再判断变化是否与选择有关。'),drift)
+  const rejected=rows.filter(x=>x.counts[2] && x.kind==='request')
+  if(rejected.length)check('reject_requests',t('Requests appeared after rejection. Check the endpoint purpose and whether any data was sent.','拒绝后仍有请求尝试。请核对接口用途和数据是否实际发出。'),rejected)
+  const cookies=rows.filter(x=>x.counts[2] && x.kind==='cookie')
+  if(cookies.length)check('reject_cookies',t('Check cookies present after rejection against the preference and essential storage inventory.','核对拒绝后的 Cookie 是否用于保存偏好或维持必要功能。'),cookies)
+  const only=rows.filter(x=>x.counts[3] && x.counts.slice(0,3).every(n=>!n))
+  if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
+  if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
+  const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.0.0',type:'consent-comparison',host:samples[0].host,
+    columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
+    totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
+    limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
+}
+
+function saveConsent(data,name){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  link.download=name+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+
+function combinedReport(box,runs){
+  const result=consentSummary(runs)
+  if(!result){
+    add(box,'p',t('Different final hosts or time windows. Repeat both runs to compare.','最终主机或观测窗口不同，无法合并。请重新观测两轮。'),'alert')
+    return
+  }
+  const paper=add(box,'article',null,'consentPaper')
+  add(paper,'small','AI PRIVACY AUDITOR   /   '+result.version)
+  add(paper,'h2',t('Cookie consent review','Cookie 同意对比报告'))
+  if(result.demo)add(paper,'p',t('SIMULATED EXAMPLE · No website visited','模拟示例 · 未访问网站'),'alert')
+  add(paper,'strong',result.host)
+  add(paper,'p',t(result.differences+' of '+result.rows.length+' evidence rows differ between reloads. Start with the checks below.',
+    '全部观测共记录 '+result.rows.length+' 类证据，其中 '+result.differences+' 类数量不同。建议按下方顺序核查。'))
+  add(paper,'p',t('First visits are shown in rejection / acceptance order. Each reload is measured through 2 seconds after DOM readiness.','首次访问按拒绝轮 / 同意轮排列。每次重载记录至 DOM 就绪后 2 秒。'))
+  function matrix(title,items){
+    const table=add(paper,'table')
+    add(table,'caption',title)
+    const head=add(add(table,'thead'),'tr')
+    for(const h of [t('Evidence','证据'),t('First visits','首次访问'),t('Rejected','拒绝后'),t('Accepted','同意后')]){
+      add(head,'th',h).scope='col'
+    }
+    const body=add(table,'tbody')
+    for(const [name,[a,b,c,d]] of items){
+      const row=add(body,'tr')
+      add(row,'th',name).scope='row'
+      for(const n of [a+' / '+b,c,d])add(row,'td',String(n))
+    }
+  }
+  matrix(t('01   Observations','01   观测概览'),[[t('Cross-site attempts','跨站请求尝试'),result.totals.attempts],['Cookie',result.totals.cookies]])
+  add(paper,'h3',t('02   Review checklist · local rules','02   核查建议 · 本地规则'))
+  for(const item of result.checks){
+    const line=add(paper,'p',item.text)
+    if(item.evidence.length)add(line,'small','  '+item.evidence.join(', '))
+  }
+  if(result.rows.length)matrix(t('03   Evidence · counts','03   证据明细 · 次数'),result.rows.map(x=>[x.id+'  '+x.label,x.counts]))
+  else add(paper,'p',t('No cross-site attempts or cookies observed in these windows.','观测窗口内未记录到跨站请求尝试或 Cookie。'))
+  for(const key of ['reject','accept']){
+    const r=runs[key]
+    add(paper,'p',(key==='reject'?t('Reject','拒绝轮'):t('Accept','同意轮'))+' · '+r.before.utc+' → '+r.after.utc+
+      t(' · Blocked: ',' · 拦截：')+(Object.entries(r.blocked_methods).map(([k,n])=>k+' × '+n).join(', ')||'0'))
+  }
+  add(paper,'p',result.limits)
+  const save=add(box,'button',t('Combined JSON','综合报告 JSON'))
+  save.type='button'
+  save.onclick=()=>saveConsent(result,'consent-comparison')
+  const print=add(box,'button',t('Print / Save PDF','打印 / 保存 PDF'))
+  print.type='button'
+  print.onclick=()=>{
+    el('consentPrint')?.remove()
+    const copy=paper.cloneNode(true)
+    copy.id='consentPrint'
+    document.body.append(copy)
+    window.addEventListener('afterprint',()=>copy.remove(),{once:true})
+    window.print()
+  }
+}
+
 function drawChoice(){
   const active=Boolean(choiceToken)
   el('beginChoice').disabled=active || busy
@@ -113,6 +235,17 @@ function drawChoice(){
   })[choiceState]||''
   const box=el('choiceReport')
   box.replaceChildren()
+  el('sampleChoice').disabled=active || busy
+  el('sampleChoice').textContent=showingExample?t('Close example','关闭示例'):t('Preview sample report','预览示例报告')
+  if(showingExample){
+    combinedReport(box,consentExample())
+    return
+  }
+  const {reject,accept}=choiceReports
+  if(reject && accept)combinedReport(box,choiceReports)
+  else if(reject || accept)add(box,'p',reject?
+    t('1/2 · Open a fresh window and accept to complete the comparison.','1/2 · 再打开独立窗口并选择同意，生成综合报告。'):
+    t('1/2 · Open a fresh window and reject to complete the comparison.','1/2 · 再打开独立窗口并选择拒绝，生成综合报告。'))
   for(const [key,r] of Object.entries(choiceReports)){
     const a=r.before,b=r.after
     add(box,'h3',a.host+' · '+(key==='accept'?t('Accepted','已同意'):t('Rejected','已拒绝')))
@@ -131,14 +264,12 @@ function drawChoice(){
     add(box,'p',t('Manual label only. Blocked requests may prevent saving. Attempts do not prove tracking. Blocked: ','仅记录用户选择。拦截可能导致选择未保存，请求尝试不能证明追踪。拦截统计：')+JSON.stringify(r.blocked_methods))
     const save=add(box,'button',t('Download comparison JSON','下载对比 JSON'))
     save.type='button'
-    save.onclick=()=>{
-      const link=document.createElement('a')
-      link.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}))
-      link.download='consent-'+key+'.json'
-      link.click()
-      setTimeout(()=>URL.revokeObjectURL(link.href),1000)
-    }
+    save.onclick=()=>saveConsent(r,'consent-'+key)
   }
+}
+el('sampleChoice').onclick=()=>{
+  showingExample=!showingExample
+  drawChoice()
 }
 let choiceSeq=0
 async function choiceCommand(action){
@@ -146,6 +277,7 @@ async function choiceCommand(action){
   const seq=++choiceSeq
   if(action==='start'){
     if(!el('url').reportValidity())return
+    showingExample=false
     if(choiceUrl!==el('url').value)choiceReports={}
     choiceUrl=el('url').value
     choiceToken=crypto.randomUUID().replaceAll('-','')

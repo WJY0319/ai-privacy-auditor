@@ -31,6 +31,16 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .finding{padding:2mm 0}.finding p{margin:1mm 0}.badge{margin-left:3mm}
  .finding .caption{font-weight:bold}.eyebrow{font-size:9pt}section{border:0;border-top:1px solid #779795}
 }
+#consentPrint{display:none}
+.consentPaper{margin:18px 0;overflow-wrap:anywhere}
+.consentPaper table{border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.consentPaper caption,.consentPaper h3{text-align:left;font-size:16px;font-weight:700;margin:16px 0 6px;break-after:avoid}
+.consentPaper th,.consentPaper td{padding:7px 3px;border-bottom:1px solid #cadad5;text-align:center}
+.consentPaper th:first-child{width:43%;text-align:left}
+.consentPaper small{color:#176452}
+.consentPaper tr,.consentPaper p{break-inside:avoid}
+@media screen{.consentPaper{background:#f4f9f7;border-radius:12px;padding:16px}.consentPaper thead{background:#dcece6}}
+@media print{body:has(#consentPrint)>:not(#consentPrint){display:none!important}#consentPrint{display:block!important;margin:0}}
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
@@ -42,7 +52,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 1.10</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 2.0</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
@@ -62,6 +72,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
 <details><summary id="consentTitle"></summary><p id="consentHint"></p>
 <button type="button" id="beginChoice"></button>
+<button type="button" id="sampleChoice"></button>
 <div id="choiceStatus" role="status"></div>
 <div id="confirmChoice" hidden><button type="button" id="rejectChoice"></button> <button type="button" id="acceptChoice"></button></div>
 <button type="button" hidden id="cancelChoice"></button><div id="choiceReport"></div></details>

@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 1.10.2](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -117,7 +117,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v1.10 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.0 默认使用中英文规则，不自动调用模型，也不输出合规评分。
 
 ## 第一次运行
 
@@ -184,7 +184,16 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
 
-## v1.9 · Cookie consent / 手动同意对比
+## v2.0 · Cookie consent report / 三状态对比报告
+
+Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
+
+展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
+
+Read the first column as two separate visits in reject / accept order. Rows group requests by host and resource type, cookies by name and domain. A changed count cannot establish causation. Check blocked methods and baseline changes first. A different final host prevents merging. Changing the URL or refreshing clears the comparison. Export before leaving and review domain and cookie names before sharing.
+
+首次访问一栏按拒绝轮 / 同意轮列出两次读数。请求按主机和资源类型归组，Cookie 按名称和域名归组。请先核查被拦截的方法与基线波动，数量变化无法证明因果关系。最终主机不同不会合并。更换网址或刷新前请导出，分享前检查域名及 Cookie 名称。
+
 
 Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 

@@ -50,13 +50,23 @@ class Interface(unittest.TestCase):
                     async def fake_choice(url, job):
                         job["state"] = "ready"
                         await job["event"].wait()
-                        sample = dict(host="shop.example.com", total=0, cookies=[], attempts=[])
-                        return dict(manual_choice=job["choice"], before=sample, after=sample,
-                                    blocked_methods={})
+                        sample = dict(host="shop.example.com", total=0, cookies=[], attempts=[],
+                                      utc="2026-12-18T01:00:00Z")
+                        accept = job["choice"] == "accept"
+                        before = {**sample, "cookies": [dict(name="theme", domain="example.com")] if accept else []}
+                        after = {**sample, "total": 1, "utc": "2026-12-18T01:00:30Z",
+                                 "attempts": [dict(host="stats.example.org", type="image", count=1)],
+                                 "cookies": [dict(name="extra" if accept else "pref", domain="example.com")]}
+                        return dict(manual_choice=job["choice"], before=before, after=after,
+                                    window_ms_after_dom=2000, blocked_methods={"POST": 1})
 
                     with patch("auditor.app.consent_run", fake_choice):
                         page.locator('#url').fill('https://shop.example.com/')
                         page.locator('#consentTitle').click()
+                        page.locator('#sampleChoice').click()
+                        self.assertIn('SIMULATED EXAMPLE', page.locator('.consentPaper').inner_text())
+                        self.assertEqual(page.evaluate('consentSummary(consentExample()).differences'), 2)
+                        page.locator('#sampleChoice').click()
                         page.locator('#beginChoice').click()
                         page.locator('#rejectChoice').click(timeout=6000)
                         page.locator('#choiceReport h3').wait_for(timeout=6000)
@@ -64,6 +74,43 @@ class Interface(unittest.TestCase):
                         with page.expect_download() as download_choice:
                             page.locator('#choiceReport button').click()
                         self.assertEqual(json.loads(Path(download_choice.value.path()).read_text())['manual_choice'], 'reject')
+
+                        self.assertEqual(page.locator('.consentPaper').count(), 0)
+                        page.locator('#beginChoice').click()
+                        page.locator('#acceptChoice').click(timeout=6000)
+                        paper = page.locator('.consentPaper')
+                        paper.wait_for(timeout=6000)
+                        self.assertIn("0 / 1", paper.inner_text())
+                        with page.expect_download() as combined:
+                            page.get_by_text("Combined JSON", exact=True).click()
+                        result = json.loads(Path(combined.value.path()).read_text())
+                        self.assertFalse(result["demo"])
+                        self.assertEqual(result["differences"], 2)
+                        self.assertEqual(result["totals"]["cookies"], [0, 1, 1, 1])
+                        self.assertEqual({c["code"] for c in result["checks"]},
+                                         {"baseline", "blocked", "reject_requests", "reject_cookies", "accept_only"})
+                        self.assertTrue(page.evaluate("""runs=>{
+                            runs.accept.before.host='other.example.org'
+                            return consentSummary(runs)===null
+                        }""", result["runs"]))
+                        self.assertTrue(page.evaluate("""runs=>{
+                            const same=consentSummary({accept:runs.reject,reject:runs.reject})
+                            return same.checks.some(x=>x.code==='same')
+                        }""", result["runs"]))
+                        page.evaluate("window.print=()=>{}")
+                        page.get_by_text("Print / Save PDF", exact=True).click()
+                        from io import BytesIO
+                        from pypdf import PdfReader
+                        pdf = PdfReader(BytesIO(page.pdf(prefer_css_page_size=True)))
+                        text = " ".join(sheet.extract_text() for sheet in pdf.pages)
+                        self.assertIn("stats.example.org", text)
+                        self.assertNotIn("Open fresh window", text)
+                        page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+                        page.locator('#lang').click()
+                        self.assertIn("核查建议", paper.inner_text())
+                        page.locator('#lang').click()
+                        page.locator('#url').fill("https://other.example.org/")
+                        self.assertEqual(paper.count(), 0)
 
                     page.reload()
                     page.locator('#helpStart').click()
@@ -97,7 +144,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '1.10.2')
+                    self.assertEqual(data['version'], '2.0.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())
