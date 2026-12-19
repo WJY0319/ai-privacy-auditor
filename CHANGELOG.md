@@ -1,5 +1,15 @@
 # Community release notes
 
+## 2.6.0
+
+Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
+
+Optional local AI now shows wording cues and explains why an excerpt needs human review. Additional checks cover mixed clauses, uncertainty, consent conditions and retention periods. Free rules remain the default. No API key is required.
+
+在网站或 PDF 报告中打开 **政策摘要 → 核查清单**，可跳转原文或保存带页码和行号的文本任务清单。清单由本地规则按主题生成，不含网址、原文或模型输出。请先核实每项任务是否适用。
+
+本机 AI 复核会显示措辞线索及转人工原因，加强对混合表述、模糊措辞、同意条件和保留期限的核对。默认免费使用规则，无需 API 密钥。
+
 ## 2.5.0
 
 - Expand **Local AI** to check RAM and free disk space. The app suggests a model only when it can estimate both on the host. Docker users should check the Ollama host directly.

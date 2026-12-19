@@ -172,6 +172,13 @@ class Interface(unittest.TestCase):
                     page.locator('.finding').first.wait_for(timeout=55000)
                     self.assertEqual(page.locator('#brief article').count(), 4)
                     self.assertEqual(page.locator('#reviewAll').count(), 0)
+                    with page.expect_download() as tasks:
+                        page.click('.checklist > button')
+                    checklist = Path(tasks.value.path()).read_text(encoding='utf-8-sig')
+                    self.assertIn('backup expiry', checklist)
+                    self.assertIn('Line 4', checklist)
+                    self.assertNotIn('180 days', checklist)
+                    self.assertNotIn('example.org', checklist)
                     page.locator('#brief article .trace').first.click()
                     self.assertIn('theme', page.locator('.raw .focus').inner_text())
                     page.evaluate('window.scrollTo(0,0)')
@@ -196,7 +203,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '2.5.0')
+                    self.assertEqual(data['version'], '2.6.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())
@@ -277,7 +284,7 @@ class Interface(unittest.TestCase):
                         data=route.request.post_data_json
                         sent.append(data)
                         route.fulfill(json=dict(model='fixture',decision='suggest',stance='肯定',
-                            focus='tracking' if data['topic']=='Cookie' else 'retention',evidence=data['quote']))
+                            focus='tracking' if data['topic']=='Cookie' else 'retention',cue=data['quote'].split()[1],evidence=data['quote']))
                     page.route('**/insight?*',infer)
                     page.click('#aiTitle')
                     page.click('#detect')
@@ -286,6 +293,7 @@ class Interface(unittest.TestCase):
                     page.click('#reviewAll')
                     page.locator('.aiCard').nth(1).wait_for(timeout=5000)
                     self.assertTrue(all(set(item)=={'topic','quote'} for item in sent))
+                    self.assertIn('Wording cue',page.inner_text('#brief'))
                     self.assertIn('backup expiry',page.inner_text('#brief'))
                     page.select_option('#modelChoice','')
                     self.assertEqual(page.locator('.aiCard').count(),0)

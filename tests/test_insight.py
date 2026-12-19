@@ -56,3 +56,26 @@ class Insight(unittest.IsolatedAsyncioTestCase):
             await analyze(p,"qwen-cloud",transport)
         self.assertNotIn("/api/chat",seen)
         self.assertEqual((await analyze(p,"local",transport))["focus"],"consent")
+
+
+class Wording(unittest.TestCase):
+    def test_manual_cases_never_promote_a_stance(self):
+        from benchmarks.insights import CASES
+        from auditor.decision import wording_check
+        for topic, quote, expected in CASES:
+            for stance in ('肯定', '否定', '有条件', '不明确'):
+                reason, cue = wording_check(topic, quote, stance)
+                self.assertEqual(reason == 'suggest', expected == stance, (quote, stance, reason))
+                if cue:
+                    self.assertIn(cue, quote)
+
+    def test_unrelated_focus_even_if_word_present(self):
+        passage = Passage(topic='数据保留', quote='We retain cookie records for 60 days.')
+        result = assess(passage, Finding(stance='肯定', focus='tracking', evidence=passage.quote))
+        self.assertEqual(result['decision'], 'unsupported')
+        self.assertIsNone(result['stance'])
+
+    def test_separate_actions(self):
+        from auditor.decision import wording_check
+        for text in ('We never share details and use cookies.', '我们不共享地址，也使用 Cookie。'):
+            self.assertEqual(wording_check('Cookie', text, '否定')[0], 'mixed')

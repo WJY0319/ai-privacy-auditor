@@ -1,18 +1,22 @@
-# AI Privacy Auditor v2.5.0 · Portable / 便携版
+# AI Privacy Auditor v2.6.0 · Portable / 便携版
 
-**New in v2.5** · Check which local model fits your computer, download it with confirmation and test it before opening a report.
+Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
 
-**新版亮点** · 可先查看本机适合的模型，确认后下载，再用固定示例自检，无需打开真实报告。
+Optional local AI now shows wording cues and explains why an excerpt needs human review. Additional checks cover mixed clauses, uncertainty, consent conditions and retention periods. Free rules remain the default. No API key is required.
+
+在网站或 PDF 报告中打开 **政策摘要 → 核查清单**，可跳转原文或保存带页码和行号的文本任务清单。清单由本地规则按主题生成，不含网址、原文或模型输出。请先核实每项任务是否适用。
+
+本机 AI 复核会显示措辞线索及转人工原因，加强对混合表述、模糊措辞、同意条件和保留期限的核对。默认免费使用规则，无需 API 密钥。
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.5.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.6.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-2.5.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-2.5.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-2.5.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-2.6.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-2.6.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-2.6.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -75,4 +79,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.5.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.6.0/CHANGELOG.md)

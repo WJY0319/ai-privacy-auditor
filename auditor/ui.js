@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.5.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.6.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -387,6 +387,7 @@ const {settings, detect, openAISettings} = mountAISetup()
 const interpretUrl=()=>'/interpret?selected='+encodeURIComponent(selected)
 function nextCheck(focus){
   return ({
+    withdrawal:t('Withdraw consent in a test account. Revisit the site and verify that optional processing stops.','使用测试账号撤回同意，重新访问并核实可选处理是否停止。'),
     retention:t('Compare the period and start date with deletion jobs and backup expiry. Correct any mismatch and retest.','将期限和起算点与删除任务、备份过期时间逐项对照。发现差异后修正并复测。'),
     recipients:t('Match each recipient to the fields actually shared. Update the recipient list or remove unnecessary fields.','逐一核对接收方和实际共享字段。补齐接收方清单或移除不必要的字段。'),
     consent:t('Repeat both choices in clean sessions. If optional tags start early, check their consent triggers.','用独立会话分别拒绝和同意。若可选标签提前加载，检查触发条件。'),
@@ -404,6 +405,57 @@ async function localInsight(c,model,signal){
   if(result.model!==model||result.evidence!==c.quote)throw Error('unsupported')
   return result
 }
+function reviewReason(ai){
+  const message=({
+    unclear:t('The model could not classify this wording. Read the surrounding clauses.','模型无法确定表述，请查看上下文。'),
+    mixed:t('Different clauses may have different scopes. Check each action separately.','不同分句的适用范围可能不同，请分开核实各项行为。'),
+    uncertain:t('This describes a possibility or frequency. Verify when the practice applies.','原文描述可能性或频率，请核实实际发生条件。'),
+    fragment:t('A heading or question alone cannot establish a practice. Find the answer or full clause.','标题或问题不足以说明实际做法，请查找正文或回答。'),
+    conflict:t('The model and wording checks disagree. Check negation and conditions.','模型与措辞核对结果不一致，请检查否定范围和前提条件。'),
+    topic:t('The topic could not be matched to the source.','未能在原文中核对主题。'),
+    unsupported:t('The quote or review focus could not be verified. Check the full source.','引文或核查重点未通过核对，请查看完整原文。'),
+    failed:t('Local review failed. Check the model and retry.','复核失败，请检查模型后重试。')
+  })[ai.decision]||t('Check the source manually.','请人工核实原文。')
+  return message+cueText(ai)
+}
+function cueText(ai){
+  return ai.cue && ai.evidence?.includes(ai.cue) ? t(' Wording cue “',' 措辞线索「')+ai.cue+t('”','」'):''
+}
+
+// Build the printable checklist solely from rule matches, even when AI is on.
+function checklist(panel,items,locationOf){
+  const focusByTopic={'数据保留':'retention','共享':'recipients','第三方':'recipients','访问分析':'tracking',
+    'Cookie':'tracking','广告与衡量':'tracking','删除请求':'deletion','跨境传输':'transfer','收集':'collection','撤回同意':'withdrawal'}
+  const rows=new Map()
+  for(const c of items){
+    const key=focusByTopic[c.topic]
+    if(!key||c.truncated)continue
+    if(!rows.has(key))rows.set(key,new Set())
+    rows.get(key).add(c.line)
+  }
+  if(!rows.size)return
+  const box=add(panel,'div',null,'checklist')
+  const heading=t('Verification checklist','核查清单')
+  add(box,'strong',heading)
+  add(box,'p',t('Based on matched topics. These are checks to perform, not findings.','按原文主题整理，供逐项核实，不代表已发现问题。'))
+  const lines=[heading]
+  for(const [focus,refs] of rows){
+    const row=add(box,'div')
+    const task=nextCheck(focus)
+    add(row,'span',task)
+    for(const line of refs)add(row,'button',locationOf(line)+' ↗','trace').onclick=()=>revealLine(line)
+    lines.push('[ ] '+task+'  '+[...refs].map(locationOf).join(', '))
+  }
+  const save=add(box,'button',t('Save checklist (.txt)','保存核查清单 (.txt)'))
+  save.onclick=()=>{
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/plain;charset=utf-8'}))
+    link.download='privacy-checklist.txt'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+}
+
 function analysisCard(panel,d,c,ai,locationOf){
   if(!ai?.stance || !ai.focus)return
   const card=add(panel,'div',null,'aiCard transient')
@@ -413,6 +465,7 @@ function analysisCard(panel,d,c,ai,locationOf){
   add(card,'strong',label(c.topic)+' · '+label(ai.stance))
   add(card,'button',locationOf(c.line)+' ↗','trace').onclick=()=>revealLine(c.line)
   add(card,'p',c.quote)
+  if(cueText(ai))add(card,'small',cueText(ai).trim())
   if(ids.length){
     const action=add(card,'button',ids.join(', ')+' ↗','trace')
     action.onclick=()=>{
@@ -460,7 +513,8 @@ function historyInsight(out,d){
         const result=targets[i]
         result.replaceChildren()
         if(!a.stance||!b.stance){
-          add(result,'p',t('Insufficient evidence. Compare the original lines manually.','证据不足，请人工对照两行原文。'))
+          for(const [i,item] of readings.entries())if(!item.stance)
+            add(result,'p',(i?t('Later','较晚'):t('Earlier','较早'))+' · '+reviewReason(item))
           continue
         }
         if(pair[0].topic==='数据保留'){
@@ -553,6 +607,7 @@ function brief(d,locationOf,anchor){
     }
     add(summary,'small',t('Numbers refer to source lines. Statements describe the policy, not verified behaviour.','括号内为原文行号。仅解释政策措辞，实际行为仍需核实。'))
   }
+  checklist(panel,items,locationOf)
   for(const [i,c] of items.entries())analysisCard(panel,d,c,readings[i],locationOf)
   for(const indices of groups.values()){
     const c=items[indices[0]]
@@ -566,8 +621,7 @@ function brief(d,locationOf,anchor){
       const matches=d.comparison.rows.filter(x=>x.topic===items[i].topic && (x.requests||x.cookies))
       const ai=readings[i]
       if(ai?.stance && ai.focus)continue
-      if(ai) add(box,'p',label(items[i].topic)+' · '+(ai.decision==='failed'?t('Local review failed. Check the model and retry.','复核失败，请检查模型后重试。'):
-        selected+' · '+(ai.stance?label(ai.stance):t('Uncertain · verify manually','不确定 · 请人工核实'))),'transient')
+      if(ai)add(box,'p',label(items[i].topic)+' · '+reviewReason(ai),'transient')
       if(matches.length){
         const ids=matches.map(row=>row.requests?row.requests.map(n=>'R'+(n+1)).join(', '):row.cookies.length+' Cookie').join(', ')
         add(box,'p',ids+' · '+(ai?.stance==='否定'?t('Check whether the denial covers the observed service.','请核实否定表述是否涵盖观测到的服务。'):
@@ -1303,16 +1357,10 @@ function modelButton(box,topic,quote) {
         return
       }
       if (r.ok && result.decision !== 'suggest') {
-        const reasons = {
-          unclear:t('Model is uncertain','模型无法确定'),
-          mixed:t('Mixed statements','存在转折或双重否定'),
-          conflict:t('Model and wording rules disagree','模型与用词规则不一致'),
-          topic:t('Topic not verified','主题关联不足')
-        }
-        note.textContent = t('Manual review needed · ','转人工复核 · ') + (reasons[result.decision] || t('Insufficient evidence','证据不足'))
+        note.textContent = t('Manual review needed · ','转人工复核 · ') + reviewReason(result)
         return
       }
-      note.textContent = r.ok ? [t('AI suggestion (excluded from report)','AI 建议（不计入报告）'),result.model,label(result.stance),result.evidence].join(' · ') :
+      note.textContent = r.ok ? [t('AI suggestion (excluded from report)','AI 建议（不计入报告）'),result.model,label(result.stance),result.evidence].join(' · ')+cueText(result) :
         t('Model unavailable or citation could not be verified.','模型不可用或引用无法核对')
     } catch { note.textContent = t('Local model request failed.','模型调用失败') }
     finally { button.disabled = false }

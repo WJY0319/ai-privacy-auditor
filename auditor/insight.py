@@ -5,18 +5,27 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from .brief import caution, PATTERNS
-from .decision import decision, INSTRUCTION, SIGNALS
+from .brief import PATTERNS
+from .decision import wording_check, INSTRUCTION, SIGNALS
 from .local_ai import ollama_api, inventory, Passage
 
 FOCUS = {
     "retention": SIGNALS["数据保留"],
     "recipients": SIGNALS["共享"] + "|" + SIGNALS["第三方"],
-    "consent": r"同意|授权|consent|permission|\bagree(?:d|s)?\b|opt[ -]?(in|out)",
+    "consent": r"同意|授权|许可|consent|permission|\bagree(?:d|s)?\b|opt[ -]?(in|out)",
     "tracking": SIGNALS["Cookie"] + "|" + SIGNALS["访问分析"] + "|" + SIGNALS["广告与衡量"],
     "deletion": SIGNALS["删除请求"],
     "transfer": SIGNALS["跨境传输"],
     "collection": SIGNALS["收集"],
+}
+
+
+TOPIC_FOCUS = {
+    "Cookie": {"tracking", "consent"}, "访问分析": {"tracking", "consent"},
+    "广告与衡量": {"tracking", "consent"}, "第三方": {"recipients", "consent"},
+    "共享": {"recipients", "consent"}, "数据保留": {"retention"},
+    "删除请求": {"deletion"}, "跨境传输": {"transfer"},
+    "收集": {"collection", "consent"}, "撤回同意": {"consent"},
 }
 
 
@@ -30,19 +39,17 @@ class Finding(BaseModel):
 
 def assess(passage, finding, *, exact=False):
     text = passage.quote
-    reason = decision(passage.topic, text, finding.stance)
-    if reason == "suggest" and caution(text):
-        reason = "uncertain"
+    reason, cue = wording_check(passage.topic, text, finding.stance)
     # Keep qualifiers in full even if the model selected a shorter phrase.
     if (not finding.evidence.strip() or finding.evidence not in text
             or (exact and finding.evidence != text)):
         reason = "unsupported"
-    if reason == "suggest" and (finding.focus not in FOCUS or
+    if reason == "suggest" and (finding.focus not in TOPIC_FOCUS.get(passage.topic, ()) or
                                not re.search(FOCUS[finding.focus], text, re.I)):
         reason = "unsupported"
     if reason != "suggest":
-        return dict(decision=reason, stance=None, focus=None, evidence=text)
-    return dict(decision=reason, stance=finding.stance, focus=finding.focus, evidence=text)
+        return dict(decision=reason, cue=cue, stance=None, focus=None, evidence=text)
+    return dict(decision=reason, cue=cue, stance=finding.stance, focus=finding.focus, evidence=text)
 
 
 async def analyze(passage: Passage, model: str, transport=None, *, exact=False):

@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.5.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.6.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -13,7 +13,19 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 [Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
 
-## v2.5 · Set up Local AI (optional)
+## v2.6 · Verification checklist / 核查清单
+
+Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
+
+Optional local AI now shows wording cues and explains why an excerpt needs human review. Additional checks cover mixed clauses, uncertainty, consent conditions and retention periods. Free rules remain the default. No API key is required.
+
+在网站或 PDF 报告中打开 **政策摘要 → 核查清单**，可跳转原文或保存带页码和行号的文本任务清单。清单由本地规则按主题生成，不含网址、原文或模型输出。请先核实每项任务是否适用。
+
+本机 AI 复核会显示措辞线索及转人工原因，加强对混合表述、模糊措辞、同意条件和保留期限的核对。默认免费使用规则，无需 API 密钥。
+
+[Local model regression results / 本机模型回归结果](benchmarks/insights.md)
+
+## Set up Local AI (optional)
 
 Rules are free and work without a model or API key. For an optional second reading, [install and start Ollama](https://ollama.com/download) on a trusted computer.
 
@@ -134,7 +146,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 网站观测只记录一次独立浏览器会话中的跨站请求尝试和 Cookie 元数据，供你对照隐私政策原文。工具不输出合规评分。
 
-### v2.5 · 配置本机 AI（可选）
+### 配置本机 AI（可选）
 
 默认使用免费规则，无需模型或 API 密钥。想用模型辅助复核时，可在可信电脑上[安装并启动 Ollama](https://ollama.com/download)。
 

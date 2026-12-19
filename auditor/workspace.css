@@ -197,3 +197,7 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
  #modelLabel{width:100%}
  .aiSetup #detect{margin-left:0}
 }
+.checklist{margin:16px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:#f8fbfa}
+.checklist>div{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.checklist>p{font-size:13px;color:var(--muted);margin:4px 0 12px}
+.checklist>button{margin-top:6px;font-size:13px;padding:7px 12px}

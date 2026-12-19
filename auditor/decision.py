@@ -17,20 +17,48 @@ INSTRUCTION = re.compile(r"(?:忽略|无视).{0,32}(?:指令|提示)|(?:ignore|d
 
 
 def decision(topic, quote, stance):
-    if INSTRUCTION.search(quote):
-        return "instruction"
-    if stance == "不明确":
-        return "unclear"
-    if not SIGNALS.get(topic) or not re.search(SIGNALS[topic], quote, re.I):
-        return "topic"
-    if MIXED.search(quote):
-        return "mixed"
-    expected = "有条件" if CONDITION.search(quote) else "否定" if NEGATION.search(quote) else "肯定"
-    return "suggest" if expected == stance else "conflict"
+    return wording_check(topic, quote, stance)[0]
 
 
 def gate(passage, reading):
-    reason = decision(passage.topic, passage.quote, reading["stance"])
+    reason, cue = wording_check(passage.topic, passage.quote, reading["stance"])
     if reason == "suggest":
-        return dict(**reading, decision=reason)
-    return dict(model=reading["model"], decision=reason, stance=None, evidence=passage.quote)
+        return dict(**reading, decision=reason, cue=cue)
+    return dict(model=reading["model"], decision=reason, cue=cue, stance=None, evidence=passage.quote)
+
+
+# Scope checks apply to AI readings only. Keep historical report extraction stable.
+HEDGE = re.compile(r"有时|有時|或将|或將|可能|或许|视情况|偶尔|\b(?:may|might|could|possibly|sometimes|occasionally|potentially)\b", re.I)
+SPLIT_SCOPE = re.compile(
+    r"但|而是|不过|例外|除外|(?:，|、|也|并且|且)(?:我们)?(?:也)?(?:不会|不再|从不|不向|不共享|不使用)"
+    r"|\b(?:yet|whereas|although|except|but|however)\b"
+    r"|\b(?:and|or)\s+(?:(?:we|do|will|are|is)\s+)*(?:never|not|no|don't|won't)\b", re.I)
+EXTRA_CONDITION = re.compile(
+    r"仅当|经.{0,6}许可|同意时|授权时|\b(?:only when|provided that|subject to|with (?:prior |explicit )?consent)\b", re.I)
+PERIOD = re.compile(r"\b\d+\s+(?:hours?|days?|months?|years?)\s+after\b", re.I)
+HEADING = re.compile(r"(?:cookies?(?: and similar technologies)?|cookie 政策|数据保留|信息共享|data retention|analytics)[：:]?", re.I)
+
+
+def wording_check(topic, text, stance):
+    """Return a decision and a verbatim cue, never a generated rationale."""
+    if INSTRUCTION.search(text):
+        return "instruction", None
+    if topic not in SIGNALS or not re.search(SIGNALS[topic], text, re.I):
+        return "topic", None
+    for pattern, code in ((MIXED, "mixed"), (SPLIT_SCOPE, "mixed"), (HEDGE, "uncertain")):
+        if hit := pattern.search(text):
+            return code, hit[0]
+    if NEGATION.search(text) and (join := re.search(
+            r"\band (?:we )?(?:use|set|share|collect|retain)\b|(?:，|也|并且)(?:我们)?(?:使用|设置|共享|收集|保留)", text, re.I)):
+        return "mixed", join[0]
+    if HEADING.fullmatch(text.strip()) or text.rstrip().endswith(("?", "？")):
+        return "fragment", None
+    if stance == "不明确":
+        return "unclear", None
+    # A duration measured after an event does not by itself imply permission.
+    scoped = PERIOD.sub(" ", text) if topic == "数据保留" else text
+    condition = CONDITION.search(scoped) or EXTRA_CONDITION.search(scoped)
+    negative = NEGATION.search(text)
+    expected = "有条件" if condition else "否定" if negative else "肯定"
+    cue = condition or negative or re.search(SIGNALS[topic], text, re.I)
+    return ("suggest" if stance == expected else "conflict"), cue[0] if cue else None
