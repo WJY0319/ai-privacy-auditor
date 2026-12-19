@@ -19,12 +19,13 @@ from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
 from .brief import overview, caution
-from . import __version__, projects
+from . import __version__, ai_setup, projects
 
 app = FastAPI(title="AI Privacy Auditor", version=__version__, lifespan=projects.lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(router)
 app.include_router(projects.router)
+app.include_router(ai_setup.router)
 slot = projects.slot
 
 
@@ -57,6 +58,11 @@ def stylesheet():
     return FileResponse(Path(__file__).with_name("workspace.css"), media_type="text/css")
 
 
+@app.get("/ai_setup.js", include_in_schema=False)
+def setup_script():
+    return FileResponse(Path(__file__).with_name("ai_setup.js"), media_type="text/javascript")
+
+
 @app.get("/ui.js", include_in_schema=False)
 def script():
     return FileResponse(Path(__file__).with_name("ui.js"), media_type="text/javascript")
@@ -84,7 +90,8 @@ def model():
 @app.get("/models")
 async def models():
     try:
-        return {"models": await inventory(), "default": MODEL}
+        sizes = await inventory(with_sizes=True)
+        return {"models": list(sizes), "sizes": sizes, "default": MODEL}
     except (ValueError, KeyError, TypeError, AttributeError, httpx.HTTPError):
         raise HTTPException(503, "Ollama unavailable")
 

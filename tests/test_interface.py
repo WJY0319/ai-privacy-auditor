@@ -1,4 +1,5 @@
 """Exercise the shipped UI against a temporary loopback server."""
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -195,7 +196,7 @@ class Interface(unittest.TestCase):
                     with page.expect_download() as event:
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(data['version'], '2.4.0')
+                    self.assertEqual(data['version'], '2.5.0')
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
                     self.assertIn('可能使用', box.inner_text())
@@ -289,7 +290,84 @@ class Interface(unittest.TestCase):
                     page.select_option('#modelChoice','')
                     self.assertEqual(page.locator('.aiCard').count(),0)
                     self.assertFalse(errors, errors)
+                    self.check_local_setup(browser, page.url)
                     browser.close()
             finally:
                 server.should_exit = True
                 thread.join(timeout=5)
+
+    def check_local_setup(self, browser, url):
+        """Use real loopback HTTP and simulated Ollama streams, never the user's models."""
+        page = browser.new_page(locale='en-US', viewport={'width': 375, 'height': 812})
+        page.set_default_timeout(8000)
+        errors, downloads, requests = [], [], []
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        page.on('request', lambda req: requests.append(req.url))
+        model = 'qwen3:4b'
+        installed = {}
+        closed = threading.Event()
+
+        async def stream(name):
+            downloads.append(name)
+            yield dict(phase='downloading', layer=2, completed=500, total=1000)
+            if len(downloads) == 1:
+                try:
+                    await asyncio.sleep(30)
+                finally:
+                    closed.set()
+            else:
+                installed[name] = 2497293931
+                yield dict(phase='done')
+
+        device = dict(system='Darwin', arch='arm64', ram_bytes=16*1024**3, free_bytes=10*1024**3,
+                      storage_scope='home', reason='recommended', recommendation=model, container=False)
+        with (patch('auditor.app.MODEL', ''), patch('auditor.app.inventory', return_value=installed),
+              patch('auditor.ai_setup.profile', return_value=device) as profile,
+              patch('auditor.ai_setup.installed_tags', return_value=set()),
+              patch('auditor.ai_setup.inventory', return_value=[model]),
+              patch('auditor.ai_setup.pull', stream),
+              patch('auditor.ai_setup.analyze') as infer):
+            page.goto(url)
+            page.wait_for_function("document.querySelector('#connection').textContent.includes('Connected')")
+            profile.assert_not_called()
+            page.click('#tryAi')
+            card = page.locator('.modelCard.recommended button')
+            card.wait_for()
+            self.assertIn('16 GiB', page.inner_text('#deviceInfo'))
+            self.assertTrue(page.is_disabled('#selfTest'))
+            self.assertEqual(page.input_value('#modelChoice'), '')
+            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.once('dialog', lambda d: d.dismiss())
+            card.click()
+            self.assertFalse(any(s.endswith('/ai/pull') for s in requests))
+            page.on('dialog', lambda d: d.accept())
+            card.click()
+            page.locator('#pullStatus').filter(has_text='50%').wait_for()
+            page.click('#lang')
+            self.assertIn('第 2 层', page.inner_text('#pullStatus'))
+            page.click('#stopPull')
+            page.locator('#pullStatus').filter(has_text='已停止').wait_for()
+            self.assertTrue(closed.wait(5))
+            card.click()
+            page.locator('#pullStatus').filter(has_text='验证通过').wait_for()
+            page.locator('.modelCard.recommended').filter(has_text='2.50 GB').wait_for()
+            self.assertEqual(downloads, [model, model])
+            self.assertEqual(page.input_value('#modelChoice'), '')
+            card.click()
+            self.assertEqual(page.input_value('#modelChoice'), model)
+            infer.assert_not_called()
+            infer.return_value = dict(decision='unsupported')
+            page.click('#selfTest')
+            page.locator('#testMessage.alert').wait_for()
+            infer.return_value = dict(decision='suggest', stance='肯定', focus='retention',
+                                      evidence='We retain logs for 30 days.')
+            page.click('#selfTest')
+            page.locator('#testMessage.passed').wait_for()
+            page.click('#lang')
+            self.assertIn('Passed', page.inner_text('#testMessage'))
+            page.select_option('#modelChoice', '')
+            self.assertFalse(page.locator('#testMessage.passed').count())
+            self.assertTrue(page.is_disabled('#selfTest'))
+            self.assertEqual(infer.await_count, 2)
+            self.assertFalse(errors, errors)
+            page.close()

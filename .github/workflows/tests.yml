@@ -62,8 +62,11 @@ jobs:
           python-version: '3.13'
       - name: Install with the Windows launcher
         run: .\Start.bat --check
-      - name: Verify Windows PDF worker, browser and storage
-        run: .\.venv\Scripts\python.exe -m unittest tests.test_pdf tests.test_deployment tests.test_interface tests.test_launcher -v
+      - name: Verify Windows PDF worker, browser, storage and local AI setup
+        run: >-
+          .\.venv\Scripts\python.exe -m unittest tests.test_pdf tests.test_deployment
+          tests.test_interface tests.test_launcher tests.test_hardware tests.test_pull
+          tests.test_ai_setup -v
 
   container:
     runs-on: ubuntu-latest
@@ -78,7 +81,7 @@ jobs:
         run: |
           docker compose up -d --build --wait
           test "$(docker compose exec -T auditor id -u)" != 0
-      - name: Verify Chromium and persistent history
+      - name: Verify container device profile, Chromium and persistent history
         run: |
           key=$(python3 tests/deployment_smoke.py 18769 save)
           docker compose up -d --force-recreate --wait
@@ -109,7 +112,7 @@ jobs:
         run: python -m pip install -r requirements-lock.txt pyinstaller==6.22.3
       - name: Build portable archive
         run: python packaging_native/build.py
-      - name: Verify extracted launcher, PDF worker and simulated scan
+      - name: Verify extracted launcher, device profile, PDF worker and simulated scan
         env:
           CI_CHROMIUM_PROFILE: ${{ runner.os == 'Linux' && '1' || '0' }}
           TMPDIR: ${{ runner.os == 'Linux' && '/tmp' || runner.temp }}

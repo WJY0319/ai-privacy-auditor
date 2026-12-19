@@ -28,13 +28,14 @@ class Finding(BaseModel):
     evidence: str = Field(min_length=2, max_length=250)
 
 
-def assess(passage, finding):
+def assess(passage, finding, *, exact=False):
     text = passage.quote
     reason = decision(passage.topic, text, finding.stance)
     if reason == "suggest" and caution(text):
         reason = "uncertain"
     # Keep qualifiers in full even if the model selected a shorter phrase.
-    if not finding.evidence.strip() or finding.evidence not in text:
+    if (not finding.evidence.strip() or finding.evidence not in text
+            or (exact and finding.evidence != text)):
         reason = "unsupported"
     if reason == "suggest" and (finding.focus not in FOCUS or
                                not re.search(FOCUS[finding.focus], text, re.I)):
@@ -44,7 +45,7 @@ def assess(passage, finding):
     return dict(decision=reason, stance=finding.stance, focus=finding.focus, evidence=text)
 
 
-async def analyze(passage: Passage, model: str, transport=None):
+async def analyze(passage: Passage, model: str, transport=None, *, exact=False):
     if INSTRUCTION.search(passage.quote) or passage.topic not in SIGNALS:
         raise ValueError("Unsafe or unknown excerpt")
     if not model:
@@ -78,7 +79,7 @@ async def analyze(passage: Passage, model: str, transport=None):
             options={"temperature": 0, "num_predict": 512}))
         response.raise_for_status()
         finding = Finding.model_validate_json(response.json()["message"]["content"])
-    return dict(model=model, **assess(passage, finding))
+    return dict(model=model, **assess(passage, finding, exact=exact))
 
 
 def change_excerpts(lines):

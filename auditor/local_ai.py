@@ -58,25 +58,41 @@ async def interpret(passage, model, transport=None):
     return dict(model=model, **result.model_dump())
 
 
-async def inventory(selected=None, transport=None):
+async def _tags(client):
+    response = await client.get("tags")
+    response.raise_for_status()
+    entries = response.json()["models"]
+    if not isinstance(entries, list) or any(not isinstance(item, dict) or
+                                            not isinstance(item.get("name"), str) for item in entries):
+        raise ValueError("Invalid inventory")
+    return entries
+
+
+async def installed_tags(transport=None):
+    """Include aliases and incomplete entries so a pull cannot replace them."""
+    async with httpx.AsyncClient(trust_env=False, timeout=4, transport=transport,
+                                 base_url=ollama_api()) as client:
+        return {item["name"].lower().removeprefix("registry.ollama.ai/").removeprefix("library/")
+                for item in await _tags(client)}
+
+
+async def inventory(selected=None, transport=None, *, with_sizes=False):
     """Only offer installed models. Reject remote aliases before inference."""
     async with httpx.AsyncClient(trust_env=False, timeout=4, transport=transport,
                                  base_url=ollama_api()) as client:
-        response = await client.get("tags")
-        response.raise_for_status()
-        names = []
-        for entry in response.json()["models"]:
-            name = entry["name"]
-            if (isinstance(name, str) and re.fullmatch(r"[\w./:-]{1,160}", name)
+        sizes = {}
+        for entry in await _tags(client):
+            name, size = entry["name"], entry.get("size")
+            if (re.fullmatch(r"[\w./:-]{1,160}", name)
                     and "cloud" not in name.lower() and not entry.get("remote_host")
-                    and not entry.get("remote_model") and entry.get("size", 0) > 0):
-                names.append(name)
+                    and not entry.get("remote_model") and type(size) is int and 0 < size < 2**53):
+                sizes[name] = size
         if selected:
-            if selected not in names:
+            if selected not in sizes:
                 raise ValueError("Model unavailable")
             response = await client.post("show", json={"model": selected})
             response.raise_for_status()
             info = response.json()
             if info.get("remote_host") or info.get("remote_model") or not info.get("model_info"):
                 raise ValueError("Local weights required")
-        return names
+        return sizes if with_sizes else list(sizes)

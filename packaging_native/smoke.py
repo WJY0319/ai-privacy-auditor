@@ -71,18 +71,24 @@ with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
         assert match, output
         client = build_opener(ProxyHandler({}))
 
-        def call(path, body=None, mime="application/json"):
-            req = Request(match[1]+path, body, {"Content-Type": mime})
+        def call(path, body=None, mime="application/json", **headers):
+            req = Request(match[1]+path, body, {"Content-Type": mime, **headers})
             with client.open(req, timeout=60) as response:
                 return response.read()
 
         assert json.loads(call("health"))["version"] == __version__
         assert json.loads(call("setup"))["browser"], output
+        device = json.loads(call("ai/device", **{"X-Auditor-Setup": "1"}))
+        assert device["system"] and device["arch"]
+        assert device["ram_bytes"] is None or device["ram_bytes"] > 0
+        assert device["free_bytes"] is None or device["free_bytes"] >= 0
+        assert device["recommendation"] in (None, "qwen3:4b", "qwen2.5:1.5b")
         assert b"AI Privacy Auditor" in call("")
+        assert b"mountAISetup" in call("ai_setup.js")
         assert b"onboarding" in call("ui.js") and b"#welcome" in call("workspace.css")
         assert "cookies" in json.loads(call("pdf", pdf, "application/pdf"))["policy"]["text"]
         assert len(json.loads(call("audit", b'{"demo":true}'))["third_party_attempts"]) == 3
-        print("Verified portable startup, browser, PDF worker and demo")
+        print("Verified portable startup, device profile, browser, PDF worker and demo")
     finally:
         if proc.poll() is None:
             if win:

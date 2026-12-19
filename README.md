@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.4.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.5.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -12,6 +12,21 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 ## Start without installing Python
 
 [Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
+
+## v2.5 · Set up Local AI (optional)
+
+Rules are free and work without a model or API key. For an optional second reading, [install and start Ollama](https://ollama.com/download) on a trusted computer.
+
+1. The app checks memory and disk space only when you expand **Local AI**. Use **Check connection** to refresh the installed models and their sizes.
+2. Use an installed model or choose one of the two downloads below. Ollama contacts the registry only after you confirm the download. Progress is per layer and can restart at zero for the next layer. Stopping the request can leave cached files. The app skips existing tags and leaves new models off.
+3. Select a model and click **Run self-test**. The model analyses “We retain logs for 30 days.” The app checks the interpretation and exact quote. This test sends no report data. Passing one example does not establish accuracy on other policies.
+
+| Model / 模型 | Estimated download / 预计下载 | RAM / 总内存 | Free disk / 可用空间 |
+|---|---:|---:|---:|
+| [`qwen3:4b`](https://ollama.com/library/qwen3:4b) | ≈ 2.5 GB | ≥ 12 GiB | ≥ 4 GiB |
+| [`qwen2.5:1.5b`](https://ollama.com/library/qwen2.5:1.5b) | ≈ 986 MB | ≥ 8 GiB | ≥ 2 GiB |
+
+The app suggests the first model in the table that fits both estimates. It checks free space on the likely model disk or falls back to the home directory’s disk. Ollama may use a different disk. The app skips suggestions when resources are low or unknown, or when running in Docker. For Docker, check resources on the Ollama host.
 
 ## Local deployment
 
@@ -83,7 +98,7 @@ One-off reviews require explicit saving. Project checks save automatically. The 
 
 ### Local AI and policy highlights
 
-Open **Local AI → Test connection**, choose an installed Ollama model such as `qwen3:4b`, then run the demo and select **Review … topics locally**. Detection queries the loopback model list without sending document text. Inference is opt-in. Use a trusted local-only Ollama instance. The app sends one unredacted excerpt and topic at a time. Switch models to clear suggestions.
+Run the demo and select **Review … topics locally**. Each requested review sends an unredacted excerpt and topic to Ollama. Check that your local service does not forward data. Switching models clears suggestions. Set `AUDITOR_LOCAL_MODEL` to preselect an installed model.
 
 Rules select one example per matched topic and flag wording about recipients, purpose and retention. The AI summary groups those examples by stance with line numbers. Partial sentences are skipped in batch review. Check surrounding clauses and other recipients. A topic match does not establish what data was transmitted. Only rule highlights are saved in JSON. AI results are omitted from JSON and printing.
 
@@ -117,7 +132,24 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 
-在 Mac 上用临时 Chrome 会话记录一次网页访问，把跨站请求、Cookie 元数据与隐私政策原文放在一起，供人核对。v2.4 默认使用中英文规则，不自动调用模型，也不输出合规评分。
+网站观测只记录一次独立浏览器会话中的跨站请求尝试和 Cookie 元数据，供你对照隐私政策原文。工具不输出合规评分。
+
+### v2.5 · 配置本机 AI（可选）
+
+默认使用免费规则，无需模型或 API 密钥。想用模型辅助复核时，可在可信电脑上[安装并启动 Ollama](https://ollama.com/download)。
+
+1. 展开 **本机 AI** 时才会检查内存和磁盘空间。点击 **检测连接** 可刷新已安装模型及其大小。
+2. 可以直接使用已安装的模型。应用内仅支持下载下表中的两款模型，确认后 Ollama 才会联网下载。进度按层显示，进入下一层时可能从零开始。停止请求后可能留下缓存。应用会跳过已有标签，下载完成也不会自动启用新模型。
+3. 选择模型后，点击 **一键自检**。模型会分析固定例句 “We retain logs for 30 days.”，应用核对判断结果和引文，不发送报告内容。通过这一项自检无法保证其他条款的分析准确率。
+
+| Model / 模型 | Estimated download / 预计下载 | RAM / 总内存 | Free disk / 可用空间 |
+|---|---:|---:|---:|
+| [`qwen3:4b`](https://ollama.com/library/qwen3:4b) | ≈ 2.5 GB | ≥ 12 GiB | ≥ 4 GiB |
+| [`qwen2.5:1.5b`](https://ollama.com/library/qwen2.5:1.5b) | ≈ 986 MB | ≥ 8 GiB | ≥ 2 GiB |
+
+按表格顺序推荐首个同时满足内存和空间条件的模型，仅供参考。可用空间取自推测的模型目录所在磁盘，必要时参考主目录所在磁盘。Ollama 实际存储位置可能不同。资源不足、无法估算或使用 Docker 时不推荐模型。使用 Docker 请在运行 Ollama 的宿主机上核对资源。
+
+运行内置示例后，点击 **用本机 AI 复核**。每次只向 Ollama 发送一条未经脱敏的摘录和主题，请确保服务不会转发内容。切换模型会清空建议。可用 `AUDITOR_LOCAL_MODEL` 预选已安装模型。
 
 ## 第一次运行
 
@@ -186,7 +218,7 @@ legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts �
 
 ## v2.4 · Local evidence review / 本机证据复核
 
-Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. No API key, remote fallback or model download.
+Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. The app never falls back to a cloud model.
 
 在 **本机 AI** 选择已安装的 Ollama 模型，打开报告后主动点击复核，或在 **本地历史与变化对比** 中选择 **本机 AI 解读变化**。模型判断措辞和核查重点，本地规则保留原文并关联观测证据，整改建议采用双语模板。默认无需模型或 API 密钥，不会自动下载模型或转用云端服务。
 
@@ -259,7 +291,6 @@ Expand a finding to inspect the sentence label and source line. “We do not use
 
 - comparison.rows 中 requests 和 cookies 为从零开始的索引。界面从 R1 编号。摘录行号从 1 开始，start 从 0 开始。每个主题最多取前三处。只对简单否定句标记潜在差异，条件、用途和上下文仍需人工判断。未识别服务不猜测用途。保留期限无法由浏览器验证。
 - 复现实验使用 JSON。打印或另存为 PDF 生成便于阅读的摘要，省略完整正文和模型意见。默认示例应有五项对照，无潜在差异。零项差异不等于合规。可用 tests/test_compare.py 查看相反声明和条件性声明的对照样例。
-- 打开「本机 AI」→「测试连接」，选择已安装的 Ollama 模型（如 `qwen3:4b`），运行内置示例后点击「用本机 AI 复核」。默认关闭推理，可通过 AUDITOR_LOCAL_MODEL 预选已安装模型。自动检测只读取本机模型列表。请使用可信且不会转发数据的本地服务。复核时逐条发送未经脱敏的摘录与主题，切换模型清空建议。
 - 规则从每个匹配主题选取一条原文，提示核对接收方、用途和期限。AI 摘要按立场归纳并标注行号，批量复核跳过被截取的长句。请核对上下文和其他条款。主题匹配无法证明实际传输了哪些数据。JSON 保存规则摘要，模型建议不写入 JSON 或打印件。
 - 规则回放不会验证报告来源、签名、服务端存储行为或实际法律适用性。请保留生成报告时的代码版本。
 

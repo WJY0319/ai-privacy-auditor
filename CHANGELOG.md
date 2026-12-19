@@ -1,5 +1,15 @@
 # Community release notes
 
+## 2.5.0
+
+- Expand **Local AI** to check RAM and free disk space. The app suggests a model only when it can estimate both on the host. Docker users should check the Ollama host directly.
+- Compare installed sizes with estimated downloads for [`qwen3:4b`](https://ollama.com/library/qwen3:4b) and [`qwen2.5:1.5b`](https://ollama.com/library/qwen2.5:1.5b). Only these two tags can be downloaded in the app. Ollama goes online after confirmation. Progress is per layer. Stopping a request may leave cached data. Existing tags are skipped and downloads do not enable inference.
+- Select a model and run the optional self-check to test analysis and quotation matching on a fixed sample. Report contents stay out of the test. Free rules remain the default.
+
+- 展开 **本机 AI** 时才检查内存和可用空间。资源不足或无法估算时不推荐模型。Docker 用户请在运行 Ollama 的宿主机上核对。
+- 可查看已安装模型的大小及两款 Qwen 模型的预计下载量。应用内仅支持下载 `qwen3:4b` 和 `qwen2.5:1.5b`，确认后 Ollama 才会联网。进度按层显示，停止请求可能留下缓存。已有标签会跳过，新模型不会自动启用。
+- 选择模型后可按需点击 **一键自检**，用固定示例测试真实分析和引文核对，不发送报告正文。默认仍使用免费规则。
+
 ## 2.4.0
 
 Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. No API key, remote fallback or model download.

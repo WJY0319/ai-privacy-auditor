@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.4.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.5.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -375,7 +375,7 @@ el('url').addEventListener('input',()=>{
 })
 el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
-let selected='', models=[], connection='checking', runId=0, readings=[], pending=false
+let selected='', runId=0, readings=[], pending=false
 let reviewController=null
 function resetAI(){
   reviewController?.abort()
@@ -383,43 +383,7 @@ function resetAI(){
   readings=[]
   pending=false
 }
-function settings(){
-  el('aiTitle').textContent=t('Local AI','本机 AI')+' · '+(selected||t('Off','关闭'))
-  el('aiInfo').textContent=t('Local Ollama · Only requested excerpts and topics are sent. No redaction. Verify your service is local. AI suggestions stay in this tab and are excluded from JSON.','本机 Ollama · 仅按需发送摘录和主题，未经脱敏。请确认服务不会转发内容。AI 建议仅留在本页，不写入 JSON。')
-  const choice=el('modelChoice')
-  choice.setAttribute('aria-label',t('Local model','本机模型'))
-  choice.replaceChildren(new Option(t('Off · rules only','关闭 · 仅规则'),''),...models.map(m=>new Option(m,m)))
-  choice.value=selected
-  el('detect').textContent=t('Test connection','测试连接')
-  el('detect').disabled=connection==='checking'
-  el('connection').textContent={
-    checking:t('Checking…','检测中…'), offline:t('Start Ollama and retry.','请启动 Ollama 后重试。'),
-    empty:t('Connected · No local models found','已连接 · 未发现本地模型'),
-    ok:t('Connected · '+models.length+' models','已连接 · '+models.length+' 个模型')
-  }[connection]
-}
-async function detect(first=false){
-  connection='checking'
-  settings()
-  try{
-    const r=await fetch('/models')
-    if(!r.ok) throw Error()
-    const data=await r.json()
-    models=data.models
-    connection=models.length?'ok':'empty'
-    if(first && models.includes(data.default)) selected=data.default
-  }catch{ models=[]; connection='offline' }
-  if(!models.includes(selected)){selected='';resetAI()}
-  enabled=!!selected
-  render()
-}
-el('detect').onclick=()=>detect()
-el('modelChoice').onchange=e=>{
-  selected=e.target.value
-  enabled=!!selected
-  resetAI()
-  render()
-}
+const {settings, detect, openAISettings} = mountAISetup()
 const interpretUrl=()=>'/interpret?selected='+encodeURIComponent(selected)
 function nextCheck(focus){
   return ({
@@ -481,7 +445,7 @@ function historyInsight(out,d){
   }
   const btn=add(panel,'button',enabled?t('Interpret changes locally','本机 AI 解读变化'):t('Choose a local model','选择本机模型'))
   btn.onclick=async()=>{
-    if(!enabled){el('aiSettings').open=true;el('modelChoice').focus();return}
+    if(!enabled){openAISettings();return}
     const model=selected
     btn.disabled=true
     btn.textContent=t('Reviewing…','复核中…')
@@ -557,8 +521,7 @@ function brief(d,locationOf,anchor){
     }
   }else if(!enabled){
     add(panel,'button',t('Choose a local model','选择本机模型'),'trace').onclick=()=>{
-      el('aiSettings').open=true
-      el('modelChoice').focus()
+      openAISettings()
     }
   }
   const prompts={
@@ -1040,7 +1003,7 @@ el('helpStart').onclick=()=>{welcome=true;onboarding(false)}
 el('tryDemo').onclick=()=>{dismissGuide();switchMode(false);el('demo').click()}
 el('tryProject').onclick=()=>{dismissGuide();openProjects()}
 el('tryPdf').onclick=()=>{dismissGuide();switchMode(true);el('file').focus()}
-el('tryAi').onclick=()=>{dismissGuide();el('aiSettings').open=true;el('modelChoice').focus()}
+el('tryAi').onclick=()=>{dismissGuide();openAISettings()}
 fetch('/setup').then(r=>r.json()).then(data=>{
   browserReady=data.browser
   onboarding(busy || !!(current && !editing))

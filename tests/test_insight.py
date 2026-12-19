@@ -22,6 +22,12 @@ class Insight(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(result["focus"])
                 self.assertIsNone(result["stance"])
 
+    def test_diagnostic_requires_full_source(self):
+        passage = Passage(topic="数据保留", quote="We retain logs for 30 days.")
+        finding = Finding(stance="肯定", focus="retention", evidence="retain logs")
+        self.assertEqual(assess(passage, finding)["decision"], "suggest")
+        self.assertEqual(assess(passage, finding, exact=True)["decision"], "unsupported")
+
     def test_pairing(self):
         lines = [["-",2,"We retain logs for 10 days."],["+",7,"我们保留记录30天。"]]
         pair, = change_excerpts(lines)

@@ -166,3 +166,34 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .aiPair{padding:12px 0;border-top:1px solid #cfdfda}
 .aiResult:not(:empty){padding:12px;background:white;border-radius:8px;color:var(--accent)}
 #reviewAll{margin:6px 8px 6px 0}
+
+/* Local AI setup */
+#aiSettings[open]{padding:18px 22px;background:white;border:1px solid var(--line);border-radius:14px;scroll-margin:14px}
+.aiSetup{margin-top:12px;border-top:1px solid var(--line)}
+.aiSetup .setupRow,#installGuide,.modelCard{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.aiSetup .setupRow{margin:16px 0 6px}
+.aiSetup p{margin:6px 0;font-size:13px}
+.aiSetup strong,#modelLabel{font-size:15px;color:var(--ink);font-weight:650;margin:0}
+.aiSetup :is(button,a,select),#aiSettings select{padding:7px 12px;font-size:13px}
+.aiSetup button:disabled{cursor:default}
+.aiSetup #connection{margin:0}
+.aiSetup #detect{margin:0 0 0 auto}
+#installGuide{padding:12px;background:#fff6e6;border-radius:10px;font-size:13px}
+#installGuide span{flex:1 1 210px}
+#deviceInfo,.modelCard small,#pullStatus{font-variant-numeric:tabular-nums;font-size:13px}
+#modelCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.modelCard{border-radius:12px;border:1px solid var(--line);padding:14px;justify-content:space-between}
+.modelCard .badge{margin-left:7px;display:inline-block;padding:2px 6px;background:#d7f2e7}
+.modelCard small{display:block;margin-top:3px}
+.modelCard.recommended{border-color:#99cdbb;background:#f1faf6}
+.modelCard.recommended button:enabled,#selfTest:enabled{color:white;background:var(--accent);border-color:var(--accent)}
+#pullProgress{accent-color:var(--accent);width:100%;display:block;height:10px}
+#pullStatus{flex:1 1 180px}
+#testMessage.passed{color:var(--accent);font-weight:600}
+#aiInfo{border-top:1px solid var(--line);padding-top:12px;margin:14px 0 0}
+@media(max-width:960px){
+ #aiSettings[open]{padding:14px}
+ #modelCards{grid-template-columns:1fr}
+ #modelLabel{width:100%}
+ .aiSetup #detect{margin-left:0}
+}

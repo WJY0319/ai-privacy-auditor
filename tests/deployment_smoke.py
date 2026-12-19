@@ -25,6 +25,11 @@ for attempt in range(45):
 
 with call("/") as response:
     assert "AI Privacy Auditor" in response.read().decode("utf-8")
+with call("/ai/device", **{"X-Auditor-Setup": "1"}) as response:
+    device = json.load(response)
+    assert device["container"] is True and device["reason"] == "container"
+    assert device["ram_bytes"] is None and device["free_bytes"] is None
+    assert device["recommendation"] is None
 if sys.argv[2] == "save":
     with call("/audit", b'{"demo":true}') as response:
         raw = response.read()
