@@ -215,7 +215,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.0.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.0.1',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -963,6 +963,9 @@ function installReport(raw,token,id=''){
 async function historyAction(task){
   if(loadingHistory||busy)return
   loadingHistory=true
+  el('savedList').disabled=true
+  el('savedList').setAttribute('aria-busy','true')
+  if(el('saveLocal'))el('saveLocal').disabled=true
   el('notice').textContent=t('Loading…','处理中…')
   try{
     const message=await task()
@@ -972,6 +975,9 @@ async function historyAction(task){
       t('History unavailable. Refresh the list and retry.','记录不可用，请刷新列表后重试。')
   }finally{
     loadingHistory=false
+    el('savedList').disabled=false
+    el('savedList').setAttribute('aria-busy','false')
+    if(el('saveLocal'))el('saveLocal').disabled=busy||!!storedId
     archiveView()
   }
 }
@@ -1593,7 +1599,7 @@ function render() {
   const actions = add(report,'div',null,'export')
   const save=add(actions,'button',storedId?t('Saved locally','已保存到本机'):t('Save locally','保存到本机'))
   save.id='saveLocal'
-  save.disabled=!!storedId
+  save.disabled=busy||loadingHistory||!!storedId
   save.onclick=saveCurrent
   const a = add(actions,'a',t('Download JSON','下载 JSON 报告'))
   a.download = 'privacy-report.json'
@@ -1820,7 +1826,7 @@ async function run(demo,revised=false) {
   busy = true
   error = 0
   const data = {demo,revised,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
-    jurisdictions:Array.from(document.querySelectorAll('fieldset input:checked'),x=>x.value)}
+    jurisdictions:Array.from(document.querySelectorAll('#form fieldset input:checked'),x=>x.value)}
   const controls = document.querySelectorAll('#form input,#form button')
   controls.forEach(x=>x.disabled=true)
   render()

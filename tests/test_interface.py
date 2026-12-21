@@ -237,7 +237,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '3.0.0')
+                    self.assertEqual(data['version'], '3.0.1')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'
@@ -320,7 +320,17 @@ class Interface(unittest.TestCase):
                     self.assertNotIn('Internal note 927', page.locator('#clientPaper').text_content())
                     page.evaluate("window.dispatchEvent(new Event('afterprint'))")
                     page.click('#lang')
-                    page.click('#archiveTitle')
+                    # Hold the automatic refresh on open, then release it after
+                    # verifying that stale rows cannot accept a destructive click.
+                    pending = []
+                    page.route('**/history', lambda route: pending.append(route), times=1)
+                    with page.expect_request('**/history'):
+                        page.click('#archiveTitle')
+                    page.locator('#savedList[aria-busy=true]').wait_for()
+                    self.assertTrue(page.locator('.remove').first.is_disabled())
+                    self.assertTrue(page.locator('.reopen').first.is_disabled())
+                    self.assertTrue(page.locator('.savedRow input').first.is_disabled())
+                    pending[0].continue_()
                     page.locator('.remove').first.click()
                     page.locator('.savedRow').nth(1).wait_for(state='detached')
                     page.click('#archiveTitle')

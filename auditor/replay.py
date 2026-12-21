@@ -19,11 +19,11 @@ def main():
     args = parser.parse_args()
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
-        if report.get("version") in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.8.1", "2.9.0", "3.0.0"):
+        if report.get("version") in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.8.1", "2.9.0", "3.0.0", "3.0.1"):
             for cookie in report["cookies"]:
                 if cookie.get("purpose_hint") != purpose(cookie["name"]):
                     parser.error("Cookie 用途提示无法复现")
-        if report.get("version") == "3.0.0":
+        if report.get("version") in ("3.0.0", "3.0.1"):
             if report["services"]["version"] != "1.2.0" or "comparison" not in report or "legal_review" not in report:
                 parser.error("报告缺少版本对应的证据或复核记录")
         if "services" in report:
@@ -34,9 +34,9 @@ def main():
             if report["comparison"] != compare(report):
                 parser.error("交叉分析无法复现")
             print("交叉分析与证据一致。")
-            if report.get("version") == "3.0.0":
+            if report.get("version") in ("3.0.0", "3.0.1"):
                 print("仅核实本地数据一致性，未独立验证来源真实性或请求是否送达。")
-        if report.get("version") in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.2", "2.0.0", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.8.1", "2.9.0", "3.0.0") and report.get("overview") != overview(report):
+        if report.get("version") in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.2", "2.0.0", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.8.1", "2.9.0", "3.0.0", "3.0.1") and report.get("overview") != overview(report):
             parser.error("摘要与原文不一致")
         policy = report["policy"]
         if args.pdf:

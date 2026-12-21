@@ -25,7 +25,7 @@ section:target{border-color:#4e9985}
 .modes button{padding:0 3px 12px;background:none;border:none;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}.modes button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 input[type=url],input[type=file],input[type=search]{background:#f8faf9;font-weight:400;color:var(--ink);padding:13px 14px;margin:8px 0}
 input[type=file]{border:1px dashed #65a697}#upload{margin-bottom:20px}details{margin:3px 0 24px;font-size:14px}summary{cursor:pointer;color:var(--accent)}details label{display:block;margin-top:10px}
-fieldset{margin:22px 0 26px;display:flex;flex-wrap:wrap;gap:9px;min-width:0}legend{font-weight:600;margin-bottom:10px}fieldset label{font-size:14px;margin:0;border-radius:8px;border:1px solid var(--line);padding:9px 13px;cursor:pointer}fieldset label:has(:checked){color:#095844;background:#eff9f4;border-color:#aed9ca}input[type=checkbox]{margin:0 7px 0 0;vertical-align:middle}
+fieldset{margin:22px 0 26px;display:flex;flex-wrap:wrap;gap:9px;min-width:0}legend{font-weight:600;margin-bottom:10px}#form fieldset label{font-size:14px;margin:0;border-radius:8px;border:1px solid var(--line);padding:9px 13px;cursor:pointer}#form fieldset label:has(:checked){color:#095844;background:#eff9f4;border-color:#aed9ca}input[type=checkbox]{margin:0 7px 0 0;vertical-align:middle}
 #start,.export button,.export a:first-child{background:#096653;color:white;border-color:#096653}#start:hover,.export a:first-child:hover{background:#084e43}#demo{margin-left:9px}
 .hint{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:32px 0}.hint div{border-top:1px solid #b8cfca;padding:16px 0;font-size:14px}.hint strong{display:block;color:var(--ink);margin-bottom:6px}
 .export,.filters{display:flex;flex-wrap:wrap;gap:8px}.export>*{font-size:14px}.export button{background:white;color:var(--accent);border-color:var(--line)}
@@ -44,7 +44,7 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
  aside{position:static;width:auto;padding:15px 5%;display:grid;grid-template-columns:1fr auto;gap:12px}.brand{margin:0}.brand small,.sideTitle,.sideBottom{display:none}.brand b{font-size:14px}.brand svg{width:27px}#edit{width:auto;font-size:13px;align-self:center}
  nav{display:flex;grid-column:1/-1;overflow:auto}nav a,nav button,nav button:first-child{white-space:nowrap;font-size:13px;padding:6px 10px}nav a:before,nav button:before{content:none}
  main{margin:0 5% 50px}.toolbar{padding:10px 0}header{margin:22px 0 16px}form,section{padding:18px}.hint{grid-template-columns:1fr;gap:0}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metrics div{padding:10px 12px}.metrics strong{font-size:23px}
- fieldset label{width:100%}#start,#demo{font-size:14px;padding:10px 12px}.export>*{font-size:13px;padding:8px 10px}.finding .caption{font-size:15px}
+ #form fieldset label{width:100%}#start,#demo{font-size:14px;padding:10px 12px}.export>*{font-size:13px;padding:8px 10px}.finding .caption{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #aiSettings{margin:12px 0 20px;color:var(--muted);font-size:14px}
@@ -235,3 +235,6 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .feedbackDraft select{font:inherit;max-width:100%;padding:6px;border-radius:6px}
 .feedbackDraft p{white-space:pre-line;font-weight:600}
 @media print{#reportFeedback{display:none!important}}
+
+#savedList{display:block;margin:0;min-width:0}
+#savedList:disabled{opacity:.65}

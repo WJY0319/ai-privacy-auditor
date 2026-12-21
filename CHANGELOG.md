@@ -1,5 +1,9 @@
 # Community release notes
 
+## 3.0.1
+
+History controls now wait for an active refresh to finish. This prevents a click on a stale row from being silently ignored. 历史记录刷新时暂时禁用操作，避免点击未生效。
+
 ## 3.0.0
 
 - Local AI checks more English and Chinese negations, consent conditions, headings and mixed clauses. Ambiguous readings stay with the reviewer. AI remains optional and off by default.
