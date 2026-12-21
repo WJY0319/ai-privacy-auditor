@@ -226,3 +226,12 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .taskControls button,.taskBar button{font-size:13px;padding:8px 10px}
 .taskControls small{flex-basis:100%}
 .retestProof p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#reportFeedback h2{margin:0 0 4px}
+.feedbackRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.feedbackRow>*{margin:0;max-width:100%}
+.feedbackRow button[aria-pressed=true]{background:#096b58;color:white}
+.feedbackDraft{background:#eff7f4;padding:16px;border-radius:10px;margin-top:12px}
+.feedbackDraft select{font:inherit;max-width:100%;padding:6px;border-radius:6px}
+.feedbackDraft p{white-space:pre-line;font-weight:600}
+@media print{#reportFeedback{display:none!important}}

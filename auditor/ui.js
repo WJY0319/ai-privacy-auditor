@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.8.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.8.1',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1383,6 +1383,78 @@ function clientReport(d,locationOf,actions){
   add(panel,'button',t('Print client report','打印客户报告')).onclick=printClient
 }
 
+// Build only from fixed choices. Never pass a report or user-entered text here.
+function feedbackPanel(visible) {
+  const panel = el('reportFeedback')
+  panel.hidden = !visible
+  panel.replaceChildren()
+  if (!visible) return
+  const repo = 'https://github.com/WJY0319/ai-privacy-auditor'
+  function external(parent, label, url) {
+    const link = add(parent,'a',label)
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    return link
+  }
+  add(panel,'h2',t('Was this report helpful?','这份报告有帮助吗？'))
+  add(panel,'small',t('Choose a rating to preview a local draft. Nothing is submitted automatically.',
+    '选择评价后在本机预览草稿，不会自动提交。'))
+  const row = add(panel,'div',null,'feedbackRow')
+  const draft = add(panel,'div',null,'feedbackDraft')
+  draft.hidden = true
+  const field = add(draft,'label',t('Which part? ','涉及哪个环节？ '))
+  const topic = add(field,'select')
+  const areas = [t('Overall experience','整体体验'),t('Getting started','首次使用'),
+    t('Policy evidence','政策证据'),t('Cookie comparison','Cookie 对比'),
+    t('Remediation and retests','整改与复测'),t('PDF export','PDF 导出'),t('Local AI','本地 AI')]
+  areas.forEach(name => add(topic,'option',name))
+  const preview = add(draft,'p')
+  preview.setAttribute('aria-live','polite')
+  add(draft,'small',t('Opening GitHub sends the preview in the URL. Issues are public. Add a fictional example there and review before submitting. Omit URLs, cookies and reports.',
+    '打开 GitHub 时会通过网址传递预览内容。Issue 公开可见，请在 GitHub 补充虚构示例并核对后再提交，勿提供网址、Cookie 或报告。'))
+  const controls = add(draft,'div',null,'feedbackRow')
+  const open = external(controls,t('Review on GitHub ↗','在 GitHub 核对 ↗'),repo)
+  const cancel = add(controls,'button',t('Discard','放弃草稿'))
+  let rating
+  function update() {
+    const area = areas[topic.selectedIndex]
+    const title = '[Feedback] '+area
+    const problem = t('Report usefulness — ','报告帮助程度 · ')+rating
+    preview.textContent = title+'\n'+problem
+    open.href = repo+'/issues/new?'+new URLSearchParams({template:'feedback.yml',title,problem})
+  }
+  const buttons = [t('Yes','有帮助'),t('Partly','部分有帮助'),t('No','没有帮助')].map(value => {
+    const button = add(row,'button',value)
+    button.setAttribute('aria-pressed','false')
+    button.onclick = () => {
+      buttons.forEach(item => item.setAttribute('aria-pressed',String(item===button)))
+      rating = value
+      draft.hidden = false
+      update()
+    }
+    return button
+  })
+  topic.onchange = update
+  cancel.onclick = () => {
+    feedbackPanel(true)
+    panel.querySelector('button').focus()
+  }
+  const links = add(panel,'div',null,'feedbackRow')
+  const copy = add(links,'button',t('Copy project link','复制项目链接'))
+  external(links,t('Star on GitHub ↗','前往 GitHub 加星 ↗'),repo)
+  const message = add(links,'small')
+  message.setAttribute('role','status')
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(repo)
+      message.textContent = t('Project link copied','已复制项目链接')
+    } catch {
+      message.textContent = t('Copy manually · ','请手动复制 · ')+repo
+    }
+  }
+}
+
 function render() {
   archiveView()
   settings()
@@ -1390,6 +1462,7 @@ function render() {
   el('doc').setAttribute('aria-pressed',String(pdfMode))
   document.documentElement.lang = t('en','zh-CN')
   const resultMode = current && !editing
+  feedbackPanel(!!resultMode)
   onboarding(busy || !!resultMode)
   el('form').hidden = !!resultMode
   el('edit').disabled = busy

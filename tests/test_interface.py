@@ -8,6 +8,7 @@ import socket
 import threading
 import time
 import unittest
+from urllib.parse import parse_qs, urlsplit
 import tempfile
 from unittest.mock import patch
 
@@ -228,9 +229,31 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '2.8.0')
+                    self.assertEqual(data['version'], '2.8.1')
+                    panel = page.locator('#reportFeedback')
+                    self.assertTrue(panel.is_visible())
+                    repo = 'https://github.com/WJY0319/ai-privacy-auditor'
+                    self.assertEqual(panel.locator('a:visible').get_attribute('href'), repo)
+                    panel.get_by_text('Partly', exact=True).click()
+                    panel.locator('select').select_option(index=4)
+                    link = panel.locator('.feedbackDraft a')
+                    url = urlsplit(link.get_attribute('href'))
+                    self.assertEqual(url._replace(query='').geturl(), repo+'/issues/new')
+                    self.assertEqual(parse_qs(url.query), {
+                        'template': ['feedback.yml'], 'title': ['[Feedback] Remediation and retests'],
+                        'problem': ['Report usefulness — Partly']})
+                    self.assertIn('noreferrer', link.get_attribute('rel'))
+                    page.emulate_media(media='print')
+                    self.assertTrue(panel.is_hidden())
+                    page.emulate_media(media='screen')
+                    panel.get_by_text('Discard', exact=True).click()
+                    self.assertTrue(link.is_hidden())
+                    self.assertEqual(link.get_attribute('href'), repo)
                     self.assertIn('180 days', data['policy']['text'])
                     page.locator('#lang').click()
+                    panel.get_by_text('没有帮助', exact=True).click()
+                    self.assertEqual(parse_qs(urlsplit(link.get_attribute('href')).query)['problem'],
+                                     ['报告帮助程度 · 没有帮助'])
                     self.assertEqual(page.input_value('#client-reference'), 'TEST-927')
                     self.assertIn('可能使用', box.inner_text())
                     self.assertIn('证据对照', page.locator('#report').inner_text())

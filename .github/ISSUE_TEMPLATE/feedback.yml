@@ -5,11 +5,11 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: What were you trying to review? · 想解决什么问题？
+      label: Experience or review goal · 使用体验或审计目标
       description: Public form. Use fictional examples only. 请勿附真实报告、文件或个人信息。
     validations:
       required: true
   - type: textarea
     id: suggestion
     attributes:
-      label: Proposed change and public sources · 具体建议与公开依据
+      label: Which step helped or blocked you? What did you expect? · 哪一步有帮助或让你卡住了？你期待什么？

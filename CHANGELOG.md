@@ -1,5 +1,11 @@
 # Community release notes
 
+## 2.8.1
+
+At the end of a report, select a rating and topic to preview a draft locally. Opening GitHub sends only the preset choices in the issue URL. Review and submit there if you wish. Copying the project link shares only the repository address.
+
+在报告末尾选择评价和主题，即可在本机预览草稿。打开 GitHub 时，反馈链接仅携带预设选项和模板信息。请在 GitHub 核对后自行决定是否提交。复制项目链接只会复制仓库地址。
+
 ## 2.8.0
 
 Track remediation status and notes per saved report, link a later observation and compare task evidence. Status changes remain manual.
