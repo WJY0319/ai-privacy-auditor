@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Interactive sample · AI Privacy Auditor</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132f30;--green:#086851;--muted:#496562;--line:#d7e3df;--mint:#e2f4eb}
+body{margin:0;background:#f5f7f4;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{background:#103834;color:white}
+.wrap{max-width:1080px;padding:0 28px;margin:auto}
+header .wrap,footer,.row,.nav,.brand,.buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .wrap,footer,.row{justify-content:space-between}
+header .wrap{min-height:72px;padding-block:14px}
+.brand{font-weight:700;letter-spacing:-.4px;font-size:18px}
+button,a,select{font:inherit;color:var(--green);cursor:pointer}
+button,a{font-size:14px;font-weight:650;text-decoration:none;padding:10px 16px;background:white;border:1px solid var(--line);border-radius:9px}
+button:hover,a:hover{border-color:var(--green);background:#edf8f1}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #da8d30;outline-offset:3px}
+header button{background:transparent;border-color:#52746e;color:white}
+header button:hover{background:#295951}
+header a{background:#b1edd3;border:1px solid transparent;color:#103834}
+main{padding-block:34px}
+.kicker,small{color:var(--muted);font-size:13px;font-weight:600}
+.kicker{letter-spacing:1.5px;text-transform:uppercase;color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(29px,4vw,44px);letter-spacing:-1.5px;line-height:1.18;margin:9px 0}
+h2{font-size:23px;line-height:1.28;letter-spacing:-.6px}
+p{color:var(--muted);margin:7px 0}
+select{display:block;background:white;border:1px solid #afc8be;border-radius:9px;padding:10px;max-width:100%;font-weight:600;margin-top:4px}
+.nav{margin:26px 0 18px;gap:8px}
+.nav button{flex:1;text-align:left;padding:14px;display:flex;gap:10px;align-items:center;justify-content:flex-start}
+.nav b{font-size:12px;padding:3px 7px;border-radius:6px;background:#e5f3ec;color:#145344}
+button[aria-pressed=true],.primary{background:var(--green);border-color:var(--green);color:white}
+.primary:hover{background:#104d42}
+article{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(17px,3vw,32px);box-shadow:0 5px 22px #183e2c06}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:21px 0}
+.card{border:1px solid var(--line);border-radius:13px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.card:first-child{background:#f7faf8}
+blockquote{margin:14px 0;font:23px/1.42 Georgia,serif}
+code{display:block;overflow-wrap:anywhere;margin-top:14px;font-size:16px}
+.note{padding:16px 20px;border-left:4px solid #d79532;background:#ffF6e4;border-radius:0 10px 10px 0;margin:18px 0;color:#694916}
+.note p{color:inherit;margin:4px 0 0}
+.note.good{border-color:#16835e;background:var(--mint);color:#165944}
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:20px 0}
+.states button{text-align:left}
+.states strong{display:block;font-size:27px}
+.states span{font-weight:400}
+.bar{display:block;width:100%;height:6px;border-radius:6px;background:#91d8ba;margin-top:10px}
+footer{border-top:1px solid var(--line);padding:16px 0 28px}
+footer small{max-width:710px;font-weight:400}
+[hidden]{display:none!important}
+@media(max-width:680px){
+.wrap{padding-inline:15px}.grid{grid-template-columns:1fr}.nav button{display:block;text-align:center;padding:10px 3px}.nav b{display:block;width:max-content;margin:0 auto 5px}.states button{padding:9px 4px;text-align:center;font-size:12px}.states{gap:4px}.states strong{font-size:23px}header .wrap{gap:9px}main{padding-block:22px}.card{padding:15px}blockquote{font-size:20px}button,a{padding:9px 11px}.nav{margin-top:17px}.row>label{max-width:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true"><path d="M14 2 26 6V15Q26 24 14 30Q2 24 2 15V6Z" stroke="#a2e7c6" stroke-width="2.5"/><path d="m8 15 4 4 8-8" stroke="#a2e7c6" stroke-width="2.5"/></svg> AI Privacy Auditor</div><div class="buttons"><button id="language"></button><a id="download" href="https://github.com/WJY0319/ai-privacy-auditor/releases/latest" target="_blank" rel="noopener noreferrer"></a></div></div></header>
+<div class="wrap"><main>
+<div class="row"><div><div id="badge" class="kicker"></div><h1 id="name"></h1></div><label><small id="pick"></small><select id="industry"></select></label></div>
+<p id="intro"></p>
+<nav class="nav" id="steps"></nav>
+<article id="work"><h2 tabindex="-1" id="question"></h2><p id="help"></p><div id="choices" class="states"></div><div id="evidence" aria-live="polite"></div><div id="actions" class="buttons"></div><div id="response" role="status"></div></article>
+</main><footer><small id="privacy"></small><button id="reset"></button></footer></div>
+<noscript>Enable JavaScript to explore this sample. 请启用 JavaScript 体验模拟报告。</noscript>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+let zh = navigator.language.startsWith('zh'), step = 0, state = 0, decision = null
+const t = (a,b) => zh ? b : a
+// Each count is the number of distinct names or hosts in one fictional snapshot.
+const examples = [
+ {name:'Fern & Field',kind:['Online store','电商'],host:'shop.example.com',service:'metrics.example.org',
+  data:['order records','订单记录'],days:[180,90],logs:['order deletion logs and backup expiry','订单删除日志和备份到期记录'],
+  cookies:[['cart'],['cart','choice'],['cart','choice','visitor']],hosts:[['metrics.example.org'],[],['metrics.example.org','ads.example.net']]},
+ {name:'Quillspace',kind:['SaaS workspace','SaaS 工作区'],host:'app.example.com',service:'usage.example.org',
+  data:['workspace activity logs','工作区活动日志'],days:[365,30],logs:['log rotation settings and archived copies','日志轮转配置和归档副本'],
+  cookies:[['session'],['session','choice'],['session','choice','usage_id']],hosts:[[],['usage.example.org'],['usage.example.org']]},
+ {name:'Stonebridge Studio',kind:['Company website','企业官网'],host:'studio.example.com',service:'video.example.net',
+  data:['contact requests','联系表单记录'],days:[120,60],logs:['CRM deletion jobs and exported contact lists','客户系统清理任务和导出的联系人名单'],
+  cookies:[[],['choice'],['choice','player']],hosts:[[],[],['video.example.net']]}
+]
+function node(parent,tag,text,cls){
+ const n=document.createElement(tag)
+ n.textContent=text
+ if(cls)n.className=cls
+ parent.append(n)
+ return n
+}
+function button(parent,text,handler,active){
+ const b=node(parent,'button',text)
+ b.onclick=handler
+ if(active!==undefined)b.setAttribute('aria-pressed',String(active))
+ return b
+}
+function note(parent,title,body,good=false){
+ const box=node(parent,'div','','note'+(good?' good':''))
+ node(box,'strong',title)
+ node(box,'p',body)
+}
+function go(index){
+ step=index
+ render()
+ $('question').focus({preventScroll:true})
+ $('steps').scrollIntoView({block:'nearest'})
+}
+function reset(){
+ state=step=0
+ decision=null
+ render()
+}
+function render(){
+ const ex=examples[$('industry').selectedIndex]
+ const words=pair=>t(...pair)
+ const clause=i=>t('We keep '+ex.data[0]+' for '+ex.days[i]+' days.','我们将'+ex.data[1]+'保留 '+ex.days[i]+' 天。')
+ document.documentElement.lang=t('en','zh-CN')
+ $('language').textContent=t('中文','English')
+ $('download').textContent=t('Get desktop app ↗','下载桌面版 ↗')
+ $('badge').textContent=t('Interactive demo · Fictional data','交互示例 · 虚构数据')
+ $('name').textContent=ex.name
+ $('pick').textContent=t('Choose a scenario','选择场景')
+ examples.forEach((v,i)=>$('industry').options[i].textContent=words(v.kind))
+ $('intro').textContent=t('Explore a sample report. No live scan, account or model required.','体验模拟报告，无需访问真实网站、注册或配置模型。')
+ $('privacy').textContent=t('Choices stay in this tab and reset on reload. No analytics or uploads. Real reviews run in the local app. Observations alone cannot establish a legal violation.','操作只在当前页面有效，刷新后重置。不采集统计数据或上传报告。真实审计请使用本机应用。仅凭观测不能判定违法。')
+ $('reset').textContent=t('Start over','重新体验')
+ const steps=$( 'steps'),choices=$('choices'),out=$('evidence'),actions=$('actions'),response=$('response')
+ for(const el of [steps,choices,out,actions,response])el.replaceChildren()
+ const labels=[t('Read evidence','查看证据'),t('Compare cookies','对比 Cookie'),t('Retest a change','整改复测')]
+ steps.setAttribute('aria-label',t('Demo steps','体验步骤'))
+ labels.forEach((label,i)=>{
+  const b=button(steps,label,()=>go(i),i===step)
+  const num=node(b,'b','0'+(i+1))
+  b.prepend(num)
+ })
+ choices.hidden=step!==1
+ const grid=node(out,'div','','grid')
+ function card(title,body,caption,tag='blockquote'){
+  const c=node(grid,'div','','card')
+  node(c,'small',title)
+  node(c,tag,body)
+  node(c,'p',caption)
+ }
+ if(step===0){
+  $('question').textContent=t('What does the notice tell us?','隐私政策说明了什么？')
+  $('help').textContent=t('Compare a policy excerpt with one browser observation.','将政策原文与一次浏览器观测放在一起核对。')
+  card(t('Privacy notice · § 3','隐私政策 · 第 3 节'),clause(0),ex.host+'/privacy')
+  const when=ex.hosts.findIndex(list=>list.includes(ex.service))
+  card(t('Request attempt · ','请求尝试 · ')+[t('Before choice','选择前'),t('After reject','拒绝后'),t('After accept','同意后')][when],ex.service,t('From ','来自 ')+ex.host,'code')
+  note(out,t('Two different questions','两项独立的核查'),t('The notice gives a retention period. The request shows an attempted connection. Check what the service does and verify deletion separately.','政策给出了保留期限，请求只表明尝试连接。需分别核实服务用途和实际删除情况。'))
+ }else if(step===1){
+  $('question').textContent=t('What changes after a choice?','选择前后有哪些变化？')
+  $('help').textContent=t('Select a snapshot to inspect cookie names and cross-site hosts. Each snapshot is simulated.','选择一种模拟状态，查看 Cookie 名称和跨站主机。')
+  const names=[t('Before choice','选择前'),t('Reject','拒绝后'),t('Accept','同意后')]
+  names.forEach((label,i)=>{
+   const b=button(choices,label,()=>{state=i;render();choices.children[i].focus()},state===i)
+   node(b,'strong',ex.cookies[i].length+t(ex.cookies[i].length===1?' Cookie':' Cookies',' 个 Cookie'))
+   node(b,'span',ex.hosts[i].length+t(ex.hosts[i].length===1?' host':' hosts',' 个跨站主机'))
+   const bar=node(b,'i','','bar')
+   bar.style.width=(ex.cookies[i].length/3*100)+'%'
+  })
+  const empty=t('None observed','未观测到')
+  card(names[state]+' · Cookie',ex.cookies[state].join(', ')||empty,t('Names only. Values are omitted.','仅展示名称，省略值。'),'code')
+  card(names[state]+t(' · Cross-site hosts',' · 跨站主机'),ex.hosts[state].join(', ')||empty,t('Distinct hosts with request attempts.','按请求尝试中的主机去重。'),'code')
+  note(out,t('Review prompt','核查建议'),state===0?t('Compare both choices with this starting point. A cookie count does not explain purpose.','以此为基准对比两种选择。数量不能说明 Cookie 用途。'):state===1?(ex.hosts[1].length?t('A host appeared after rejection. Check its purpose and timing before drawing conclusions.','拒绝后出现了跨站主机，需核查用途和时序。'):t('No cross-site attempt appears in this snapshot. A single visit cannot prove absence.','这次没有观测到跨站请求尝试。单次访问不能证明此后也没有。')):t('Check which services appeared and whether the notice describes their purposes.','核实出现了哪些服务，政策是否说明用途。'))
+ }else{
+  $('question').textContent=t('Can you close the retention task?','这项保留期限整改可以关闭吗？')
+  $('help').textContent=t('A later review found a new clause. Choose what you would do next.','复测发现条款发生变化。请选择下一步操作。')
+  card(t('Original · § 3','原始记录 · 第 3 节'),clause(0),ex.host+'/privacy')
+  card(t('Retest · § 3','复测记录 · 第 3 节'),clause(1),t('Shortened by ','缩短了 ')+(ex.days[0]-ex.days[1])+t(' days',' 天'))
+  function explain(){
+   response.replaceChildren()
+   if(decision===null)return
+   note(response,decision?t('Keep open · Verify deletion','保持待核查 · 核实删除'):t('Reconsider closing this task','建议暂缓关闭'),t('The wording changed. Ask for '+ex.logs[0]+' before confirming deletion.','条款已变化。确认实际删除前，请核查'+ex.logs[1]+'。'),decision)
+   node(response,'p',t('Demo complete. Try another scenario or use the desktop app to review your own evidence.','示例已完成。可切换场景，或使用桌面版核查自己的证据。'))
+  }
+  ;[t('Close as resolved','标为已解决'),t('Request more evidence','要求补充证据')].forEach((label,i)=>{
+   button(actions,label,()=>{
+    decision=Boolean(i)
+    Array.from(actions.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+    explain()
+   },decision===Boolean(i))
+  })
+  explain()
+ }
+ if(step<2)button(actions,labels[step+1]+' →',()=>go(step+1)).className='primary'
+}
+examples.forEach(()=>node($('industry'),'option',''))
+$('industry').selectedIndex=0
+$('industry').onchange=reset
+$('language').onclick=()=>{zh=!zh;render()}
+$('reset').onclick=()=>{reset();$('industry').focus()}
+render()
+</script>
+</body>
+</html>
