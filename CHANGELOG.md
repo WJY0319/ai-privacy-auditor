@@ -1,5 +1,15 @@
 # Community release notes
 
+## 3.1.0
+
+- Distinguish general notices from generators, checklists and specialist policies. Recognize additional multilingual link labels.
+- Retain adjacent exceptions alongside direct denials. Review the two clauses together before assigning priority. Earlier reports keep their original comparison rules.
+- Follow numbered actions from the executive summary into the full evidence appendix. Check text coverage, source host, comparison and catalog versions, and the extracted text digest when available.
+
+支持更多语言的政策链接，减少将模板、检查清单和专用声明选为通用政策的情况。识别否定句后的相邻限定语，保留原文和行号供复核。专业报告用任务编号关联管理层摘要和证据附录，增加正文覆盖情况、来源主机、规则版本和文本摘要值。
+
+[Website observations and evaluation limits / 真实网站观测与评测边界](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.1.0/benchmarks/validation31.md)
+
 ## 3.0.1
 
 History controls now wait for an active refresh to finish. This prevents a click on a stale row from being silently ignored. 历史记录刷新时暂时禁用操作，避免点击未生效。

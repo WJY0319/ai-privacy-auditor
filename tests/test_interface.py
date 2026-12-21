@@ -195,6 +195,10 @@ class Interface(unittest.TestCase):
                     full = PdfReader(BytesIO(page.pdf(prefer_css_page_size=True)))
                     self.assertGreaterEqual(len(full.pages), 2)
                     self.assertIn('TEST-927', full.pages[0].extract_text())
+                    self.assertIn('A01', full.pages[0].extract_text())
+                    self.assertIn('Evidence record', full.pages[1].extract_text())
+                    self.assertIn('A01', full.pages[1].extract_text())
+                    self.assertIn('Source coverage', full.pages[0].extract_text())
                     self.assertIn('180 days', ' '.join(sheet.extract_text() for sheet in full.pages))
                     page.evaluate("window.dispatchEvent(new Event('afterprint'))")
                     page.check('#summaryOnly')
@@ -203,6 +207,7 @@ class Interface(unittest.TestCase):
                     self.assertEqual(len(short.pages), 1)
                     self.assertNotIn('180 days', short.pages[0].extract_text())
                     self.assertNotIn('metrics.example.org', short.pages[0].extract_text())
+                    self.assertNotIn('SHA-256', short.pages[0].extract_text())
                     page.evaluate("window.dispatchEvent(new Event('afterprint'))")
                     self.assertEqual(page.locator('#clientPaper').count(), 0)
                     with page.expect_download() as tasks:
@@ -237,7 +242,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '3.0.1')
+                    self.assertEqual(data['version'], '3.1.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'

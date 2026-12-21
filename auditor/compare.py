@@ -38,9 +38,34 @@ def wording(quote, hit):
     return "mention"
 
 
-def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False):
+DIRECT = re.compile(
+    r"(?:we (?:do not|don['’]t|never) (?:use|enable|run|set|load) |"
+    r"(?:我们|本站|本网站|本公司)?(?:从未|未|不|不会|从不)(?:启用|使用|加载|设置))", re.I)
+PASSIVE = re.compile(r"\s+(?:is|are) (?:not|never) (?:used|enabled|loaded|set)[.!]?", re.I)
+EXCEPTION = re.compile(
+    r"^(?:(?:however|except|exceptions?|unless|but|excluding|with the exception|this (?:excludes|does not apply|(?:restriction|rule|statement) does not (?:cover|apply)))\b"
+    r"|但是|但|除非|例外|然而|以下情况除外)", re.I)
+
+
+def direct_wording(quote, hit):
+    kind = wording(quote, hit)
+    if kind in ("mixed", "conditional", "possible"):
+        return kind
+    before, after = quote[:hit.start()], quote[hit.end():]
+    if re.fullmatch(r"(?:(?:this|our) (?:site|website) does not (?:use|enable|load)|we make no use of) ", before, re.I) and re.fullmatch(r"[.!]?", after):
+        return "denial"
+    if before.lower() == "no " and re.fullmatch(r" (?:tools|services) are (?:used|enabled|loaded)[.!]?", after, re.I):
+        return "denial"
+    if ((DIRECT.fullmatch(before) and re.fullmatch(r"(?:工具|服务|服務| tools?)?[。.!！]?", after, re.I))
+            or (not before and PASSIVE.fullmatch(after))):
+        return "denial"
+    return kind
+
+
+def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False, context=False):
     matches = []
-    for number, line in enumerate(text.splitlines(), 1):
+    lines = text.splitlines()
+    for number, line in enumerate(lines, 1):
         for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
             quote = part.group().strip()
             hit = ANALYTICS.search(quote) if analytics else re.search(TOPICS[topic], quote, re.I)
@@ -56,7 +81,14 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False)
                     return matches
                 continue
             current = matches[-1]
-            current["wording"] = wording(quote, hit)
+            current["wording"] = direct_wording(quote, hit) if context else wording(quote, hit)
+            if context and current["wording"] == "denial":
+                tail = line[part.end():part.end()+512].strip()
+                following = tail or (lines[number].strip() if number < len(lines) else "")
+                if EXCEPTION.match(following):
+                    current["wording"] = "mixed"
+                    current["exception"] = dict(line=number if tail else number+1,
+                                                quote=following[:140], partial=len(following)>140)
             current["denial"] = current["wording"] == "denial"
             if mark_partial:
                 current["partial"] = current["quote"] != quote
@@ -88,10 +120,10 @@ VENDORS = {name: re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])", re
 ANALYTICS = re.compile(TOPICS["访问分析"] + "|" + "|".join(p.pattern for p in VENDORS.values()), re.I)
 
 
-def scoped_refs(text, service):
+def scoped_refs(text, service, context=False):
     """Include generic analytics clauses, never another vendor's clause alone."""
     refs = []
-    for ref in citations(text, "访问分析", analytics=True):
+    for ref in citations(text, "访问分析", analytics=True, context=context):
         names = {name for name, pattern in VENDORS.items() if pattern.search(ref["sentence"])}
         if names and service not in names:
             continue
@@ -129,6 +161,7 @@ def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
     modern = report.get("version", "").startswith("3.")
+    context = report.get("version", "").startswith("3.1.")
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -146,7 +179,7 @@ def compare(report):
 
     def evidence(topic):
         if topic not in cache:
-            cache[topic] = citations(text, topic, legacy=legacy, mark_partial=modern) if topic in TOPICS else []
+            cache[topic] = citations(text, topic, legacy=legacy, mark_partial=modern, context=context) if topic in TOPICS else []
         return cache[topic]
 
     if evidence("数据保留"):
@@ -156,7 +189,7 @@ def compare(report):
         if modern and topic == "访问分析":
             key = (topic, row["provider"])
             if key not in cache:
-                cache[key] = scoped_refs(text, row["provider"])
+                cache[key] = scoped_refs(text, row["provider"], context)
             refs = cache[key]
         else:
             refs = evidence(topic)
@@ -180,7 +213,7 @@ def compare(report):
                 state = "原文覆盖不足"
         row.update(status=state, citations=refs)
     if modern:
-        return dict(version="0.7.0", coverage=source_quality, rows=rows,
+        return dict(version="0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
                     limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,

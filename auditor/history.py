@@ -243,8 +243,9 @@ def task_evidence(report, task, baseline):
         elif original["topic"] != row["topic"]:
             continue
         result.append(dict(topic=row["topic"], status=row["status"],
-                           truncated=any(c.get("partial") for c in row["citations"]),
-                           quotes=[c["quote"] for c in row["citations"]],
+                           truncated=any(c.get("partial") or c.get("exception", {}).get("partial") for c in row["citations"]),
+                           quotes=[part["quote"] for c in row["citations"]
+                                   for part in (c, c.get("exception")) if part],
                            requests=sorted([r["host"], r["type"], r["count"]]
                                            for i in row.get("requests", [])
                                            for r in [report["third_party_attempts"][i]]),

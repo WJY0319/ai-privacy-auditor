@@ -16,11 +16,16 @@ def choose(links, base, allow_index=True):
         path = unquote(parsed.path).lower()
         label = " ".join(link["label"].lower().split())
         text = re.sub(r"[_-]+", " ", label + " " + path)
+        # Exclude resources about writing a notice and editorial announcements.
+        if re.search(r"\b(?:generator|templates?|checklists?|contractors?|tutorial|how to write|privacy tips|learn about privacy|create (?:a|your) privacy policy|"
+                     r"privacy policy (?:changes|updates?|examples?)|changes to (?:our )?privacy policy)\b"
+                     r"|隐私政策(?:模板|生成器|更新公告)|隐私小贴士", text):
+            continue
         if re.search(r"do not sell|opt out|your privacy choices|cookie settings|隐私设置|隐私偏好|paramètres de confidentialité|donor|employee|applicant|investor|捐赠|招聘|/mission/|privacy (settings|choices|center|preferences)", text):
             continue
-        if re.search(r"datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
+        if re.search(r"個人情報保護方針|privatlivspolitik|privacybeleid|personvern(?:erklæring)?|data protection notice|privacyverklaring|informativa sulla privacy|polityka prywatności|política de privacidade|datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
             score = 30
-        elif link.get("footer") and label in ("données personnelles", "protection des données"):
+        elif link.get("footer") and label in ("données personnelles", "protection des données", "confidentialité"):
             score = 26
         elif (re.fullmatch(r"datenschutz|privacy|隐私|隱私|隱私權", label)
               or link.get("accessible", "").strip().lower() in {"datenschutz", "privacy", "隐私"}

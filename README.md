@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 3.0.1](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 3.1.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
@@ -48,7 +48,7 @@ The notice now says **90 days** instead of **180 days**. Check deletion logs and
 
 Only review sites you trust and have permission to visit. Live pages run scripts and can see your IP address. A request attempt does not establish data transfer or a legal violation. Saved reports and notes are unencrypted on disk. Project checks save results automatically. Optional AI receives the selected topic and unredacted excerpt.
 
-[Evaluation examples](benchmarks/insights.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
+[Website tests and error analysis](benchmarks/validation31.md) · [Model evaluation](benchmarks/insights.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
 ## 中文说明
 
@@ -70,7 +70,7 @@ AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie �
 
 ![内置示例中两次保留期限的原文对照与待核实事项](docs/retest-zh.png)
 
-“原文提及服务名”和“仅匹配通用类别”分别标明分析服务的证据范围。脚本加载不能证明事件送达。若两份报告使用不同的服务目录或对照规则，请用同一版本重新建立基线并复测。[本地模型评测与局限](benchmarks/insights.md)
+“原文提及服务名”和“仅匹配通用类别”分别标明分析服务的证据范围。脚本加载不能证明事件送达。若两份报告使用不同的服务目录或对照规则，请用同一版本重新建立基线并复测。[网站验证及误报漏报分析](benchmarks/validation31.md) · [本地模型评测与局限](benchmarks/insights.md)
 
 桌面端支持手动选择拒绝或同意，并与选择前的观测对比。也可离线查看政策 PDF，或通过[命令行与自动化](docs/automation.md#中文快速入门)重复检查。
 

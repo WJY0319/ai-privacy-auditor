@@ -106,6 +106,9 @@ function verification(item) {
 }
 
 function guidance(item) {
+  if(item.citations.some(c=>c.exception))return t('Read the exception with the preceding denial. Repeat the review inside and outside its stated scope.',
+    '将例外条款和前面的否定句一起阅读，分别在例外范围内外复测。')
+
   return [reviewAction(item),verification(item)].filter(Boolean).join(' ')
 }
 function reviewAction(item) {
@@ -215,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.0.1',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.1.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -511,7 +514,7 @@ function analysisCard(panel,d,c,ai,locationOf){
   const card=add(panel,'div',null,'aiCard transient')
   const refs=d.comparison.rows.filter(row=>row.topic===c.topic&&(row.requests||row.cookies))
   const ids=refs.flatMap(row=>row.requests?row.requests.map(n=>'R'+(n+1)):[row.cookies.length+' Cookie'])
-  const conflict=refs.length && ai.stance==='否定'
+  const conflict=refs.some(row=>priority(row)==='alert'&&row.citations.some(ref=>ref.line===c.line&&ref.quote===c.quote)) && ai.stance==='否定'
   add(card,'strong',label(c.topic)+' · '+label(ai.stance))
   add(card,'button',locationOf(c.line)+' ↗','trace').onclick=()=>revealLine(c.line)
   add(card,'p',c.quote)
@@ -590,7 +593,9 @@ function brief(d,locationOf,anchor){
   const panel=block(t('Policy highlights','政策摘要'),null,'brief')
   anchor(panel,'brief',t('Highlights','政策摘要'))
   const items=d.overview
-  const total=items.filter(c=>!c.truncated).length
+  const hasException=c=>d.comparison.rows.some(r=>r.topic===c.topic&&r.citations.some(ref=>
+    ref.line===c.line&&ref.exception&&ref.start===c.start))
+  const total=items.filter(c=>!c.truncated&&!hasException(c)).length
   add(panel,'p',t('One excerpt per matched topic. Check nearby clauses for exceptions.','每个匹配主题选取一条原文，请结合上下文核实例外条件。'))
   if(enabled && total){
     const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
@@ -612,7 +617,7 @@ function brief(d,locationOf,anchor){
       pending=true
       render()
       for(const [i,c] of items.entries()){
-        if(c.truncated) continue
+        if(c.truncated||hasException(c)) continue
         try{
           const answer=await localInsight(c,selected,reviewController.signal)
           if(id!==runId)return
@@ -665,6 +670,7 @@ function brief(d,locationOf,anchor){
     add(box,'strong',indices.map(i=>label(items[i].topic)).join(' · '))
     add(box,'button',locationOf(c.line)+' ↗','trace').onclick=()=>revealLine(c.line)
     add(box,'p',c.quote)
+    if(indices.some(i=>hasException(items[i])))add(box,'small',t('Adjacent exception. Read both clauses manually.','相邻条款含例外，请人工对照两句。'))
     if(c.truncated) add(box,'small',t('Partial sentence · Read the full line','句子已截取 · 请查看完整原文'))
     for(const flag of new Set(indices.flatMap(i=>items[i].flags))) add(box,'p',t('Check wording · ','措辞待核实 · ')+prompts[flag],'check')
     for(const i of indices){
@@ -1293,7 +1299,8 @@ function reportPlan(d,locationOf){
       const ref=row.requests?[row.observed,...row.requests.map(i=>'R'+(i+1))].join(' · '):
         row.cookies?row.cookies.map(i=>'C'+(i+1)+' '+d.cookies[i].name).join(', '):''
       task(rank,label(row.topic),qualified&&kind==='related'?t('Check scope or conditions','核对范围或条件'):label(row.status),
-        guidance(row),[ref,evidenceBasis(row)].filter(Boolean).join(" · "),row.citations.map(c=>locationOf(c.line)+'  '+c.quote))
+        guidance(row),[ref,evidenceBasis(row)].filter(Boolean).join(" · "),row.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(part=>
+          locationOf(part.line)+'  '+part.quote+(part.partial?' …':''))))
     }
   }
   const flags={
@@ -1351,11 +1358,17 @@ function clientReport(d,locationOf,actions){
   const scope=pdf?t('Text review only. No website visit or browser observations.','仅复核文档文字，未访问网站或观测浏览器行为。'):
     t('One isolated visit. Request attempts do not establish delivery or data use.','仅记录一次独立访问。请求尝试无法证明数据已送达或实际使用。')
   const limit=t('Priorities indicate review order. No legal or compliance determination.','优先级仅表示核查顺序，不构成法律或合规结论。')
+  const coverageLabel=({extracted:t('Text extracted · verify scope','正文已提取 · 范围待核对'),
+    partial:t('Incomplete text','正文不完整'),short:t('Short text · check source','正文较短 · 核对来源'),
+    missing:t('No text available','无可用正文')})[d.comparison.coverage]||t('Check source manually','人工核对来源')
+  const taskId=i=>'A'+String(i+1).padStart(2,'0')
+  const countText=(n,word)=>n+' '+word+(n===1?'':'s')
   function executive(root,print){
     add(root,'h2',t('Executive summary','管理层摘要'))
-    add(root,'p',pdf?t(d.policy.pages+' source pages · '+tasks.length+' review tasks','原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
-      t(d.services.hosts.length+' cross-site hosts · '+d.cookies.length+' cookies · '+tasks.length+' review tasks',
+    add(root,'p',pdf?t(countText(d.policy.pages,'source page')+' · '+countText(tasks.length,'review task'),'原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
+      t(countText(d.services.hosts.length,'cross-site host')+' · '+countText(d.cookies.length,'cookie')+' · '+countText(tasks.length,'review task'),
         d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
+    add(root,'p',t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
     const first=tasks[0]
     if(first)add(root,'p',first.rank===1?
       t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
@@ -1373,8 +1386,10 @@ function clientReport(d,locationOf,actions){
       add(root,'h3',t('First actions','建议先做'))
       for(const [i,x] of tasks.slice(0,3).entries()){
         const line=add(root,'div',null,'firstTask')
-        add(line,'strong','P'+x.rank+'   /   '+x.title+' · '+x.reason)
-        add(line,'p',x.action)
+        add(line,'strong',taskId(i)+'   /   P'+x.rank+'   /   '+x.title+' · '+x.reason)
+        const row=x.key.startsWith('row:')?d.comparison.rows[Number(x.key.slice(4))]:null
+        const concise=row&&!row.citations.some(c=>c.exception)?verification(row):''
+        add(line,'p',print&&concise?concise:x.action)
         if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>{
           list.open=true
           const target=list.querySelectorAll('.caseItem')[i]
@@ -1392,7 +1407,7 @@ function clientReport(d,locationOf,actions){
   function evidence(root){
     tasks.forEach((x,i)=>{
       const item=add(root,'div',null,'caseItem')
-      add(item,'strong',String(i+1).padStart(2,'0')+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
       if(x.ref)add(item,'p',x.ref,'caseRef')
       for(const q of x.quotes)add(item,'blockquote',q)
       add(item,'p',t('Next step · ','下一步 · ')+x.action)
@@ -1424,11 +1439,19 @@ function clientReport(d,locationOf,actions){
       }
     }
     executive(paper,true)
-    if(!fields.short&&tasks.length){
+    if(!fields.short){
       const appendix=add(paper,'div',null,'appendix')
       add(appendix,'h2',t('Action plan & evidence','整改核查计划与证据'))
       add(appendix,'p',pdf?'PDF SHA-256 · '+d.policy.file_sha256:
         t('R = request attempt · C = cookie · Line numbers refer to extracted text.','R 表示请求尝试，C 表示 Cookie，行号对应提取正文。'))
+      const record=add(appendix,'div',null,'sourceRecord')
+      add(record,'strong',t('Evidence record','证据记录'))
+      let source=''
+      try{source=new URL(d.policy.source).hostname}catch{}
+      if(source&&!pdf)add(record,'p',t('Notice host · ','政策主机 · ')+source)
+      add(record,'p',t('Comparison rules · ','对照规则 · ')+d.comparison.version+'   /   '+t('Service catalog · ','服务目录 · ')+d.services.version)
+      if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
+      add(record,'p',t('Match the digest with the saved JSON. It checks text consistency only.','请与留存 JSON 核对摘要值，仅用于确认正文一致性。'))
       evidence(appendix)
     }
     window.addEventListener('afterprint',()=>paper.remove(),{once:true})
@@ -1717,7 +1740,11 @@ function render() {
       const scope=c.scope==='named'?t('Provider named','提及服务名'):c.scope==='category'?t('Category only','仅通用类别'):''
       add(extra,'p',[locationOf(c.line),scope,kind,c.quote].filter(Boolean).join(' · '))
       add(extra,'button',t('Locate original ↗','定位原文 ↗'),'trace').onclick=()=>revealLine(c.line)
-      if(c.partial)add(extra,'small',t('Excerpt clipped. Review the full sentence manually.','摘录已截短，请人工核对整句。'))
+      if(c.exception){
+        const e=c.exception
+        add(extra,'p',t('Adjacent qualification · ','相邻限定语 · ')+locationOf(e.line)+' · '+e.quote+(e.partial?' …':''))
+        add(extra,'button',t('Locate qualification ↗','定位限定语 ↗'),'trace').onclick=()=>revealLine(e.line)
+      }else if(c.partial)add(extra,'small',t('Excerpt clipped. Review the full sentence manually.','摘录已截短，请人工核对整句。'))
       else if (enabled) modelButton(extra,item.topic,c.quote)
     }
   })
