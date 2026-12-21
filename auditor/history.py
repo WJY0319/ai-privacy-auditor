@@ -156,6 +156,12 @@ def task_table(db):
 
 
 def valid_tasks(data):
+    for index, item in enumerate(data.get("pages", [])):
+        if "report" in item:
+            for child in valid_tasks(item["report"]):
+                yield f"page:{index}:{child}"
+            if item["consistency"]["wording"] == "different":
+                yield f"page:{index}:wording"
     policy = data["policy"]
     if not policy.get("text") or policy.get("truncated") or policy.get("empty_pages"):
         yield "coverage"
@@ -166,6 +172,18 @@ def valid_tasks(data):
     for i, item in enumerate(data.get("overview", [])):
         if pdf or item.get("flags"):
             yield f"excerpt:{i}"
+
+
+def matching_page(before, after, task):
+    if not task.startswith("page:"):
+        return before, after, task
+    _, index, local = task.split(":", 2)
+    item = before["pages"][int(index)]
+    if before.get("page_scope") == after.get("page_scope") and before.get("page_scope"):
+        for other in after.get("pages", []):
+            if other["path"] == item["path"] and "report" in other:
+                return item["report"], other["report"], local
+    raise HTTPException(422, "Repeat the same page set successfully")
 
 
 def candidates(db, key):
@@ -211,7 +229,7 @@ def update_task(key: str, task: str, edit: TaskEdit):
         if edit.retest:
             if not any(row["id"] == edit.retest for row in candidates(db, key)):
                 raise HTTPException(422, "Choose a later compatible review")
-            read(db, edit.retest)
+            matching_page(baseline, read(db, edit.retest), task)
         row = db.execute("SELECT revision FROM remediation WHERE baseline=? AND task=?",
                          (key, task)).fetchone()
         if (row[0] if row else 0) != edit.revision:
@@ -262,6 +280,20 @@ def verify_task(key: str, task: str, later: str):
         if task not in valid_tasks(before) or not any(c["id"] == later for c in candidates(db, key)):
             raise HTTPException(422)
         after = read(db, later)
+    main_before, main_after = before, after
+    before, after, task = matching_page(before, after, task)
+    if task == "wording":
+        from .multipage import consistency
+        checks = [consistency(m, p) for m, p in ((main_before, before), (main_after, after))]
+        changed = any(a["policy"].get("source") != b["policy"].get("source")
+                      for a, b in ((before, after), (main_before, main_after)))
+        gap = any(c["wording"] == "unknown" for c in checks)
+        texts = [(m["policy"].get("text"), p["policy"].get("text"))
+                 for m, p in ((main_before, before), (main_after, after))]
+        outcome = "inconclusive" if gap or changed else ("same" if texts[0] == texts[1] else "changed")
+        return dict(before=[dict(quotes=checks[0].get("samples", []))],
+                    after=[dict(quotes=checks[1].get("samples", []))], outcome=outcome,
+                    source_changed=changed, rules_changed=False, incomplete=gap, started=after["started_utc"])
     old, new = (task_evidence(r, task, before) for r in (before, after))
     a, b = before["policy"], after["policy"]
     incomplete = any(not p.get("text") or p.get("truncated") or p.get("empty_pages") for p in (a, b))

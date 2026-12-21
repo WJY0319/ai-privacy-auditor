@@ -77,6 +77,24 @@ def script():
     return FileResponse(Path(__file__).with_name("ui.js"), media_type="text/javascript")
 
 
+@app.post("/discover")
+async def discover_pages(data: Input, request: Request):
+    if request.headers.get("x-discover") != "1" or request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        raise HTTPException(403)
+    if slot.locked():
+        raise HTTPException(429)
+    async with slot:
+        try:
+            url = data.url.strip()
+            from urllib.parse import urlsplit
+            if urlsplit(url).query or urlsplit(url).fragment:
+                raise ValueError
+            return JSONResponse(await asyncio.wait_for(scan(url, discovery_only=True), 30),
+                                headers={"Cache-Control": "no-store"})
+        except (ValueError, Error, TimeoutError):
+            raise HTTPException(400, "Check the final public URL")
+
+
 @app.post("/audit")
 async def audit(data: Input, request: Request):
     if slot.locked():

@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 3.2.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 3.3.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
@@ -9,7 +9,7 @@ Compare a website’s privacy notice with the cross-site requests and cookie met
 
 No account, API key or model required. The built-in demo uses simulated pages. Optional local AI runs through Ollama and is off by default.
 
-[Multi-page audit, optional screenshots and saved trends · 多页面审计、截图与趋势](docs/page-evidence.md)
+[Page discovery, multi-page PDF, remediation and saved trends · 多页面审计、截图与趋势](docs/page-evidence.md)
 
 ## First visit
 

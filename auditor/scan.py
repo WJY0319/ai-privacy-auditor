@@ -1,9 +1,10 @@
 import os
+import re
 import sys
 from pathlib import Path
 import asyncio
 import ipaddress
-from .multipage import screenshot
+from .multipage import screenshot, suggestions
 from .signals import purpose
 from .policy import analyze
 from .discovery import discover
@@ -89,7 +90,7 @@ async def extract_body(page):
     return text, first, len(parts["sections"])
 
 
-async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False):
+async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False, discovery_only=False):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
@@ -106,6 +107,20 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                      DEMO+"pricing": """<h1>Pricing</h1><script>document.cookie='ajs_anonymous_id=demo; Secure'</script>
                      <script src="https://cdn.mxpnl.com/demo.js"></script><a href="/privacy-pricing">Privacy Policy</a>""",
                      DEMO+"support": "<h1>Support</h1>"}
+        if images is not None:
+            title, subtitle = {
+                "": ("Field Notes", "A small collection of journals and stationery."),
+                "/about": ("About the shop", "Our notebooks are made with recycled paper."),
+                "/pricing": ("Pricing", "Pocket journal  /  $12     ·     Studio journal  /  $24"),
+                "/support": ("Support", "Find help with shipping, returns and exchanges."),
+            }[demo_path]
+            banner = """<style>body{margin:0;background:#f5f2e8;color:#173e36;font:26px system-ui}
+            header{background:#163f37;color:#faf5e9;padding:38px 8%;letter-spacing:4px;font-size:20px}
+            article{margin:48px 8%;padding:56px;background:#e0e9db;border-left:10px solid #c87846}
+            h1{font:86px Georgia;margin:28px 0}small{letter-spacing:3px}a{margin-left:8%;color:#174d40}
+            img{display:none}</style><header>FIELD NOTES　 /　 SIMULATED STORE</header>"""
+            body = re.sub(r"<h1>.*?</h1>", "", pages[url]).replace("隐私政策", "Privacy Policy" if demo_language == "en" else "隐私政策")
+            pages = {**pages, url: banner + f"<article><small>DEMO　 /　 {demo_path or '/'}</small><h1>{title}</h1><p>{subtitle}</p></article>" + body}
     elif not await public(url):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
     if demo:
@@ -152,6 +167,11 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             host = urlsplit(page.url).hostname
             if not host:
                 raise ValueError("无法确定最终站点。")
+            if discovery_only:
+                if urlsplit(page.url)[:2] != urlsplit(url)[:2]:
+                    raise ValueError("Use the final public URL")
+                links = await page.eval_on_selector_all("a[href]", "a => a.slice(0,500).map(x=>x.href).filter(x=>typeof x==='string' && x.length<=2048)")
+                return suggestions(page.url, links)
             link, index = (policy_url, False) if policy_url else await discover(page, host)
             host = urlsplit(page.url).hostname
             if not host:

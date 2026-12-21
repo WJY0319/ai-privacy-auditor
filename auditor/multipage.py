@@ -71,3 +71,34 @@ def point(report):
                    cookies=len({(c["domain"], c["name"]) for p in ok for c in p["cookies"]}),
                    services=len({h["service"] for p in ok for h in p["services"]["hosts"] if h["service"]}))
     return row
+
+
+# Only suggest recognizable read-only landing paths, never arbitrary action URLs.
+CATEGORIES = {
+    "privacy": r"privacy(?:-policy|-notice)?|隐私政策",
+    "register": r"sign-?up|register|join|注册",
+    "login": r"log-?in|sign-?in|登录",
+    "contact": r"contact(?:-us)?|联系我们",
+    "pricing": r"pricing|plans|价格",
+    "support": r"support|help|帮助",
+    "about": r"about(?:-us)?|关于我们",
+}
+
+
+def suggestions(url, links):
+    base = urlsplit(url)
+    found = {}
+    for href in links[:500]:
+        try:
+            link = urlsplit(href)
+            if (link[:2] != base[:2] or link.query or link.fragment or
+                    re.search(r"(?:delete|logout|unsubscribe|remove|reset|checkout|confirm|activate)", link.path, re.I)):
+                continue
+            targets(url, [link.path])
+        except ValueError:
+            continue
+        leaf = link.path.rstrip("/").split("/")[-1].lower()
+        for category, pattern in CATEGORIES.items():
+            if re.fullmatch(pattern, re.sub(r"\.html?$", "", leaf)):
+                found.setdefault(category, link.path)
+    return [{"kind": k, "path": found[k]} for k in CATEGORIES if k in found]

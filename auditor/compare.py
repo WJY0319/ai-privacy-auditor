@@ -168,7 +168,7 @@ def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
     modern = report.get("version", "").startswith("3.")
-    context = report.get("version", "").startswith(("3.1.", "3.2."))
+    context = report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -196,7 +196,7 @@ def compare(report):
         if modern and topic == "访问分析":
             key = (topic, row["provider"])
             if key not in cache:
-                cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith("3.2."))
+                cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith(("3.2.", "3.3.")))
             refs = cache[key]
         else:
             refs = evidence(topic)

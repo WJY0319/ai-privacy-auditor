@@ -1,5 +1,12 @@
 # Community release notes
 
+## 3.3.0
+
+- Suggest same-origin page candidates and let the reviewer select up to three extra paths.
+- Summarize observed services across pages and track tasks and notice differences by page.
+- Add a page register and optional one-use screenshot appendix to full client reports.
+- Document [public website observations and limitations](benchmarks/validation33.md).
+
 ## 3.2.0
 
 - Compare up to four isolated page visits, with separate policy source and wording checks.
