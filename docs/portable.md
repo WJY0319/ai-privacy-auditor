@@ -1,22 +1,28 @@
-# AI Privacy Auditor v2.6.0 · Portable / 便携版
+# AI Privacy Auditor v2.7.0 · Portable / 便携版
 
-Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
+## Client PDF reports / 客户 PDF 报告
 
-Optional local AI now shows wording cues and explains why an excerpt needs human review. Additional checks cover mixed clauses, uncertainty, consent conditions and retention periods. Free rules remain the default. No API key is required.
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
 
-在网站或 PDF 报告中打开 **政策摘要 → 核查清单**，可跳转原文或保存带页码和行号的文本任务清单。清单由本地规则按主题生成，不含网址、原文或模型输出。请先核实每项任务是否适用。
+The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
 
-本机 AI 复核会显示措辞线索及转人工原因，加强对混合表述、模糊措辞、同意条件和保留期限的核对。默认免费使用规则，无需 API 密钥。
+**Executive summary only** omits the evidence appendix. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
+
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+
+管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
+
+勾选 **仅管理层摘要** 可省略证据附录。完整版可能包含主机名、Cookie 名称、原文摘录、行号和原始 PDF 页码，分享前请检查。客户字段只用于当前标签页的本份报告，不写入历史、JSON 或模型请求。客户报告不包含 AI 建议，免费使用，无需模型或 API 密钥。
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.6.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.7.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-2.6.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-2.6.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-2.6.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-2.7.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-2.7.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-2.7.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -79,4 +85,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.6.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.7.0/CHANGELOG.md)

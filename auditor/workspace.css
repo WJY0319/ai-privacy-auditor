@@ -201,3 +201,19 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .checklist>div{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .checklist>p{font-size:13px;color:var(--muted);margin:4px 0 12px}
 .checklist>button{margin-top:6px;font-size:13px;padding:7px 12px}
+.clientPanel,.executive{margin:16px 0;border:1px solid var(--line);padding:18px 22px;background:white;border-radius:14px}
+.clientPanel summary,.executive summary{font-weight:600}
+.clientGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:0 16px}
+.clientGrid input{font-weight:400;margin-bottom:6px}
+.clientPanel p,.rankLegend,.scopeNote,.caseRef{font-size:13px;color:var(--muted)}
+.clientPanel button{margin:4px 8px 0 0;font-size:13px}
+.executive details{margin:14px 0 0}
+.executive .trace{padding:0}
+.executive .caseItem,.executive .firstTask{border-top:1px solid var(--line);padding:12px 0}
+.executive p,.executive h3{margin:7px 0}
+.executive blockquote{padding-left:12px;margin:8px 0;border-left:3px solid #8ab8ab}
+.rankCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rankCounts div{padding:12px;background:#edf6f2;border-radius:9px}
+.rankCounts strong{display:block;font-size:24px}
+.rankCounts span{font-size:13px}
+@media(max-width:550px){.executive,.clientPanel{padding:14px}.rankCounts div{padding:8px}.rankCounts span{font-size:12px}}

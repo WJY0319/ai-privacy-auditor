@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.6.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.7.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -422,10 +422,11 @@ function cueText(ai){
   return ai.cue && ai.evidence?.includes(ai.cue) ? t(' Wording cue “',' 措辞线索「')+ai.cue+t('”','」'):''
 }
 
+const focusByTopic={'数据保留':'retention','共享':'recipients','第三方':'recipients','访问分析':'tracking',
+    'Cookie':'tracking','广告与衡量':'tracking','删除请求':'deletion','跨境传输':'transfer','收集':'collection','撤回同意':'withdrawal'}
+
 // Build the printable checklist solely from rule matches, even when AI is on.
 function checklist(panel,items,locationOf){
-  const focusByTopic={'数据保留':'retention','共享':'recipients','第三方':'recipients','访问分析':'tracking',
-    'Cookie':'tracking','广告与衡量':'tracking','删除请求':'deletion','跨境传输':'transfer','收集':'collection','撤回同意':'withdrawal'}
   const rows=new Map()
   for(const c of items){
     const key=focusByTopic[c.topic]
@@ -897,6 +898,7 @@ el('projectForm').onsubmit=e=>{
 
 function installReport(raw,token,id=''){
   const data=JSON.parse(raw)
+  el('clientPaper')?.remove()
   current=data
   rawReport=raw
   signature=token
@@ -1063,6 +1065,169 @@ fetch('/setup').then(r=>r.json()).then(data=>{
   onboarding(busy || !!(current && !editing))
 }).catch(()=>{})
 
+// These fields are deliberately separate from signed evidence and history.
+const clientFields=new WeakMap()
+function reportPlan(d,locationOf){
+  const p=d.policy, documentOnly=d.mode==='pdf'
+  const tasks=[]
+  function task(rank,title,reason,action,ref='',quotes=[]){
+    tasks.push({rank,title,reason,action,ref,quotes})
+  }
+  if(!p.text||p.truncated||p.empty_pages?.length){
+    const gap=!p.text?t('No policy text available','未取得政策正文'):
+      p.truncated?t('Policy text was truncated','政策正文被截断'):t('Pages without text','部分页面无文字')
+    task(2,t('Source coverage','原文覆盖范围'),gap,documentOnly?
+      t('Check the original pages and review missing sections manually.','对照原始文件，人工补查未能提取的部分。'):
+      t('Confirm the official policy URL and review the complete text.','核实官方政策地址，补查完整正文。'),
+      p.empty_pages?.length?t('Pages ','页码 ')+p.empty_pages.join(', '):'')
+  }
+  if(!documentOnly){
+    for(const row of d.comparison.rows){
+      const kind=priority(row)
+      const qualified=row.citations.some(c=>['conditional','mixed','scoped','possible','denial'].includes(c.wording))
+      const rank=kind==='alert'?1:kind==='related'&&!qualified?3:2
+      const ref=row.requests?[row.observed,...row.requests.map(i=>'R'+(i+1))].join(' · '):
+        row.cookies?row.cookies.map(i=>'C'+(i+1)+' '+d.cookies[i].name).join(', '):''
+      task(rank,label(row.topic),qualified&&kind==='related'?t('Check scope or conditions','核对范围或条件'):label(row.status),
+        guidance(row),ref,row.citations.map(c=>locationOf(c.line)+'  '+c.quote))
+    }
+  }
+  const flags={
+    duration:t('Confirm the retention period, its starting point and deletion schedule.','确认保存时长、起算点和删除计划。'),
+    recipient:t('Identify each recipient and the fields they receive.','列明接收方并核实每一方收到的字段。'),
+    purpose:t('Match each stated purpose to a feature and the data it needs.','逐项核对处理目的、对应功能和必要字段。')
+  }
+  for(const c of d.overview||[]){
+    const issues=(c.flags||[]).filter(f=>flags[f])
+    if(!documentOnly&&!issues.length)continue
+    const action=issues.length?issues.map(f=>flags[f]).join(' '):nextCheck(focusByTopic[c.topic])
+    task(issues.length||c.truncated?2:3,label(c.topic),c.truncated?t('Partial excerpt','摘录不完整'):
+      issues.length?t('Wording needs clarification','措辞待澄清'):t('Policy wording','政策表述'),
+      c.truncated?t('Read the complete source clause.','请核对完整条款。'):action||t('Verify the scope.','请核实适用范围。'),
+      locationOf(c.line),[c.quote])
+  }
+  return tasks.sort((a,b)=>a.rank-b.rank)
+}
+
+function clientReport(d,locationOf,actions){
+  const pdf=d.mode==='pdf', tasks=reportPlan(d,locationOf)
+  const fields=clientFields.get(d)||{}
+  clientFields.set(d,fields)
+  const names={client:t('Client','客户名称'),project:t('Project','项目名称'),author:t('Prepared by','编制人或机构'),reference:t('Reference','报告编号')}
+  const panel=add(report,'details',null,'clientPanel')
+  panel.open=!!fields.open
+  panel.ontoggle=()=>{fields.open=panel.open}
+  add(panel,'summary',t('Client details & PDF options','客户信息与 PDF 设置'))
+  const form=add(panel,'div',null,'clientGrid')
+  const inputs=[]
+  for(const [key,name] of Object.entries(names)){
+    const labelNode=add(form,'label',name)
+    const input=add(labelNode,'input')
+    input.id='client-'+key
+    input.maxLength=64
+    input.autocomplete='off'
+    input.spellcheck=false
+    input.value=fields[key]||''
+    input.oninput=()=>{fields[key]=input.value}
+    inputs.push(input)
+  }
+  const mode=add(panel,'label')
+  const short=add(mode,'input')
+  short.type='checkbox'
+  short.id='summaryOnly'
+  short.checked=!!fields.short
+  short.onchange=()=>{fields.short=short.checked}
+  mode.append(t('Executive summary only · omit evidence appendix','仅管理层摘要，省略证据附录'))
+  add(panel,'p',t('Optional fields stay in this tab for this report. They appear in the client PDF only. Full reports include excerpts and identifiers. Choose Save as PDF and turn off browser headers and footers.','选填信息仅用于当前标签页的本份客户报告，不写入历史或 JSON。完整版含摘录和标识符。打印时请选择「另存为 PDF」并关闭浏览器页眉页脚。'))
+  add(panel,'button',t('Clear client details','清空客户信息')).onclick=()=>inputs.forEach(input=>{input.value='';input.oninput()})
+  const ranks=[t('Verify first','优先核实'),t('Investigate','补充核查'),t('Routine review','常规复核')]
+  const legend=t('P1 · Apparent contradiction   /   P2 · Missing evidence or unclear scope   /   P3 · Routine validation',
+    'P1 · 表述与观测可能冲突　/　P2 · 证据不足或范围待核实　/　P3 · 常规验证')
+  const scope=pdf?t('Text review only. No website visit or browser observations.','仅复核文档文字，未访问网站或观测浏览器行为。'):
+    t('One isolated visit. Request attempts do not establish delivery or data use.','仅记录一次独立访问。请求尝试无法证明数据已送达或实际使用。')
+  const limit=t('Priorities indicate review order. No legal or compliance determination.','优先级仅表示核查顺序，不构成法律或合规结论。')
+  function executive(root,print){
+    add(root,'h2',t('Executive summary','管理层摘要'))
+    add(root,'p',pdf?t(d.policy.pages+' source pages · '+tasks.length+' review tasks','原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
+      t(d.services.hosts.length+' cross-site hosts · '+d.cookies.length+' cookies · '+tasks.length+' review tasks',
+        d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
+    const first=tasks[0]
+    if(first)add(root,'p',first.rank===1?
+      t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
+      first.rank===2?t('Resolve the evidence gaps below before deciding which controls need changes.','建议先补齐下列证据，再决定哪些配置或流程需要调整。'):
+      t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),'leadAction')
+    const counts=add(root,'div',null,'rankCounts')
+    ranks.forEach((name,i)=>{
+      const cell=add(counts,'div')
+      add(cell,'strong',String(tasks.filter(x=>x.rank===i+1).length))
+      add(cell,'span','P'+(i+1)+' · '+name)
+    })
+    add(root,'p',legend,'rankLegend')
+    if(!tasks.length)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
+    else{
+      add(root,'h3',t('First actions','建议先做'))
+      for(const [i,x] of tasks.slice(0,3).entries()){
+        const line=add(root,'div',null,'firstTask')
+        add(line,'strong','P'+x.rank+'   /   '+x.title+' · '+x.reason)
+        add(line,'p',x.action)
+        if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>{
+          list.open=true
+          list.children[i+1].scrollIntoView({block:'center'})
+        }
+      }
+    }
+    add(root,'p',scope+' '+limit,'scopeNote')
+  }
+  function evidence(root){
+    tasks.forEach((x,i)=>{
+      const item=add(root,'div',null,'caseItem')
+      add(item,'strong',String(i+1).padStart(2,'0')+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      if(x.ref)add(item,'p',x.ref,'caseRef')
+      for(const q of x.quotes)add(item,'blockquote',q)
+      add(item,'p',t('Next step · ','下一步 · ')+x.action)
+    })
+  }
+  const summary=add(report,'div',null,'executive')
+  executive(summary,false)
+  const list=add(summary,'details')
+  list.hidden=!tasks.length
+  add(list,'summary',t('All tasks and evidence','全部任务与依据')+' ('+tasks.length+')')
+  evidence(list)
+  function printClient(){
+    el('clientPaper')?.remove()
+    const paper=add(document.body,'div')
+    paper.id='clientPaper'
+    const top=add(paper,'div',null,'paperTop')
+    add(top,'strong','AI PRIVACY AUDITOR   /   '+d.version)
+    add(top,'span',d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测'))
+    add(paper,'h1',t('Privacy review','隐私审计报告'))
+    add(paper,'p',(pdf?t('Local PDF','本地 PDF'):d.final_host)+'   /   '+new Date(d.started_utc).toISOString().slice(0,19).replace('T',' ')+' UTC')
+    const meta=add(paper,'div',null,'paperMeta')
+    for(const [key,name] of Object.entries(names)){
+      const value=fields[key]?.trim()
+      if(value){
+        const cell=add(meta,'div')
+        add(cell,'small',name)
+        add(cell,'div',value)
+      }
+    }
+    executive(paper,true)
+    if(!fields.short&&tasks.length){
+      const appendix=add(paper,'div',null,'appendix')
+      add(appendix,'h2',t('Action plan & evidence','整改核查计划与证据'))
+      add(appendix,'p',pdf?'PDF SHA-256 · '+d.policy.file_sha256:
+        t('R = request attempt · C = cookie · Line numbers refer to extracted text.','R 表示请求尝试，C 表示 Cookie，行号对应提取正文。'))
+      evidence(appendix)
+    }
+    window.addEventListener('afterprint',()=>paper.remove(),{once:true})
+    window.print()
+  }
+  const btn=add(actions,'button',t('Client PDF','客户 PDF'))
+  btn.id='clientPrint'
+  btn.onclick=printClient
+  add(panel,'button',t('Print client report','打印客户报告')).onclick=printClient
+}
+
 function render() {
   archiveView()
   settings()
@@ -1194,6 +1359,7 @@ function render() {
       nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link))
     }
   }
+  clientReport(d,locationOf,actions)
   brief(d,locationOf,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :

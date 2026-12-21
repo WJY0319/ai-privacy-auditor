@@ -1,5 +1,21 @@
 # Community release notes
 
+## 2.7.0
+
+### Client PDF reports / 客户 PDF 报告
+
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+
+The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
+
+**Executive summary only** omits the evidence appendix. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
+
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+
+管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
+
+勾选 **仅管理层摘要** 可省略证据附录。完整版可能包含主机名、Cookie 名称、原文摘录、行号和原始 PDF 页码，分享前请检查。客户字段只用于当前标签页的本份报告，不写入历史、JSON 或模型请求。客户报告不包含 AI 建议，免费使用，无需模型或 API 密钥。
+
 ## 2.6.0
 
 Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
