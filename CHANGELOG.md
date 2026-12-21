@@ -1,5 +1,11 @@
 # Community release notes
 
+## 2.9.0
+
+Choose an online store, SaaS workspace or company website. Compare fictional cookie choices and decide whether a changed policy is enough to close a task. The demo runs in the page without a scan, AI or saved history. In the app, open Quick start to use the bundled copy offline.
+
+选择电商、SaaS 工作区或企业官网，对比模拟 Cookie 状态并判断是否可以关闭整改任务。示例仅在页面中运行，不扫描网站、不调用模型、不保存历史。桌面端可从快速入门打开离线副本。
+
 ## 2.8.1
 
 At the end of a report, select a rating and topic to preview a draft locally. Opening GitHub sends only the preset choices in the issue URL. Review and submit there if you wish. Copying the project link shares only the repository address.

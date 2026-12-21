@@ -1,15 +1,19 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.8.1](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
-**[Download for desktop](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [Docker or source](docs/deployment.md) · [User guide](docs/guide.md) · [Give feedback](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)
+**[Try the interactive demo](https://wjy0319.github.io/ai-privacy-auditor/)** · **[Download for desktop](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [Docker or source](docs/deployment.md) · [User guide](docs/guide.md) · [Give feedback](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)
 
 No account, API key or model required. The built-in demo uses simulated pages. Optional local AI runs through Ollama and is off by default.
 
-## Try a retest without visiting a real site
+## First visit
+
+[Explore three fictional sites in your browser](https://wjy0319.github.io/ai-privacy-auditor/). Select a scenario, compare cookie choices and decide whether a change in wording closes a task. The static demo does not scan sites, save decisions or call a model. GitHub Pages serves the page. For an offline copy, open **Quick start → Explore interactive demo** in the app, or open [demo.html](auditor/demo.html) from a local checkout.
+
+## Try a retest in the desktop app
 
 Extract the entire [portable archive](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). Keep the runtime folder beside the launcher. Python and Chromium are included.
 
@@ -46,7 +50,9 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie 元数据，方便你追踪整改、复测并导出报告。无需注册、购买 API 或安装模型。可选的本地 Ollama 分析默认关闭。
 
-**[下载桌面包](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [安装说明](docs/portable.md#中文) · [完整指南](docs/guide.md#中文说明) · [Docker 部署](docs/deployment.md#中文操作)
+**[免安装交互示例](https://wjy0319.github.io/ai-privacy-auditor/)** · **[下载桌面包](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [安装说明](docs/portable.md#中文) · [完整指南](docs/guide.md#中文说明) · [Docker 部署](docs/deployment.md#中文操作)
+
+在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **快速入门 → 打开交互示例** 离线体验。下方步骤适用于桌面端。
 
 完整解压后保留启动器旁的 runtime 目录。Apple 芯片 Mac 打开 `Open.command`，Windows x64 打开 `Open.bat`，Ubuntu x64 运行 `bash Open.sh`。安装包内含 Python 和 Chromium，未签名，请遵守设备安全策略。
 

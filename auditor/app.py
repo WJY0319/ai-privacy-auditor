@@ -53,6 +53,11 @@ def home():
     return Path(__file__).with_name("index.html").read_text(encoding="utf-8")
 
 
+@app.get("/demo", include_in_schema=False)
+def demo_page():
+    return FileResponse(Path(__file__).with_name("demo.html"), media_type="text/html")
+
+
 @app.get("/workspace.css", include_in_schema=False)
 def stylesheet():
     return FileResponse(Path(__file__).with_name("workspace.css"), media_type="text/css")

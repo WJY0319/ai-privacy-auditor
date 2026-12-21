@@ -1,4 +1,12 @@
-# AI Privacy Auditor v2.8.1 · Portable / 便携版
+# AI Privacy Auditor v2.9.0 · Portable / 便携版
+
+## Interactive demo / 交互示例
+
+[Open the demo / 打开交互示例](https://wjy0319.github.io/ai-privacy-auditor/)
+
+Choose an online store, SaaS workspace or company website. Compare fictional cookie choices and decide whether a changed policy is enough to close a task. The demo runs in the page without a scan, AI or saved history. In the app, open Quick start to use the bundled copy offline.
+
+选择电商、SaaS 工作区或企业官网，对比模拟 Cookie 状态并判断是否可以关闭整改任务。示例仅在页面中运行，不扫描网站、不调用模型、不保存历史。桌面端可从快速入门打开离线副本。
 
 ## Optional report feedback / 自愿反馈
 
@@ -36,13 +44,13 @@ The executive summary counts tasks and shows up to three first actions. P1 flags
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.8.1). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.9.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-2.8.1-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-2.8.1-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-2.8.1-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-2.9.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-2.9.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-2.9.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -105,4 +113,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.8.1/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.9.0/CHANGELOG.md)

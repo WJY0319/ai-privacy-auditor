@@ -82,7 +82,7 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 #welcome div,.toolbar{flex-wrap:wrap;gap:6px}
 #welcome div{display:flex}
 #welcome button,.toolbar button{padding:7px 12px;font-size:13px}
-#welcome #tryDemo{background:var(--accent);color:white;border-color:var(--accent)}
+#welcome #tryTour{font-size:14px;padding:9px 13px;background:var(--accent);color:white;border-color:var(--accent)}
 #welcome #dismiss{background:transparent;border-color:transparent}
 #projects{margin:14px 0;overflow-wrap:anywhere}
 #projects[open]{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}

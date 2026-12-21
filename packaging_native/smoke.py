@@ -85,6 +85,7 @@ with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
         assert device["recommendation"] in (None, "qwen3:4b", "qwen2.5:1.5b")
         assert b"AI Privacy Auditor" in call("")
         assert b"mountAISetup" in call("ai_setup.js")
+        assert b"Interactive sample" in call("demo")
         assert b"onboarding" in call("ui.js") and b"#welcome" in call("workspace.css")
         assert "cookies" in json.loads(call("pdf", pdf, "application/pdf"))["policy"]["text"]
         assert len(json.loads(call("audit", b'{"demo":true}'))["third_party_attempts"]) == 3

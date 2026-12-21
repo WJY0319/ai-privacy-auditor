@@ -40,6 +40,12 @@ class Interface(unittest.TestCase):
                     page.route('**/models', lambda route: route.fulfill(status=503, json={}))
                     page.goto(f'http://127.0.0.1:{sock.getsockname()[1]}')
                     page.locator('#welcome').wait_for()
+                    with page.expect_popup() as opened:
+                        page.click('#tryTour')
+                    tour = opened.value
+                    tour.locator('#steps button').first.wait_for(timeout=5000)
+                    self.assertTrue(tour.url.endswith('/demo'))
+                    tour.close()
                     page.locator('#tryPdf').click()
                     self.assertTrue(page.locator('#upload').is_visible())
                     page.reload()
@@ -229,7 +235,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '2.8.1')
+                    self.assertEqual(data['version'], '2.9.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'

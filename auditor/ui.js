@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.8.1',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.9.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1039,16 +1039,17 @@ function onboarding(hidden){
   el('helpStart').textContent = t('Quick start','快速入门')
   el('welcome').hidden = hidden || !welcome
   if (el('welcome').hidden) return
-  el('welcomeTitle').textContent = t('Explore a report in one click','一键体验审计报告')
+  el('welcomeTitle').textContent = t('Start with a fictional website','先用虚构网站体验')
+  el('tryTour').textContent = t('Explore interactive demo ↗','打开交互示例 ↗')
   const webStatus = browserReady === false
     ? t('Browser unavailable. Check the runtime folder or source setup and restart.','浏览器不可用，请检查便携包 runtime 目录或源码环境并重启。')
-    : browserReady ? t('Browser ready.','浏览器就绪。') : t('Try the demo to check your browser.','可运行示例验证浏览器。')
-  el('welcomeText').textContent = webStatus + t(' The sample stays offline. No account or AI setup needed.',' 示例全程离线，无需账号或配置 AI。')
-  el('tryDemo').textContent = t('Open sample report','查看示例报告')
+    : browserReady ? t('Browser ready.','浏览器就绪。') : t('Run the browser sample to check Chromium.','可运行本机浏览器示例验证 Chromium。')
+  el('welcomeText').textContent = t('Compare cookies and retest a policy change in three steps. No account or AI setup needed. The interactive demo also works without Chromium. ', '三步体验 Cookie 对比与条款复测。交互示例无需账号、Chromium 或 AI。') + webStatus
+  el('tryDemo').textContent = t('Run offline browser sample','运行本机浏览器示例')
   el('tryProject').textContent=t('Monitor a website','监测网站')
   el('tryDemo').disabled = browserReady === false
   el('tryPdf').textContent = t('Choose PDF mode','分析 PDF')
-  el('tryAi').textContent = t('Set up local AI','配置本机 AI')
+  el('tryAi').textContent = t('Optional local AI','可选本机 AI')
   el('dismiss').textContent = t('Skip guide','跳过引导')
 }
 function dismissGuide(){
