@@ -9,7 +9,7 @@ const words = {
   '删除请求':'Deletion requests','撤回同意':'Consent withdrawal','数据保留':'Retention',
   '支付组件':'Payment tools','支付页面':'Checkout','内容分发':'Content delivery',
   '广告与衡量':'Advertising and measurement','字体资源':'Fonts','访问验证':'Access verification',
-  '同意管理':'Consent management','标签加载':'Tag loading','Google 标签服务':'Google tags','未识别':'Unknown',
+  '同意管理':'Consent management','标签加载':'Tag loading','Google 标签服务':'Google tags','未识别':'Unknown','原文覆盖不足':'Limited source coverage','用途待核实':'Verify endpoint purpose',
   '有相关表述':'Related wording','服务未识别':'Check the provider','无可用正文':'No policy text',
   '所分析文本未匹配':'No text match','潜在差异，需核实':'Potential discrepancy',
   '无法验证':'Cannot verify','有相关摘录':'Related excerpt','候选正文待核对':'Check the source',
@@ -64,7 +64,55 @@ function priority(row) {
   if (row.status === '无法验证') return 'unknown'
   return 'review'
 }
+function evidenceBasis(item) {
+  const tags=[]
+  if(item.provider)tags.push(item.provider)
+  const role={
+    asset:t('SDK asset or configuration','SDK 资源或配置'),
+    events:t('Event API attempt','事件接口请求尝试'),
+    sdk_api:t('Multi-purpose SDK API','多用途 SDK 接口')
+  }[item.endpoint_role]
+  if(role)tags.push(role)
+  if(item.coverage && item.coverage!=='extracted'){
+    tags.push(({short:t('Short source','正文较短'),missing:t('No text','正文缺失'),partial:t('Incomplete source','正文不完整')})[item.coverage])
+  }
+  if(item.citations.some(c=>c.scope==='named'))tags.push(t('Provider named','原文提及服务名'))
+  else if(item.citations.some(c=>c.scope==='category'))tags.push(t('Category only','仅匹配通用类别'))
+  return tags.join(' · ')
+}
+function verification(item) {
+  if(item.coverage && item.coverage!=='extracted')
+    return t('Policy owner · Obtain the full notice for this region and date. Repeat the comparison before changing controls.',
+      '政策负责人 · 获取相同地区、日期的完整政策，重新对照后再决定是否调整配置。')
+  if(item.topic==='数据保留')
+    return t('Data owner · Match the start date to deletion logs and backup expiry. Close only after checking a completed cycle.',
+      '数据负责人 · 对照起算点、删除日志和备份到期记录，核实完整清理周期后再关闭。')
+  if(item.endpoint_role==='asset')
+    return t('Web team · Identify the script loader. Check separately for event calls before choice, after rejection and after acceptance.',
+      '网站团队 · 追溯脚本加载方，分别核对选择前、拒绝后、同意后有无独立事件请求。')
+  if(item.endpoint_role==='sdk_api')
+    return t('Web team · Separate configuration and feature flags from event delivery. Compare the same action in fresh sessions.',
+      '网站团队 · 区分配置、功能开关与事件上报，在独立会话里重复同一操作。')
+  if(item.topic==='访问分析'||item.topic==='广告与衡量')
+    return t('Web team · Verify tag purpose and consent triggers. Retest the same page in three clean sessions and record which calls recur.',
+      '网站团队 · 核对标签用途与同意触发条件，用三个独立会话复测同一页面，记录重复出现的请求。')
+  if(item.cookies)
+    return t('QA · Compare names, domains and lifetimes before choice, after rejection and after acceptance. Keep values private.',
+      '测试人员 · 对比选择前、拒绝后和同意后的名称、域名与有效期，无需记录值。')
+  if(item.status==='服务未识别')
+    return t('Site owner · Trace the initiator and document the vendor and purpose before assigning a category.',
+      '站点负责人 · 追溯发起方，记录供应商和用途后再分类。')
+  return ''
+}
+
 function guidance(item) {
+  return [reviewAction(item),verification(item)].filter(Boolean).join(' ')
+}
+function reviewAction(item) {
+  if(item.status==='用途待核实')return t('Confirm what this endpoint was used for before comparing it with the denial.','核实接口实际用途后再与否定条款比较。')
+  if(item.status==='原文覆盖不足')return t('The available excerpt is too limited to assess a discrepancy.','现有摘录覆盖不足，暂不判断是否存在差异。')
+  if(item.endpoint_role==='asset')return t('Loading an SDK resource does not establish event delivery.','加载 SDK 资源不能证明事件已上报。')
+
   const kinds = new Set(item.citations.map(c=>c.wording))
   if (item.status==='有相关表述') {
     if (kinds.has('denial') && kinds.size>1) return t('Compare the clauses side by side. Check whether they cover different products, regions or consent choices.','请对照不同表述，确认是否分别适用于不同产品、地区或同意选项。')
@@ -75,10 +123,11 @@ function guidance(item) {
   switch (priority(item)) {
     case 'alert': return t('Check the denial against the request, consent state and applicable exceptions.','请将否定声明与请求、同意状态及例外条件逐一核对。')
     case 'review':
+      if(item.status==='服务未识别'&&item.coverage==='extracted')return ''
       if (item.status==='服务未识别') return t('Identify the operator and purpose before classifying this request.','请先核实域名运营方和请求用途。')
       if (item.status==='无可用正文') return t('Provide the official policy URL and repeat the review.','请指定官方政策网址后重新观测。')
       return t('Check for alternative wording in the policy. A missed match does not prove omission.','请检查政策是否使用了其他说法。没有匹配不代表未披露。')
-    case 'unknown': return t('Check the deletion schedule and server records.','请核对删除计划和服务器记录。')
+    case 'unknown': return t('Browser evidence cannot verify server deletion.','浏览器证据无法验证服务端删除。')
     default: return t('Verify that the wording applies to this service and purpose.','请确认原文描述的服务和用途是否与观测一致。')
   }
 }
@@ -166,7 +215,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.9.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.0.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1163,7 +1212,8 @@ function remediation(list,d,tasks){
             const result=await (await archiveRequest(path+'/'+x.key+'/compare/'+later.value)).json()
             if(serial!==id)return
             proof.replaceChildren()
-            add(proof,'strong',({same:t('Evidence unchanged','证据未变'),changed:t('Evidence changed','证据有变化'),
+            add(proof,'strong',result.rules_changed?
+              t('Rules changed · Repeat both checks with the same version','规则版本变化 · 请用同一版本重新建立基线并复测'):({same:t('Evidence unchanged','证据未变'),changed:t('Evidence changed','证据有变化'),
               absent:t('No matching evidence this time','本次未发现对应证据'),inconclusive:t('Sources differ or coverage is incomplete','来源不同或证据不完整，暂不能判断')})[result.outcome])
             add(proof,'p',t('Verify the scope and changes manually. A missing observation does not prove a fix.','请人工核对适用范围和整改结果。未再观测到不代表修复成功。'))
             for(const [title,rows,time] of [[t('Baseline','基线'),result.before,d.started_utc],[t('Retest','复测'),result.after,result.started]]){
@@ -1232,12 +1282,12 @@ function reportPlan(d,locationOf){
     for(const [index,row] of d.comparison.rows.entries()){
       key='row:'+index
       const kind=priority(row)
-      const qualified=row.citations.some(c=>['conditional','mixed','scoped','possible','denial'].includes(c.wording))
+      const qualified=(row.coverage&&row.coverage!=='extracted')||row.citations.some(c=>c.scope==='category'||c.partial||['conditional','mixed','scoped','possible','denial'].includes(c.wording))
       const rank=kind==='alert'?1:kind==='related'&&!qualified?3:2
       const ref=row.requests?[row.observed,...row.requests.map(i=>'R'+(i+1))].join(' · '):
         row.cookies?row.cookies.map(i=>'C'+(i+1)+' '+d.cookies[i].name).join(', '):''
       task(rank,label(row.topic),qualified&&kind==='related'?t('Check scope or conditions','核对范围或条件'):label(row.status),
-        guidance(row),ref,row.citations.map(c=>locationOf(c.line)+'  '+c.quote))
+        guidance(row),[ref,evidenceBasis(row)].filter(Boolean).join(" · "),row.citations.map(c=>locationOf(c.line)+'  '+c.quote))
     }
   }
   const flags={
@@ -1632,6 +1682,7 @@ function render() {
       item.requests ? item.observed+' · '+item.requests.map(i=>'R'+(i+1)).join(', ') :
       t('Browser evidence cannot verify server-side retention.',item.observed)
     add(box,'p',observed)
+    if(evidenceBasis(item))add(box,'small',evidenceBasis(item),'basis')
     add(box,'p',guidance(item),'why')
     const toggle=add(box,'button',null,'toggle')
     const extra=add(box,'div',null,'extra')
@@ -1657,9 +1708,11 @@ function render() {
         scoped:t('Check denial scope','否定范围待核实'), mixed:t('Contrast or exception','转折或例外'),
         possible:t('Possible use','可能使用'), mention:t('Topic mention','主题提及')
       }[c.wording]
-      add(extra,'p',[locationOf(c.line),kind,c.quote].filter(Boolean).join(' · '))
+      const scope=c.scope==='named'?t('Provider named','提及服务名'):c.scope==='category'?t('Category only','仅通用类别'):''
+      add(extra,'p',[locationOf(c.line),scope,kind,c.quote].filter(Boolean).join(' · '))
       add(extra,'button',t('Locate original ↗','定位原文 ↗'),'trace').onclick=()=>revealLine(c.line)
-      if (enabled) modelButton(extra,item.topic,c.quote)
+      if(c.partial)add(extra,'small',t('Excerpt clipped. Review the full sentence manually.','摘录已截短，请人工核对整句。'))
+      else if (enabled) modelButton(extra,item.topic,c.quote)
     }
   })
   applyFilter(activeFilter)

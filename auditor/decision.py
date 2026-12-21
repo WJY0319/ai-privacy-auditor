@@ -23,7 +23,7 @@ def decision(topic, quote, stance):
 def gate(passage, reading):
     reason, cue = wording_check(passage.topic, passage.quote, reading["stance"])
     if reason == "suggest":
-        return dict(**reading, decision=reason, cue=cue)
+        return dict(model=reading["model"], stance=reading["stance"], evidence=passage.quote, decision=reason, cue=cue)
     return dict(model=reading["model"], decision=reason, cue=cue, stance=None, evidence=passage.quote)
 
 
@@ -39,6 +39,23 @@ PERIOD = re.compile(r"\b\d+\s+(?:hours?|days?|months?|years?)\s+after\b", re.I)
 HEADING = re.compile(r"(?:cookies?(?: and similar technologies)?|cookie 政策|数据保留|信息共享|data retention|analytics)[：:]?", re.I)
 
 
+# These patterns are intentionally separate from extraction and historical replay.
+MULTIPLE = re.compile(
+    r"[。！？!?;；]\s*\S|\.\s+[A-Z]|\bwithout\s+\w+ing\b"
+    r"|\b(?:and|or)\s+(?:we\s+)?(?:cannot|can't|do not|will not)\b"
+    r"|(?:，|、|并且|且)(?:我们)?(?:从未|不对外|不出售|不披露)"
+    r"|\b(?:not uncommon|not impossible|not always|not necessarily|no longer required)\b"
+    r"|不一定|并非总是|不代表|未必", re.I)
+AI_NEGATIVE = re.compile(
+    r"从未|不对外|不披露|未曾|不采集|不留存|不保存|不提供给|\bneither\b|\bdo not\b", re.I)
+AI_CONDITION = re.compile(
+    r"授权后|获得.{0,6}授权时|征得.{0,6}同意|\b(?:upon|before|with|without)\s+"
+    r"(?:you\s+|your\s+)?(?:(?:prior|explicit|express|informed)\s+)*(?:consent|permission|opt[ -]in)\b", re.I)
+AI_HEADING = re.compile(
+    r"(?:our use of cookies|analytics and measurement|cookie preferences|how we use cookies|"
+    r"sharing of personal (?:data|information)|我们如何使用\s*Cookie|信息收集与共享)[：:]?", re.I)
+
+
 def wording_check(topic, text, stance):
     """Return a decision and a verbatim cue, never a generated rationale."""
     if INSTRUCTION.search(text):
@@ -48,7 +65,12 @@ def wording_check(topic, text, stance):
     for pattern, code in ((MIXED, "mixed"), (SPLIT_SCOPE, "mixed"), (HEDGE, "uncertain")):
         if hit := pattern.search(text):
             return code, hit[0]
-    if NEGATION.search(text) and (join := re.search(
+    if hit := MULTIPLE.search(text):
+        return "mixed", hit[0]
+    if AI_HEADING.fullmatch(text.strip()):
+        return "fragment", None
+    negative = NEGATION.search(text) or AI_NEGATIVE.search(text)
+    if negative and (join := re.search(
             r"\band (?:we )?(?:use|set|share|collect|retain)\b|(?:，|也|并且)(?:我们)?(?:使用|设置|共享|收集|保留)", text, re.I)):
         return "mixed", join[0]
     if HEADING.fullmatch(text.strip()) or text.rstrip().endswith(("?", "？")):
@@ -58,7 +80,7 @@ def wording_check(topic, text, stance):
     # A duration measured after an event does not by itself imply permission.
     scoped = PERIOD.sub(" ", text) if topic == "数据保留" else text
     condition = CONDITION.search(scoped) or EXTRA_CONDITION.search(scoped)
-    negative = NEGATION.search(text)
+    condition = condition or AI_CONDITION.search(scoped)
     expected = "有条件" if condition else "否定" if negative else "肯定"
     cue = condition or negative or re.search(SIGNALS[topic], text, re.I)
     return ("suggest" if stance == expected else "conflict"), cue[0] if cue else None

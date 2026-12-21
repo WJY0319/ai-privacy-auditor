@@ -243,6 +243,7 @@ def task_evidence(report, task, baseline):
         elif original["topic"] != row["topic"]:
             continue
         result.append(dict(topic=row["topic"], status=row["status"],
+                           truncated=any(c.get("partial") for c in row["citations"]),
                            quotes=[c["quote"] for c in row["citations"]],
                            requests=sorted([r["host"], r["type"], r["count"]]
                                            for i in row.get("requests", [])
@@ -264,11 +265,16 @@ def verify_task(key: str, task: str, later: str):
     a, b = before["policy"], after["policy"]
     incomplete = any(not p.get("text") or p.get("truncated") or p.get("empty_pages") for p in (a, b))
     different = a.get("source") != b.get("source")
-    if task != "coverage" and (incomplete or different or any(x.get("truncated") for x in old+new)):
+    versions = ("comparison", "services") if task.startswith("row:") else ()
+    rules_changed = any(before.get(k, {}).get("version") != after.get(k, {}).get("version")
+                        for k in versions)
+    short_source = any(p.get("status") == "正文较短，可能仅为简介" for p in (a, b))
+    if task != "coverage" and (rules_changed or incomplete or short_source or different
+                               or any(x.get("truncated") for x in old+new)):
         outcome = "inconclusive"
     elif not new:
         outcome = "absent"
     else:
         outcome = "same" if old == new else "changed"
-    return dict(before=old, after=new, outcome=outcome, source_changed=different,
+    return dict(before=old, after=new, outcome=outcome, source_changed=different, rules_changed=rules_changed,
                 incomplete=bool(incomplete), started=after["started_utc"])

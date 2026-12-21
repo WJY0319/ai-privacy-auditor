@@ -1,5 +1,16 @@
 # Community release notes
 
+## 3.0.0
+
+- Local AI checks more English and Chinese negations, consent conditions, headings and mixed clauses. Ambiguous readings stay with the reviewer. AI remains optional and off by default.
+- The offline catalog adds nine exact Amplitude, PostHog and Segment hosts. SDK assets, SDK APIs and event endpoints have different review steps. An attempt alone cannot confirm delivery.
+- Analytics citations distinguish named services from category mentions. Short or incomplete sources limit the conclusions. Retests across different comparison or service rules keep both snapshots for manual review.
+- Remediation steps identify who should check what, from consent triggers to deletion logs. The reviewer decides when a task is resolved.
+
+本地 AI 增加对否定范围、同意前提、标题及混合语句的核查。服务目录新增九个精确主机名，区分脚本资源、多用途接口和事件接口。分析服务的引用区分具体名称和通用类别。正文不足或复测规则版本变化时提示人工核对。报告提供责任角色、复测动作及需核实的记录。
+
+[Evaluation and limitations / 评测与局限](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.0.0/benchmarks/insights.md)
+
 ## 2.9.0
 
 Choose an online store, SaaS workspace or company website. Compare fictional cookie choices and decide whether a changed policy is enough to close a task. The demo runs in the page without a scan, AI or saved history. In the app, open Quick start to use the bundled copy offline.

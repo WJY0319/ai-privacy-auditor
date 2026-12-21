@@ -38,12 +38,12 @@ def wording(quote, hit):
     return "mention"
 
 
-def citations(text, topic, *, legacy=False):
+def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False):
     matches = []
     for number, line in enumerate(text.splitlines(), 1):
         for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
             quote = part.group().strip()
-            hit = re.search(TOPICS[topic], quote, re.I)
+            hit = ANALYTICS.search(quote) if analytics else re.search(TOPICS[topic], quote, re.I)
             if not hit:
                 continue
             offset = max(0, hit.start() - 90)
@@ -58,6 +58,11 @@ def citations(text, topic, *, legacy=False):
             current = matches[-1]
             current["wording"] = wording(quote, hit)
             current["denial"] = current["wording"] == "denial"
+            if mark_partial:
+                current["partial"] = current["quote"] != quote
+            if analytics:
+                current.update(sentence=quote, partial=current["quote"] != quote)
+                continue
             if len(matches) > 3:
                 # Preserve the first counterexample even beyond the display limit.
                 candidate = matches.pop()
@@ -68,15 +73,71 @@ def citations(text, topic, *, legacy=False):
     return matches
 
 
+# Keep category matches separate from first-party wording about a named vendor.
+PROVIDERS = {
+    "Google Analytics": r"Google Analytics|谷歌分析",
+    "Microsoft Clarity": r"Microsoft Clarity",
+    "Cloudflare Web Analytics": r"Cloudflare Web Analytics",
+    "Plausible": r"Plausible Analytics|plausible\.io",
+    "Amplitude": r"Amplitude",
+    "PostHog": r"PostHog",
+    "Segment": r"Twilio Segment|Segment\.com|Segment\.io|Segment Analytics",
+}
+VENDORS = {name: re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])", re.I)
+           for name, pattern in PROVIDERS.items()}
+ANALYTICS = re.compile(TOPICS["访问分析"] + "|" + "|".join(p.pattern for p in VENDORS.values()), re.I)
+
+
+def scoped_refs(text, service):
+    """Include generic analytics clauses, never another vendor's clause alone."""
+    refs = []
+    for ref in citations(text, "访问分析", analytics=True):
+        names = {name for name, pattern in VENDORS.items() if pattern.search(ref["sentence"])}
+        if names and service not in names:
+            continue
+        sentence = ref.pop("sentence")
+        if service in names and not VENDORS[service].search(ref["quote"]):
+            hit = VENDORS[service].search(sentence)
+            start = max(0, hit.start() - 90)
+            ref["start"] += start - max(0, ANALYTICS.search(sentence).start() - 90)
+            ref["quote"] = sentence[start:hit.end()+100]
+        ref["scope"] = "named" if service in names else "category"
+        if len(names) > 1 or ref["partial"]:
+            ref.update(wording="scoped", denial=False)
+        refs.append(ref)
+    # A later exception must survive the three-quote display limit.
+    refs.sort(key=lambda r: r["scope"] != "named")
+    shown = refs[:3]
+    if shown and all(r["denial"] for r in shown):
+        other = next((r for r in refs[3:] if not r["denial"]), None)
+        if other:
+            shown[-1] = other
+    return shown
+
+
+def coverage(policy):
+    if not policy.get("text", "").strip():
+        return "missing"
+    if policy.get("truncated") or policy.get("empty_pages"):
+        return "partial"
+    if policy.get("status") == "正文较短，可能仅为简介":
+        return "short"
+    return "extracted"
+
+
 def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
+    modern = report.get("version", "").startswith("3.")
+    source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
         topic = host["category"]
         if topic == "支付页面":
             topic = "支付组件"
         rows.append(dict(topic=topic, observed=host["host"], requests=host["request_indices"]))
+        if modern and topic == "访问分析":
+            rows[-1].update(provider=host["service"], endpoint_role=host.get("endpoint_role"))
     if report["cookies"]:
         rows.append(dict(topic="Cookie", observed=f'{len(report["cookies"])} 项 Cookie',
                          cookies=list(range(len(report["cookies"])))))
@@ -85,14 +146,20 @@ def compare(report):
 
     def evidence(topic):
         if topic not in cache:
-            cache[topic] = citations(text, topic, legacy=legacy) if topic in TOPICS else []
+            cache[topic] = citations(text, topic, legacy=legacy, mark_partial=modern) if topic in TOPICS else []
         return cache[topic]
 
     if evidence("数据保留"):
         rows.append(dict(topic="数据保留", observed="浏览器无法观测服务器保存期限"))
     for row in rows:
         topic = row["topic"]
-        refs = evidence(topic)
+        if modern and topic == "访问分析":
+            key = (topic, row["provider"])
+            if key not in cache:
+                cache[key] = scoped_refs(text, row["provider"])
+            refs = cache[key]
+        else:
+            refs = evidence(topic)
         if topic == "数据保留":
             state = "无法验证"
         elif topic not in TOPICS:
@@ -105,7 +172,16 @@ def compare(report):
             state = "潜在差异，需核实"
         else:
             state = "有相关表述"
+        if modern:
+            row["coverage"] = source_quality
+            if state == "潜在差异，需核实" and row.get("endpoint_role") in ("asset", "sdk_api"):
+                state = "用途待核实"
+            if state == "潜在差异，需核实" and row["coverage"] != "extracted":
+                state = "原文覆盖不足"
         row.update(status=state, citations=refs)
+    if modern:
+        return dict(version="0.7.0", coverage=source_quality, rows=rows,
+                    limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,
                     limits="每项最多引用三处。前三处均为直接否定时，优先保留后续不同表述。标签仅描述句式，请核对服务、用途和例外条件。")

@@ -177,6 +177,8 @@ class Interface(unittest.TestCase):
                         page.screenshot(path='docs/start.png')
                     page.locator('#tryDemo').click()
                     page.locator('.finding').first.wait_for(timeout=55000)
+                    self.assertIn('Category only', page.locator('.basis').all_text_contents()[-1])
+                    self.assertIn('Web team', ' '.join(page.locator('.finding .why').all_text_contents()))
                     self.assertEqual(page.locator('#brief article').count(), 4)
                     self.assertEqual(page.locator('#reviewAll').count(), 0)
                     self.assertEqual(page.locator('.rankCounts strong').all_text_contents(), ['0', '4', '1'])
@@ -235,7 +237,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '2.9.0')
+                    self.assertEqual(data['version'], '3.0.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'

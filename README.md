@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 3.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
@@ -32,6 +32,10 @@ Builds are unsigned. Check [security prompts and compatibility](docs/portable.md
 The notice now says **90 days** instead of **180 days**. Check deletion logs and backup schedules before closing the task. The browser cannot verify server-side deletion.
 
 ![Demo retest comparing both retention clauses with the task still in progress](docs/retest-en.png)
+
+## Reading the evidence
+
+**Provider named** points to wording about that service. **Category only** means the notice mentions analytics in general. A script request alone cannot confirm event delivery. If rules changed between reports, rerun both checks with the same version. [Local model evaluation and limits](benchmarks/insights.md)
 
 ## Choose a workflow
 
@@ -65,6 +69,8 @@ AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie �
 政策里的保留期限从 **180 天改成了 90 天**。确认后台删除日志和备份清理周期后，再决定是否关闭任务。
 
 ![内置示例中两次保留期限的原文对照与待核实事项](docs/retest-zh.png)
+
+“原文提及服务名”和“仅匹配通用类别”分别标明分析服务的证据范围。脚本加载不能证明事件送达。若两份报告使用不同的服务目录或对照规则，请用同一版本重新建立基线并复测。[本地模型评测与局限](benchmarks/insights.md)
 
 桌面端支持手动选择拒绝或同意，并与选择前的观测对比。也可离线查看政策 PDF，或通过[命令行与自动化](docs/automation.md#中文快速入门)重复检查。
 

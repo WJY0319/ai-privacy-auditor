@@ -1,3 +1,31 @@
+# Local review checks · v3.0.0
+
+We ran Qwen3 4B via local Ollama with temperature zero, once per version and excerpt. The 20 synthetic development cases exercise bilingual negation, consent conditions, mixed statements, headings and control cases. The v2.9.0 and v3.0.0 runs use the same cases. Results include the prompt and the deterministic review gate.
+
+| Set | Application | Correct stance | Incorrect suggestion | Clear case deferred | Required manual review retained |
+|---|---|---:|---:|---:|---:|
+| Development (20) | 2.9.0 | 4 | 0 | 7 | 9/9 |
+| Development (20) | 3.0.0 | 11 | 0 | 0 | 9/9 |
+| Existing regression set (12) | 3.0.0 | 8 | 0 | 0 | 4/4 |
+
+The measured gain was fewer unnecessary deferrals. Neither run made an incorrect suggestion on the 20-item development set. These are author-labelled regression cases. They do not estimate performance on real notices, focus selection accuracy, vendor detection accuracy or legal compliance. The existing 12 cases were available during development. Different model builds can give different results.
+
+Run from the repository root with an existing local Ollama model. For the baseline, use the v2.9.0 checkout with only the new benchmarks/review30.py copied into its benchmarks directory.
+
+```sh
+python -m benchmarks.review30 qwen3:4b
+python -m benchmarks.holdout26 qwen3:4b
+python -m unittest tests.test_review30
+```
+
+中文说明：20 条开发样本中有 11 条明确表述及 9 条需人工判断的内容。明确表述中正确给出建议的数量从 4 增至 11，两次错误建议均为 0。额外 12 条为已有回归样本。样本量小，结果不可外推为真实网站准确率。
+
+## Endpoint references and scope
+
+The 1.2.0 catalog uses exact host names from [Amplitude event API](https://www.amplitude.com/docs/apis/analytics/http-v2), [Amplitude script delivery](https://amplitude.com/docs/zoning-insights/instrumentation), [PostHog SDK domains](https://posthog.com/docs/advanced/content-security-policy) and [Segment CDN and API](https://www.twilio.com/docs/segment/connections/sources/catalog/libraries/website/javascript/custom-proxy). Unknown hosts, custom proxies and lookalike suffixes receive no inferred provider. Matching a provider name in text does not establish that it applies to the observed request. Generic terms can still be ambiguous.
+
+Replay locally with `python -m auditor.replay report.json`. Replay checks consistency of derived fields against the saved evidence. It cannot authenticate the original publisher, demonstrate network delivery or confirm server deletion.
+
 # Local review checks · v2.6.0
 
 These runs measure the stance **after** the application's evidence checks. They do not measure legal accuracy, model focus accuracy or real-site performance. All examples are author-labelled synthetic text, with no independent adjudication.

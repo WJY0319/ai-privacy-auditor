@@ -121,6 +121,26 @@ class Remediation(unittest.TestCase):
         self.assertEqual(c.put(path+"1",json=payload).status_code,422)
         self.assertEqual(c.put(path,json=payload,headers={"Sec-Fetch-Site":"cross-site"}).status_code,403)
 
+    def test_retest_requires_comparable_evidence(self):
+        original = self.baseline()
+        original["comparison"]["version"] = "0.7.0"
+        path = "/history/"+self.store(original)+"/tasks/row:0/compare/"
+        for case in ("catalog", "rules", "excerpt", "short"):
+            later = self.baseline("2026-02-01", "90 days")
+            later["comparison"]["version"] = "0.7.0"
+            if case == "rules":
+                later["comparison"]["version"] = "0.6.0"
+            elif case == "catalog":
+                later["services"] = {"version": "1.1.0"}
+            elif case == "excerpt":
+                later["comparison"]["rows"][0]["citations"][0]["partial"] = True
+            else:
+                later["policy"]["status"] = "正文较短，可能仅为简介"
+            result = self.client.get(path+self.store(later)).json()
+            self.assertEqual(result["outcome"], "inconclusive")
+            self.assertEqual(result["rules_changed"], case in ("catalog", "rules"))
+            self.assertEqual(result["after"][0]["quotes"], ["90 days"])
+
     def test_missing_partial_and_reordered(self):
         c = self.client
         first = self.store(self.baseline())

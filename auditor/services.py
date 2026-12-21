@@ -1,6 +1,6 @@
 """Offline, exact-host hints. Never infer a data transfer from a service label."""
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
 STRIPE = "https://docs.stripe.com/security/guide"
 RULES = {
@@ -39,11 +39,30 @@ RULES.update({
     "cdn.cookielaw.org": ("OneTrust", "同意管理", "https://developer.onetrust.com/onetrust/docs/javascript-api"),
     "geolocation.onetrust.com": ("OneTrust", "同意管理", "https://developer.onetrust.com/onetrust/docs/javascript-api"),
 })
+V11 = RULES.copy()
+POSTHOG = "https://posthog.com/docs/advanced/content-security-policy"
+SEGMENT = "https://www.twilio.com/docs/segment/connections/sources/catalog/libraries/website/javascript/custom-proxy"
+AMPLITUDE = "https://www.amplitude.com/docs/apis/analytics/http-v2"
+# An asset request is deliberately distinct from an event API request.
+ENDPOINTS = {
+    "cdn.amplitude.com": ("Amplitude", "asset", "https://amplitude.com/docs/zoning-insights/instrumentation"),
+    "api2.amplitude.com": ("Amplitude", "events", AMPLITUDE),
+    "api.eu.amplitude.com": ("Amplitude", "events", AMPLITUDE),
+    "us.i.posthog.com": ("PostHog", "sdk_api", POSTHOG),
+    "eu.i.posthog.com": ("PostHog", "sdk_api", POSTHOG),
+    "us-assets.i.posthog.com": ("PostHog", "asset", POSTHOG),
+    "eu-assets.i.posthog.com": ("PostHog", "asset", POSTHOG),
+    "cdn.segment.com": ("Segment", "asset", SEGMENT),
+    "api.segment.io": ("Segment", "events", SEGMENT),
+}
+for domain, (provider, role, reference) in ENDPOINTS.items():
+    RULES[domain] = (provider, "访问分析", reference)
+
 LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不能确认请求成功、追踪行为、传输内容或接收方所在地。"
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
@@ -52,6 +71,8 @@ def classify(attempts, version=VERSION):
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
+            if version == VERSION and host in ENDPOINTS:
+                hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
     return dict(version=version, limits=LIMIT, hosts=list(hosts.values()))

@@ -1,4 +1,15 @@
-# AI Privacy Auditor v2.9.0 · Portable / 便携版
+# AI Privacy Auditor v3.0.0 · Portable / 便携版
+
+## Evidence review / 证据复核
+
+- Local AI checks more English and Chinese negations, consent conditions, headings and mixed clauses. Ambiguous readings stay with the reviewer. AI remains optional and off by default.
+- The offline catalog adds nine exact Amplitude, PostHog and Segment hosts. SDK assets, SDK APIs and event endpoints have different review steps. An attempt alone cannot confirm delivery.
+- Analytics citations distinguish named services from category mentions. Short or incomplete sources limit the conclusions. Retests across different comparison or service rules keep both snapshots for manual review.
+- Remediation steps identify who should check what, from consent triggers to deletion logs. The reviewer decides when a task is resolved.
+
+本地 AI 增加对否定范围、同意前提、标题及混合语句的核查。服务目录新增九个精确主机名，区分脚本资源、多用途接口和事件接口。分析服务的引用区分具体名称和通用类别。正文不足或复测规则版本变化时提示人工核对。报告提供责任角色、复测动作及需核实的记录。
+
+[Evaluation and limitations / 评测与局限](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.0.0/benchmarks/insights.md)
 
 ## Interactive demo / 交互示例
 
@@ -44,13 +55,13 @@ The executive summary counts tasks and shows up to three first actions. P1 flags
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.9.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v3.0.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-2.9.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-2.9.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-2.9.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-3.0.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-3.0.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-3.0.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -113,4 +124,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.9.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.0.0/CHANGELOG.md)
