@@ -11,7 +11,9 @@ NAMES = {
 }
 
 
-def purpose(name):
+def purpose(name, *, legacy=False):
+    if not legacy and re.fullmatch(r"ajs_(?:anonymous|user)_id|AMP_(?:MKTG_)?[a-zA-Z0-9]{10}|_sp_(?:id|ses)\.[0-9a-f]{4}", name):
+        return "analytics"
     return next((kind for kind, pattern in NAMES.items()
                  if re.fullmatch(pattern, name)), "unknown")
 

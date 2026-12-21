@@ -1,5 +1,12 @@
 # Community release notes
 
+## 3.2.0
+
+- Compare up to four isolated page visits, with separate policy source and wording checks.
+- Add one-run masked viewport captures, separate JPEG downloads and SHA-256 references.
+- Chart matching local snapshots and distinguish incomplete coverage from zero observations.
+- Extend exact host recognition for Mixpanel and Heap and add cookie name hints. Preserve earlier rules for replay.
+
 ## 3.1.0
 
 - Distinguish general notices from generators, checklists and specialist policies. Recognize additional multilingual link labels.

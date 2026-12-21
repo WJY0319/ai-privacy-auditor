@@ -238,3 +238,13 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 
 #savedList{display:block;margin:0;min-width:0}
 #savedList:disabled{opacity:.65}
+
+#batchOptions textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #a7bcb9;border-radius:8px}
+.pageGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.pageGrid article{padding:16px;border:1px solid #b6ccc8;border-radius:12px;overflow-wrap:anywhere;min-width:0}
+.pageGrid img{width:100%;display:block;margin:10px 0;border:1px solid #cbdad8}
+.pageGrid small{display:block;margin-top:10px}
+.trendScroll{overflow:auto}
+.trendScroll table{width:100%;text-align:left}
+.trendScroll :is(td,th){padding:8px;white-space:nowrap}
+.trendBar{height:5px;border-radius:3px;background:#138478;margin-top:4px}

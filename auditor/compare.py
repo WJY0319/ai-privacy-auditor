@@ -68,7 +68,7 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
     for number, line in enumerate(lines, 1):
         for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
             quote = part.group().strip()
-            hit = ANALYTICS.search(quote) if analytics else re.search(TOPICS[topic], quote, re.I)
+            hit = (ANALYTICS32 if analytics == "3.2" else ANALYTICS).search(quote) if analytics else re.search(TOPICS[topic], quote, re.I)
             if not hit:
                 continue
             offset = max(0, hit.start() - 90)
@@ -120,18 +120,25 @@ VENDORS = {name: re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])", re
 ANALYTICS = re.compile(TOPICS["访问分析"] + "|" + "|".join(p.pattern for p in VENDORS.values()), re.I)
 
 
-def scoped_refs(text, service, context=False):
+VENDORS32 = {**VENDORS, "Mixpanel": re.compile(r"\bMixpanel\b", re.I),
+             "Heap": re.compile(r"\bHeap Analytics\b|\bheapanalytics\.com\b", re.I)}
+ANALYTICS32 = re.compile(TOPICS["访问分析"] + "|" + "|".join(p.pattern for p in VENDORS32.values()), re.I)
+
+
+def scoped_refs(text, service, context=False, expanded=False):
     """Include generic analytics clauses, never another vendor's clause alone."""
     refs = []
-    for ref in citations(text, "访问分析", analytics=True, context=context):
-        names = {name for name, pattern in VENDORS.items() if pattern.search(ref["sentence"])}
+    vendors = VENDORS32 if expanded else VENDORS
+    matcher = ANALYTICS32 if expanded else ANALYTICS
+    for ref in citations(text, "访问分析", analytics="3.2" if expanded else True, context=context):
+        names = {name for name, pattern in vendors.items() if pattern.search(ref["sentence"])}
         if names and service not in names:
             continue
         sentence = ref.pop("sentence")
-        if service in names and not VENDORS[service].search(ref["quote"]):
-            hit = VENDORS[service].search(sentence)
+        if service in names and not vendors[service].search(ref["quote"]):
+            hit = vendors[service].search(sentence)
             start = max(0, hit.start() - 90)
-            ref["start"] += start - max(0, ANALYTICS.search(sentence).start() - 90)
+            ref["start"] += start - max(0, matcher.search(sentence).start() - 90)
             ref["quote"] = sentence[start:hit.end()+100]
         ref["scope"] = "named" if service in names else "category"
         if len(names) > 1 or ref["partial"]:
@@ -161,7 +168,7 @@ def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
     modern = report.get("version", "").startswith("3.")
-    context = report.get("version", "").startswith("3.1.")
+    context = report.get("version", "").startswith(("3.1.", "3.2."))
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -189,7 +196,7 @@ def compare(report):
         if modern and topic == "访问分析":
             key = (topic, row["provider"])
             if key not in cache:
-                cache[key] = scoped_refs(text, row["provider"], context)
+                cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith("3.2."))
             refs = cache[key]
         else:
             refs = evidence(topic)

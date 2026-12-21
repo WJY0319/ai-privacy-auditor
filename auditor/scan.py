@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 import asyncio
 import ipaddress
+from .multipage import screenshot
 from .signals import purpose
 from .policy import analyze
 from .discovery import discover
@@ -88,7 +89,7 @@ async def extract_body(page):
     return text, first, len(parts["sections"])
 
 
-async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False):
+async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
@@ -96,6 +97,15 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             pages = {**pages, DEMO: pages[DEMO].replace("metrics.example.org", "insights.example.net")
                      .replace("theme=blue", "preference=blue"),
                      DEMO+"privacy": pages[DEMO+"privacy"].replace("180", "90")}
+        if demo_path:
+            url = DEMO + demo_path.lstrip("/")
+            policy = pages[DEMO+"privacy"]
+            pages = {**pages, DEMO+"privacy-about": policy,
+                     DEMO+"privacy-pricing": policy.replace("180", "30").replace("90", "30"),
+                     DEMO+"about": '<h1>About</h1><a href="/privacy-about">Privacy Policy</a>',
+                     DEMO+"pricing": """<h1>Pricing</h1><script>document.cookie='ajs_anonymous_id=demo; Secure'</script>
+                     <script src="https://cdn.mxpnl.com/demo.js"></script><a href="/privacy-pricing">Privacy Policy</a>""",
+                     DEMO+"support": "<h1>Support</h1>"}
     elif not await public(url):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
     if demo:
@@ -109,7 +119,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
     async def guard(route):
         req = route.request
         if demo:
-            if req.url in PAGES:
+            if req.url in pages:
                 return await route.fulfill(content_type="text/html; charset=utf-8",
                                            body=pages[req.url])
             return await route.fulfill(status=204)
@@ -148,6 +158,9 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 raise ValueError("无法确定最终站点。")
             cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                        for c in await ctx.cookies()]
+            if restrict_origin and urlsplit(page.url)[:2] != urlsplit(url)[:2]:
+                raise ValueError("Origin changed")
+            evidence = await screenshot(page, images) if images is not None else None
             await ctx.close()
             base = site(host)
             requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
@@ -184,7 +197,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             policy["selection"] = "manual" if policy_url else ("directory" if index else "automatic")
             if requests or cookies:
                 notes.append("请对照摘录核实服务提供方和用途。关键词命中也可能出现在否定句中。")
-            return dict(demo=demo, started_utc=started, final_host=host,
+            return dict(**({"screenshot": evidence} if evidence else {}), demo=demo, started_utc=started, final_host=host,
                         services=classify(requests), third_party_attempts=requests, cookies=cookies, policy=policy,
                         review=notes, limits="一次未交互访问。请求可能被拦截或失败，跨站不代表追踪，未观测到也不能证明不存在。不作法律判断。")
         finally:

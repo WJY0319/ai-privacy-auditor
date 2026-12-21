@@ -13,7 +13,9 @@ from playwright.async_api import Error
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import httpx
-from .scan import scan
+from fastapi.responses import JSONResponse
+from .scan import scan, DEMO
+from .multipage import targets, consistency, scope, DEMO_PATHS
 from .pdf import MAX_BYTES, document_report
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
@@ -34,6 +36,8 @@ class Input(BaseModel):
     policy_url: str = Field(default="", max_length=2048)
     demo: bool = False
     revised: bool = False
+    paths: list[str] = Field(default_factory=list, max_length=3)
+    capture: bool = False
     demo_language: Literal["zh", "en"] = "zh"
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
@@ -74,13 +78,39 @@ def script():
 
 
 @app.post("/audit")
-async def audit(data: Input):
+async def audit(data: Input, request: Request):
     if slot.locked():
         raise HTTPException(429, "请等当前观测结束。")
     async with slot:
         try:
-            result = await asyncio.wait_for(scan(data.url.strip(), data.demo, data.demo_language, data.policy_url.strip(), data.revised), 65)
-            return signed(finish(result, data.jurisdictions))
+            if data.capture and (request.headers.get("x-evidence") != "1" or
+                                 request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
+                raise HTTPException(403)
+            url = DEMO if data.demo else data.url.strip()
+            if data.demo and any(p not in DEMO_PATHS for p in data.paths):
+                raise ValueError("Unknown demo page")
+            urls = targets(url, data.paths)
+            images = {} if data.capture else None
+            result = await asyncio.wait_for(scan(url, data.demo, data.demo_language, data.policy_url.strip(),
+                                                 data.revised, images=images, restrict_origin=bool(urls)), 65)
+            report = finish(result, data.jurisdictions)
+            report["page_scope"] = scope(url, data.paths, data.policy_url.strip(), data.demo_language if data.demo else "")
+            for path, target in zip(data.paths, urls):
+                item = {"path": path}
+                report.setdefault("pages", []).append(item)
+                try:
+                    child = await asyncio.wait_for(scan(target, data.demo, data.demo_language,
+                        revised=data.revised, demo_path=path, images=images, restrict_origin=True), 55)
+                except (ValueError, Error, TimeoutError):
+                    item["error"] = "unavailable"
+                    continue
+                item["report"] = finish(child, data.jurisdictions)
+                item["consistency"] = consistency(report, child)
+            response = signed(report)
+            if images is None:
+                return response
+            return JSONResponse({"report": response.body.decode(), "images": images},
+                                headers={"Cache-Control": "no-store", "X-Review": response.headers["X-Review"]})
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         except (Error, TimeoutError):

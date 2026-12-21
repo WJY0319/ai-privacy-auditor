@@ -279,3 +279,35 @@ def verify_task(key: str, task: str, later: str):
         outcome = "same" if old == new else "changed"
     return dict(before=old, after=new, outcome=outcome, source_changed=different, rules_changed=rules_changed,
                 incomplete=bool(incomplete), started=after["started_utc"])
+
+
+@router.get("/{key}/trend")
+def trend(key: str):
+    from .multipage import point, wording
+    with database() as db:
+        current = read(db, key)
+        if not current.get("page_scope"):
+            raise HTTPException(422)
+        keys = db.execute("""SELECT id FROM snapshots WHERE host=? AND kind=? AND started<=?
+                             ORDER BY started DESC LIMIT 80""",
+                          (current["final_host"], "demo" if current["demo"] else "web",
+                           current["started_utc"]))
+        rows = []
+        previous = None
+        for (identifier,) in keys:
+            report = read(db, identifier)
+            if report.get("page_scope") != current["page_scope"]:
+                continue
+            row = point(report)
+            texts = {"": wording(report["policy"])}
+            for item in report.get("pages", []):
+                texts[item["path"]] = wording(item.get("report", {}).get("policy", {}))
+            if previous is not None:
+                valid = [p for p in texts if texts[p] and previous.get(p)]
+                rows[-1]["compared"] = len(valid)
+                rows[-1]["changed"] = sum(texts[p] != previous[p] for p in valid)
+            previous = texts
+            rows.append(row)
+            if len(rows) == 8:
+                break
+        return rows[::-1]

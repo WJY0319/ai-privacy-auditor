@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.1.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.2.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -951,7 +951,78 @@ el('projectForm').onsubmit=e=>{
   })
 }
 
-function installReport(raw,token,id=''){
+let evidenceImages={}
+function renderPages(d,anchor){
+  if(!d.pages&&!d.screenshot&&!d.page_scope)return
+  const title=t('Page evidence','逐页证据')
+  const panel=block(title,null,'pageEvidence')
+  anchor(panel,'pageEvidence',title)
+  if(d.pages)add(panel,'p',t('Independent visits. Summary, tasks and client PDF cover the main page. Check language and scope before interpreting text differences.','各页独立访问。摘要、任务及客户 PDF 仅覆盖主页面。文字差异需结合语言和适用范围核实。'))
+  if(d.pages||d.screenshot){
+    const grid=add(panel,'div',null,'pageGrid')
+    for(const [i,item] of [{report:d,path:t('Main page','主页面')},...(d.pages||[])].entries()){
+      const card=add(grid,'article'), page=item.report
+      add(card,'h3',item.path)
+      if(!page){add(card,'p',t('Unavailable or redirected outside scope','无法访问或跳转超出范围'));continue}
+      const c=item.consistency
+      if(c){
+        add(card,'strong',({same:t('Same text','正文相同'),different:t('Text differs','正文有差异'),unknown:t('Insufficient text','正文证据不足')})[c.wording])
+        if(c.same_source!=null)add(card,'span',c.same_source?t(' · Same source',' · 同一来源'):t(' · Different source',' · 来源不同'))
+        if(c.samples) c.samples.forEach((s,n)=>add(card,'p',(n?t('Here · ','本页 · '):t('Main · ','主页 · '))+s))
+      }
+      add(card,'p',page.policy.source||t('No policy source recovered','未取得政策来源'))
+      const hosts=page.services.hosts
+      add(card,'b',hosts.length+t(' cross-site hosts',' 个跨站主机')+' · '+page.cookies.length+' Cookie')
+      const list=add(card,'details')
+      add(list,'summary',t('Inspect observations','查看观测明细'))
+      for(const h of hosts)add(list,'p',h.host+' × '+h.count+' · '+(h.service||t('Unknown','未识别'))+(h.endpoint_role?' / '+h.endpoint_role:''))
+      for(const x of page.cookies)add(list,'p',x.name+' @ '+x.domain+' · '+purposeLabel(x.purpose_hint))
+      const hash=page.screenshot?.sha256
+      if(hash){
+        add(card,'small','SHA-256 · '+hash)
+        if(evidenceImages[hash]){
+          const box=add(card,'div',null,'transient')
+          const img=add(box,'img')
+          img.alt=item.path
+          img.src='data:image/jpeg;base64,'+evidenceImages[hash]
+          const link=add(box,'a',t('Save JPEG','保存 JPEG'))
+          link.href=img.src
+          link.download='evidence-'+i+'-'+hash.slice(0,12)+'.jpg'
+        }
+      }else if(page.screenshot)add(card,'p',t('Capture unavailable','截图失败'))
+    }
+    if(Object.keys(evidenceImages).length)add(panel,'button',t('Discard all images','丢弃全部截图')).onclick=()=>{
+      evidenceImages={}
+      panel.querySelectorAll('.transient').forEach(x=>x.remove())
+      render()
+    }
+  }
+  if(!storedId){add(panel,'p',t('Save locally to view trends for this page set.','保存到本机后可查看这组页面的历史趋势。'));return}
+  const btn=add(panel,'button',t('Show saved trends','查看已保存的趋势'))
+  btn.onclick=async()=>{
+    btn.disabled=true
+    try{
+      const rows=await (await archiveRequest('/'+storedId+'/trend')).json()
+      btn.remove()
+      add(panel,'p',t('Up to 8 matching visits from 80 recent site records. Counts are unique across pages. Policy changes show changed / comparable pages.','从本站最近 80 条记录中选取最多 8 次同范围访问。各项跨页去重，政策变化按变化页数 / 可比较页数显示。'))
+      const table=add(add(panel,'div',null,'trendScroll'),'table')
+      const header=add(table,'tr')
+      for(const s of [t('Local time','本地时间'),t('Pages','页面'),t('Hosts','跨站主机'),'Cookie',t('Services','服务'),t('Policy Δ','政策变化')])add(header,'th',s)
+      for(const row of rows){
+        const tr=add(table,'tr')
+        add(tr,'td',new Date(row.start).toLocaleString())
+        add(tr,'td',row.completed+'/'+row.total)
+        for(const key of ['hosts','cookies','services']){
+          const cell=add(tr,'td',row[key]??'—')
+          if(row[key])add(cell,'div',null,'trendBar').style.width=100*row[key]/Math.max(...rows.map(r=>r[key]||0))+'%'
+        }
+        add(tr,'td',row.compared?row.changed+'/'+row.compared:'—')
+      }
+    }catch{btn.disabled=false;btn.textContent=t('Retry trends','重试趋势')}
+  }
+}
+function installReport(raw,token,id='',images={}){
+  evidenceImages=images
   const data=JSON.parse(raw)
   el('clientPaper')?.remove()
   current=data
@@ -1355,7 +1426,7 @@ function clientReport(d,locationOf,actions){
   const ranks=[t('Verify first','优先核实'),t('Investigate','补充核查'),t('Routine review','常规复核')]
   const legend=t('P1 · Apparent contradiction   /   P2 · Missing evidence or unclear scope   /   P3 · Routine validation',
     'P1 · 表述与观测可能冲突　/　P2 · 证据不足或范围待核实　/　P3 · 常规验证')
-  const scope=pdf?t('Text review only. No website visit or browser observations.','仅复核文档文字，未访问网站或观测浏览器行为。'):
+  const scope=d.pages?t('Main page only. See JSON for additional visits.','仅含主页面，其他页面见 JSON。'):pdf?t('Text review only. No website visit or browser observations.','仅复核文档文字，未访问网站或观测浏览器行为。'):
     t('One isolated visit. Request attempts do not establish delivery or data use.','仅记录一次独立访问。请求尝试无法证明数据已送达或实际使用。')
   const limit=t('Priorities indicate review order. No legal or compliance determination.','优先级仅表示核查顺序，不构成法律或合规结论。')
   const coverageLabel=({extracted:t('Text extracted · verify scope','正文已提取 · 范围待核对'),
@@ -1561,6 +1632,11 @@ function render() {
     lang:t('中文','English'), title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私证据报告'),
     intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('One visit · No consent clicks · Local analysis','单次访问 · 不点击同意 · 本地分析')) +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
+    batchTitle:t('Multiple pages & screenshots','多页面与截图'),
+    multiLabel:t('Compare additional pages','对比附加页面'),
+    batchHint:t('One public path per line, up to 3 on the same origin. Omit parameters. Use the final main URL. Demo uses three fixtures.','每行一个同源公开路径，最多 3 个，不含参数。主页面请填跳转后的地址。示例使用三个预设页面。'),
+    captureLabel:t('Capture viewports for this run only','仅本次截取各页首屏'),
+    captureHint:t('Images may show personal data despite form masking. Download separately before replacing this report. Only hashes enter history and JSON.','即使遮挡表单，图片仍可能含个人信息。请在切换报告前单独下载。历史和 JSON 仅保留图片摘要。'),
     consentTitle:t('Compare Cookie choices','Cookie 同意前后对比'),
     consentHint:t('Requires a graphical desktop. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面环境。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
     beginChoice:t('Open fresh window','打开独立窗口'),cancelChoice:t('Cancel comparison','取消对比'),
@@ -1615,7 +1691,7 @@ function render() {
   })[error] || t('Review failed. Check the local server, browser and network.','观测失败，请检查本地服务、浏览器和网络。')
   if (!resultMode) return
   el('title').textContent=pdfMode?t('Document review','文档复核报告'):current.final_host
-  el('intro').textContent=pdfMode?t('Policy text only · No website visit','仅分析政策文字 · 未访问网站'):t('One visit · Findings require manual review','单次访问 · 结果需人工复核')
+  el('intro').textContent=pdfMode?t('Policy text only · No website visit','仅分析政策文字 · 未访问网站'):current.pages?t('Main page summary · See page evidence for comparisons','主页面摘要 · 对比详见逐页证据'):t('One visit · Findings require manual review','单次访问 · 结果需人工复核')
   const d = current, p = d.policy
   status.textContent = (d.demo ? t('Simulated visit · ','模拟数据 · ') : '') + (pdfMode?t('Local PDF','本地 PDF'):d.final_host) + ' · ' +
     new Date(d.started_utc).toLocaleString(document.documentElement.lang)
@@ -1668,6 +1744,7 @@ function render() {
     }
   }
   clientReport(d,locationOf,actions)
+  renderPages(d,anchor)
   brief(d,locationOf,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
@@ -1854,16 +1931,30 @@ async function run(demo,revised=false) {
   error = 0
   const data = {demo,revised,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
     jurisdictions:Array.from(document.querySelectorAll('#form fieldset input:checked'),x=>x.value)}
-  const controls = document.querySelectorAll('#form input,#form button')
+  data.capture=!pdfMode&&el('capture').checked
+  data.paths=!pdfMode&&el('multi').checked?(demo?['/about','/pricing','/support']:el('paths').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)):[]
+  if(!pdfMode&&!demo&&el('multi').checked&&(!data.paths.length||data.paths.length>3||new Set(data.paths).size!==data.paths.length)){
+    busy=false
+    el('batchOptions').open=true
+    el('paths').setCustomValidity(t('Enter 1–3 distinct paths.','请填写 1 至 3 个不同的路径。'))
+    el('paths').reportValidity()
+    el('paths').setCustomValidity('')
+    return
+  }
+  el('capture').checked=false
+  const controls = document.querySelectorAll('#form input,#form button,#paths')
   controls.forEach(x=>x.disabled=true)
   render()
   try {
     const file = el('file').files[0]
     if (pdfMode && file.size > 10485760) {error=413;return}
-    const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json','X-Evidence':'1'},body:JSON.stringify(data)})
     if (!r.ok) error = pdfMode && r.status===422 ? (await r.json()).detail : r.status
     else {
-      installReport(await r.text(),r.headers.get('X-Review'))
+      if(data.capture){
+        const payload=await r.json()
+        installReport(payload.report,r.headers.get('X-Review'),'',payload.images)
+      }else installReport(await r.text(),r.headers.get('X-Review'))
     }
   } catch { error = 500 }
   finally {
@@ -1875,6 +1966,7 @@ async function run(demo,revised=false) {
     if (current) goTop()
   }
 }
+el('paths').oninput=()=>{el('multi').checked=!!el('paths').value.trim()}
 el('policyUrl').oninvalid = () => {el('policyUrl').closest('details').open=true}
 el('form').onsubmit = event => { event.preventDefault(); run(false) }
 el('demo').onclick = () => run(true)

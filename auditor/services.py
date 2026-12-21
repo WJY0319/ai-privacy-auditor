@@ -1,6 +1,6 @@
 """Offline, exact-host hints. Never infer a data transfer from a service label."""
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
 STRIPE = "https://docs.stripe.com/security/guide"
 RULES = {
@@ -58,11 +58,21 @@ ENDPOINTS = {
 for domain, (provider, role, reference) in ENDPOINTS.items():
     RULES[domain] = (provider, "访问分析", reference)
 
+V12 = RULES.copy()
+MIXPANEL = "https://github.com/mixpanel/mixpanel-js/blob/master/src/mixpanel-core.js"
+EXTRA = {
+    "cdn.mxpnl.com": ("Mixpanel", "asset", MIXPANEL),
+    "api-js.mixpanel.com": ("Mixpanel", "sdk_api", MIXPANEL),
+    "cdn.heapanalytics.com": ("Heap", "asset", "https://developers.heap.io/docs/install-heapjs"),
+}
+for domain, (provider, role, reference) in EXTRA.items():
+    RULES[domain] = (provider, "访问分析", reference)
+
 LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不能确认请求成功、追踪行为、传输内容或接收方所在地。"
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
@@ -71,7 +81,9 @@ def classify(attempts, version=VERSION):
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version == VERSION and host in ENDPOINTS:
+            if version == VERSION and host in EXTRA:
+                hosts[host]["endpoint_role"] = EXTRA[host][1]
+            if version in ("1.2.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
