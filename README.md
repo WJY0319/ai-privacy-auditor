@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 2.7.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 2.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
@@ -12,6 +12,20 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 ## Start without installing Python
 
 [Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
+
+## Remediation & retests / 整改任务与复测
+
+1. Save a review locally. Open **Remediation & retests** under the executive summary. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
+2. After making changes, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
+3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
+
+Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
+
+1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
+2. 整改后重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
+3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
+
+每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
 
 ## Client PDF reports / 客户 PDF 报告
 

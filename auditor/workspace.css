@@ -217,3 +217,12 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .rankCounts strong{display:block;font-size:24px}
 .rankCounts span{font-size:13px}
 @media(max-width:550px){.executive,.clientPanel{padding:14px}.rankCounts div{padding:8px}.rankCounts span{font-size:12px}}
+
+.taskBar,.retestProof:not(:empty){background:#eff7f4;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:13px}
+.taskBar span{margin:0 12px}
+.taskControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.taskControls :is(select,textarea),.taskBar select{padding:9px;border:1px solid #b7d0c9;border-radius:8px;font:inherit;background:white;color:var(--ink);max-width:100%;min-width:0}
+.taskControls textarea{flex:1 1 230px;resize:vertical}
+.taskControls button,.taskBar button{font-size:13px;padding:8px 10px}
+.taskControls small{flex-basis:100%}
+.retestProof p{white-space:pre-wrap;overflow-wrap:anywhere}

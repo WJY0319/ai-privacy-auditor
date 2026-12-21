@@ -66,3 +66,102 @@ class History(unittest.TestCase):
         self.assertTrue(result["partial"])
         self.assertNotIn("cookies",result)
         self.assertEqual(len(result["lines"]),200)
+
+
+class Remediation(unittest.TestCase):
+    setUp = History.setUp
+    store = History.store
+
+    def baseline(self, when="2026-01-01", quote="30 days", host="example.org"):
+        report = sample(quote, when, host)
+        report.update(comparison=dict(rows=[dict(topic="数据保留", status="无法验证",
+                                                citations=[dict(quote=quote)])]))
+        return report
+
+    def test_edit_compare_and_delete(self):
+        c = self.client
+        first = self.store(self.baseline())
+        later = self.store(self.baseline("2026-02-01", "90 days"))
+        path = f"/history/{first}/tasks"
+        self.assertEqual(c.get(path, headers={"X-History":"0"}).status_code, 403)
+        self.assertEqual(c.get(path).json()["candidates"][0]["id"], later)
+        payload = dict(state="active", revision=0, note="review retention", retest=later)
+        url = path + "/row:0"
+        original = c.get("/history/"+first).content
+        self.assertEqual(c.put(url, json=payload).status_code, 200)
+        self.assertEqual(c.put(url, json=payload).status_code, 409)
+        self.assertEqual(c.get("/history/"+first).content, original)
+        result = c.get(url+"/compare/"+later).json()
+        self.assertEqual(result["outcome"], "changed")
+        self.assertEqual(result["after"][0]["quotes"], ["90 days"])
+        self.assertEqual(c.get(path).json()["records"]["row:0"]["state"], "active")
+        for revision, state in enumerate(["resolved", "pending"], 1):
+            self.assertEqual(c.put(url, json=dict(payload, revision=revision, state=state)).json()["state"], state)
+        c.delete("/history/"+later)
+        record = c.get(path).json()["records"]["row:0"]
+        self.assertIsNone(record["retest"])
+        self.assertEqual(record["note"], payload["note"])
+        c.delete("/history/"+first)
+        self.assertEqual(c.get(path).status_code, 404)
+        self.store(self.baseline())
+        self.assertEqual(c.get(path).json()["records"], {})
+
+    def test_scope_and_validation(self):
+        c = self.client
+        first = self.store(self.baseline())
+        path = f"/history/{first}/tasks/row:0"
+        payload = dict(state="active", revision=0, note="")
+        for item in (self.baseline("2025-12-31"), self.baseline("2026-02-01",host="other.org"),
+                     dict(self.baseline("2026-02-01"), demo=True),dict(self.baseline("2026-02-01"),mode="pdf")):
+            key = self.store(item)
+            self.assertEqual(c.put(path,json=dict(payload,retest=key)).status_code,422)
+            self.assertEqual(c.get(path+"/compare/"+key).status_code,422)
+        for extra in (dict(state="approved"),dict(note="x"*1001),dict(revision=-1)):
+            self.assertEqual(c.put(path,json={**payload,**extra}).status_code,422)
+        self.assertEqual(c.put(path+"1",json=payload).status_code,422)
+        self.assertEqual(c.put(path,json=payload,headers={"Sec-Fetch-Site":"cross-site"}).status_code,403)
+
+    def test_missing_partial_and_reordered(self):
+        c = self.client
+        first = self.store(self.baseline())
+        path = f"/history/{first}/tasks/row:0/compare/"
+        for expected in ("same", "absent", "inconclusive"):
+            item = self.baseline("2026-02-01")
+            rows = item["comparison"]["rows"]
+            if expected == "same":
+                rows.insert(0, dict(topic="Cookie",status="无可用正文",citations=[]))
+            else:
+                rows.clear()
+                if expected == "inconclusive":
+                    item["policy"]["truncated"] = True
+            self.assertEqual(c.get(path+self.store(item)).json()["outcome"], expected)
+
+    def test_projects_on_same_host(self):
+        from auditor.history import database
+        from auditor.projects import setup
+        keys = [self.store(self.baseline(f"2026-01-0{i}")) for i in (1, 2, 3)]
+        with database() as db:
+            setup(db)
+            for project in ("a", "b"):
+                db.execute("INSERT INTO projects(id,url) VALUES (?,?)", (project, "https://example.org/"+project))
+            db.executemany("INSERT INTO visits VALUES (?,?)", zip(("a", "b", "a"), keys))
+        path = f"/history/{keys[0]}/tasks"
+        self.assertEqual([v["id"] for v in self.client.get(path).json()["candidates"]], [keys[2]])
+        self.assertEqual(self.client.get(path+"/row:0/compare/"+keys[1]).status_code, 422)
+
+    def test_pdf_excerpt_and_coverage(self):
+        def document(date, text):
+            data = self.baseline(date)
+            data.update(mode="pdf", overview=[dict(topic="数据保留", quote=text)])
+            data["policy"].update(text=text, empty_pages=[2] if date.endswith("01") else [])
+            return self.store(data)
+        old = document("2026-03-01","30 days")
+        new = document("2026-03-02","60 days")
+        path = f"/history/{old}/tasks/"
+        self.assertEqual(self.client.get(path+"coverage/compare/"+new).json()["outcome"],"changed")
+        self.assertEqual(self.client.get(path+"excerpt:0/compare/"+new).json()["outcome"],"inconclusive")
+        result = self.client.put(path+"excerpt:0",json=dict(state="resolved",note="checked",revision=0,retest=new))
+        self.assertEqual(result.status_code,200)
+        row = next(x for x in self.client.get("/history").json() if x["id"] == old)
+        self.assertEqual((row["tracked"],row["resolved"]),(1,1))
+        self.assertNotIn("checked",str(row))

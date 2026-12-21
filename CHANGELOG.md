@@ -1,5 +1,11 @@
 # Community release notes
 
+## 2.8.0
+
+Track remediation status and notes per saved report, link a later observation and compare task evidence. Status changes remain manual.
+
+支持按报告保存整改状态和备注，关联后续复测并逐项核对证据，由人工决定是否关闭任务。
+
 ## 2.7.0
 
 ### Client PDF reports / 客户 PDF 报告

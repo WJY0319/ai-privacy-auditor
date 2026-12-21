@@ -66,7 +66,7 @@ jobs:
         run: >-
           .\.venv\Scripts\python.exe -m unittest tests.test_pdf tests.test_deployment
           tests.test_interface tests.test_launcher tests.test_hardware tests.test_pull
-          tests.test_ai_setup -v
+          tests.test_ai_setup tests.test_history -v
 
   container:
     runs-on: ubuntu-latest

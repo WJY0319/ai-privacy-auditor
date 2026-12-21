@@ -166,7 +166,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.7.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'2.8.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -984,6 +984,7 @@ function archiveView(){
     }
     const desc=add(title,'span',(s.kind==='demo'?t('Demo · ','示例 · '):'')+(s.host||'PDF')+' · '+format(s))
     add(desc,'small',' #'+s.id.slice(0,7))
+    if(s.tracked)add(desc,'small',t(' · Tracked '+s.tracked+' · Resolved '+s.resolved,' · 已跟踪 '+s.tracked+' 项 · 已解决 '+s.resolved+' 项'))
     const open=add(row,'button',t('Open','打开'),'reopen')
     open.disabled=busy
     open.onclick=()=>historyAction(async()=>{
@@ -997,8 +998,9 @@ function archiveView(){
       goTop()
     })
     add(row,'button',t('Delete','删除'),'remove').onclick=()=>historyAction(async()=>{
-      if(!confirm(t('Delete this saved copy? This cannot be undone.','永久删除此条本地记录？此操作无法撤销。')+' '+format(s)))return
+      if(!confirm(t('Delete this report and its task notes? Linked retests will be detached.','永久删除此报告及其整改备注？其他任务对本报告的复测关联也将解除。')+' '+format(s)))return
       await archiveRequest('/'+s.id,{method:'DELETE'})
+      if(current&&storedId!==s.id&&el('report').querySelector('.taskBar'))render()
       await projectsAction()
       if(storedId===s.id){storedId='';render()}
       await refreshHistory()
@@ -1067,11 +1069,155 @@ fetch('/setup').then(r=>r.json()).then(data=>{
 
 // These fields are deliberately separate from signed evidence and history.
 const clientFields=new WeakMap()
+// Keep drafts in the current report only. Never mutate the signed report.
+const workLogs=new WeakMap()
+function remediation(list,d,tasks){
+  if(!tasks.length)return
+  const baseline=storedId
+  const area=add(list,'div',null,'taskBar')
+  list.insertBefore(area,list.children[1])
+  if(!baseline){
+    add(area,'p',t('Save this report locally to track work and compare a later review.','将本份报告保存到本机后，可记录整改并对照后续复测。'))
+    add(area,'button',t('Save report to track tasks','保存报告并跟踪整改')).onclick=saveCurrent
+    return
+  }
+  const path='/'+baseline+'/tasks'
+  const states={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}
+  const log=workLogs.get(d)||{drafts:new Map(),filter:'',open:false}
+  workLogs.set(d,log)
+  list.open=log.open
+  const message=add(area,'p')
+  message.setAttribute('role','status')
+  const rootItems=[...list.querySelectorAll('.caseItem')]
+  async function load(){
+    if(area.dataset.loaded)return
+    area.dataset.loaded='1'
+    message.textContent=t('Loading tasks…','正在读取整改记录…')
+    try{
+      const data=await (await archiveRequest(path)).json()
+      if(!area.isConnected)return
+      message.textContent=t('Stored locally without encryption. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','本机明文存储，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
+      const filter=add(area,'select')
+      filter.setAttribute('aria-label',t('Filter tasks','筛选整改任务'))
+      const count=add(area,'span')
+      const refresh=add(area,'button',t('Refresh records','刷新记录'))
+      refresh.onclick=()=>{
+        if(log.drafts.size&&!confirm(t('Discard unsaved edits and reload?','放弃未保存的修改并刷新？')))return
+        log.drafts.clear()
+        render()
+      }
+      function update(){
+        const state=x=>data.records[x.key]?.state||'pending'
+        const total=s=>tasks.filter(x=>!s||state(x)===s).length
+        filter.replaceChildren(...Object.entries({'':t('All','全部'),...states}).map(([v,name])=>new Option(name+' · '+total(v),v)))
+        filter.value=log.filter
+        count.textContent=t('Resolved ','已解决 ')+total('resolved')+' / '+tasks.length
+        rootItems.forEach((node,i)=>{node.hidden=!!log.filter&&state(tasks[i])!==log.filter})
+      }
+      filter.onchange=()=>{log.filter=filter.value;update()}
+      update()
+      tasks.forEach((x,i)=>{
+        const item=rootItems[i]
+        item.dataset.task=x.key
+        const controls=add(item,'div',null,'taskControls')
+        const saved=data.records[x.key]||{state:'pending',note:'',revision:0,retest:null}
+        const edit=log.drafts.get(x.key)||{...saved}
+        const state=add(controls,'select')
+        state.setAttribute('aria-label',t('Task status','整改状态'))
+        for(const [v,name] of Object.entries(states))state.add(new Option(name,v))
+        state.value=edit.state
+        const note=add(controls,'textarea')
+        note.maxLength=1000
+        note.rows=2
+        note.placeholder=t('What changed? Avoid sensitive data.','整改备注，请勿填写敏感信息。')
+        note.setAttribute('aria-label',t('Remediation notes','整改备注'))
+        note.value=edit.note
+        const later=add(controls,'select')
+        later.setAttribute('aria-label',t('Retest report','复测报告'))
+        later.add(new Option(data.candidates.length?t('No linked retest','未关联复测'):t('No later saved review','暂无后续已保存报告'),''))
+        for(const c of data.candidates)later.add(new Option(new Date(c.started).toLocaleString()+' · #'+c.id.slice(0,7),c.id))
+        later.value=edit.retest||''
+        const save=add(controls,'button',t('Save task','保存整改'))
+        const status=add(controls,'small')
+        status.setAttribute('role','status')
+        const proof=add(item,'div',null,'retestProof')
+        let serial=0
+        function stamp(){
+          status.textContent=edit.updated?t('Saved · ','已保存 · ')+new Date(edit.updated).toLocaleString():''
+        }
+        function dirty(){
+          Object.assign(edit,{state:state.value,note:note.value,retest:later.value||null})
+          log.drafts.set(x.key,edit)
+          status.textContent=t('Unsaved','尚未保存')
+        }
+        if(log.drafts.has(x.key))dirty()
+        else stamp()
+        state.onchange=note.oninput=dirty
+        async function compare(){
+          const id=++serial
+          proof.replaceChildren()
+          if(!later.value)return
+          proof.textContent=t('Checking evidence…','正在比对证据…')
+          try{
+            const result=await (await archiveRequest(path+'/'+x.key+'/compare/'+later.value)).json()
+            if(serial!==id)return
+            proof.replaceChildren()
+            add(proof,'strong',({same:t('Evidence unchanged','证据未变'),changed:t('Evidence changed','证据有变化'),
+              absent:t('No matching evidence this time','本次未发现对应证据'),inconclusive:t('Sources differ or coverage is incomplete','来源不同或证据不完整，暂不能判断')})[result.outcome])
+            add(proof,'p',t('Verify the scope and changes manually. A missing observation does not prove a fix.','请人工核对适用范围和整改结果。未再观测到不代表修复成功。'))
+            for(const [title,rows,time] of [[t('Baseline','基线'),result.before,d.started_utc],[t('Retest','复测'),result.after,result.started]]){
+              add(proof,'strong',title+' · '+new Date(time).toLocaleString())
+              if(!rows.length)add(proof,'p',t('No match','未匹配'))
+              for(const r of rows){
+                if('available' in r)add(proof,'p',[r.available?t('Text available','有正文'):t('Text unavailable','无正文'),r.truncated?t('Truncated','已截断'):'',r.empty.length?t('Empty pages ','空白页 ')+r.empty.join(', '):''].filter(Boolean).join(' · '))
+                if(r.status)add(proof,'p',label(r.topic)+' · '+label(r.status))
+                if(r.flags?.length)add(proof,'p',r.flags.map(f=>({duration:t('Duration','期限'),recipient:t('Recipient','接收方'),purpose:t('Purpose','目的')})[f]).join(' · '))
+                for(const [host,type,n] of r.requests||[])add(proof,'p',host+' · '+type+' × '+n)
+                for(const [name,domain,secure,http,same] of r.cookies||[])add(proof,'p',name+' @ '+domain+' · Secure='+secure+' · HttpOnly='+http+' · SameSite='+same)
+                for(const quote of r.quotes||[r.quote])if(quote)add(proof,'p',quote)
+              }
+            }
+          }catch{if(serial===id)proof.textContent=t('Retest unavailable. Refresh records.','复测不可用，请刷新记录。')}
+        }
+        const verify=add(controls,'button',t('Compare evidence','比对证据'))
+        verify.disabled=!later.value
+        verify.onclick=compare
+        later.onchange=()=>{dirty();verify.disabled=!later.value;compare()}
+        save.onclick=async()=>{
+          dirty()
+          const {state:stage,note:text,revision,retest}=edit
+          save.disabled=state.disabled=note.disabled=later.disabled=true
+          try{
+            const r=await archiveRequest(path+'/'+x.key,{method:'PUT',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({state:stage,note:text,revision,retest})})
+            const record=await r.json()
+            data.records[x.key]=record
+            Object.assign(edit,record)
+            log.drafts.delete(x.key)
+            stamp()
+            update()
+            if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
+            if(!area.isConnected&&current===d&&storedId===baseline)render()
+          }catch(e){
+            status.textContent=e.message==='409'?t('Changed in another tab. Copy your note before refreshing.','其他页面已修改，请复制备注后刷新。'):t('Save failed. Check the reports and retry.','保存失败，请检查记录后重试。')
+          }finally{save.disabled=state.disabled=note.disabled=later.disabled=false}
+        }
+      })
+    }catch{
+      delete area.dataset.loaded
+      message.textContent=t('Could not load tasks. Reopen this section to retry.','无法载入整改任务，请收起后重新打开。')
+    }
+  }
+  list.ontoggle=()=>{log.open=list.open;if(list.open)load()}
+  if(list.open)load()
+}
+
 function reportPlan(d,locationOf){
   const p=d.policy, documentOnly=d.mode==='pdf'
   const tasks=[]
+  let key="coverage"
   function task(rank,title,reason,action,ref='',quotes=[]){
-    tasks.push({rank,title,reason,action,ref,quotes})
+    tasks.push({key,rank,title,reason,action,ref,quotes})
   }
   if(!p.text||p.truncated||p.empty_pages?.length){
     const gap=!p.text?t('No policy text available','未取得政策正文'):
@@ -1082,7 +1228,8 @@ function reportPlan(d,locationOf){
       p.empty_pages?.length?t('Pages ','页码 ')+p.empty_pages.join(', '):'')
   }
   if(!documentOnly){
-    for(const row of d.comparison.rows){
+    for(const [index,row] of d.comparison.rows.entries()){
+      key='row:'+index
       const kind=priority(row)
       const qualified=row.citations.some(c=>['conditional','mixed','scoped','possible','denial'].includes(c.wording))
       const rank=kind==='alert'?1:kind==='related'&&!qualified?3:2
@@ -1097,7 +1244,8 @@ function reportPlan(d,locationOf){
     recipient:t('Identify each recipient and the fields they receive.','列明接收方并核实每一方收到的字段。'),
     purpose:t('Match each stated purpose to a feature and the data it needs.','逐项核对处理目的、对应功能和必要字段。')
   }
-  for(const c of d.overview||[]){
+  for(const [index,c] of (d.overview||[]).entries()){
+    key='excerpt:'+index
     const issues=(c.flags||[]).filter(f=>flags[f])
     if(!documentOnly&&!issues.length)continue
     const action=issues.length?issues.map(f=>flags[f]).join(' '):nextCheck(focusByTopic[c.topic])
@@ -1172,7 +1320,13 @@ function clientReport(d,locationOf,actions){
         add(line,'p',x.action)
         if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>{
           list.open=true
-          list.children[i+1].scrollIntoView({block:'center'})
+          const target=list.querySelectorAll('.caseItem')[i]
+          if(target.hidden){
+            const filter=list.querySelector('.taskBar select')
+            filter.value=''
+            filter.onchange()
+          }
+          target.scrollIntoView({block:'center'})
         }
       }
     }
@@ -1191,8 +1345,9 @@ function clientReport(d,locationOf,actions){
   executive(summary,false)
   const list=add(summary,'details')
   list.hidden=!tasks.length
-  add(list,'summary',t('All tasks and evidence','全部任务与依据')+' ('+tasks.length+')')
+  add(list,'summary',t('Remediation & retests','整改任务与复测')+' ('+tasks.length+')')
   evidence(list)
+  remediation(list,d,tasks)
   function printClient(){
     el('clientPaper')?.remove()
     const paper=add(document.body,'div')

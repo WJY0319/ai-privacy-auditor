@@ -1,4 +1,7 @@
 """Explicit local snapshots. Reading history never starts a scan or inference."""
+from datetime import datetime, timezone
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
 import hmac
 import json
 import secrets
@@ -69,8 +72,12 @@ def listing():
     if not DB.exists():
         return []
     with database() as db:
-        return [dict(id=k, started=t, kind=m, host=h) for k, t, m, h in
-                db.execute("SELECT id, started, kind, host FROM snapshots ORDER BY started DESC, id")]
+        task_table(db)
+        return [dict(id=k, started=t, kind=m, host=h, tracked=n, resolved=done) for k, t, m, h, n, done in
+                db.execute("""SELECT s.id, s.started, s.kind, s.host, count(r.task),
+                              sum(CASE WHEN r.state='resolved' THEN 1 ELSE 0 END)
+                              FROM snapshots s LEFT JOIN remediation r ON s.id=r.baseline
+                              GROUP BY s.id ORDER BY s.started DESC,s.id""")]
 
 
 def read(db, key):
@@ -135,3 +142,133 @@ def compare_saved(first: str, second: str):
     with database() as db:
         pair = [read(db, key) for key in (first, second)]
     return changes(*sorted(pair, key=lambda d: d["started_utc"]))
+
+
+# Annotations live outside the signed snapshot. Deleting a later observation
+# invalidates the link only, while deleting the baseline removes its work log.
+def task_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS remediation (
+        baseline TEXT REFERENCES snapshots(id) ON DELETE CASCADE,
+        task TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL,
+        retest TEXT REFERENCES snapshots(id) ON DELETE SET NULL,
+        revision INTEGER NOT NULL, updated TEXT NOT NULL,
+        PRIMARY KEY(baseline, task))""")
+
+
+def valid_tasks(data):
+    policy = data["policy"]
+    if not policy.get("text") or policy.get("truncated") or policy.get("empty_pages"):
+        yield "coverage"
+    pdf = data.get("mode") == "pdf"
+    if not pdf:
+        for i, _ in enumerate(data.get("comparison", {}).get("rows", [])):
+            yield f"row:{i}"
+    for i, item in enumerate(data.get("overview", [])):
+        if pdf or item.get("flags"):
+            yield f"excerpt:{i}"
+
+
+def candidates(db, key):
+    # Two tracked URLs can share a host. Keep a project baseline scoped to
+    # its own visits while the project exists, including scheduled visits.
+    project = None
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='visits'").fetchone():
+        project = db.execute("SELECT project FROM visits WHERE snapshot=?", (key,)).fetchone()
+    scope = " AND b.id IN (SELECT snapshot FROM visits WHERE project=?)" if project else ""
+    return [dict(id=k, started=started) for k, started in db.execute("""
+        SELECT b.id,b.started FROM snapshots a JOIN snapshots b
+        ON a.kind=b.kind AND a.host=b.host AND julianday(b.started)>julianday(a.started)
+        WHERE a.id=?""" + scope + " ORDER BY b.started DESC,b.id", (key, *(project or ())))]
+
+
+@router.get("/{key}/tasks")
+def tasks(key: str):
+    with database() as db:
+        read(db, key)
+        task_table(db)
+        records = {task: dict(state=state, note=note, retest=retest, revision=rev, updated=updated)
+                   for task, state, note, retest, rev, updated in db.execute(
+                       "SELECT task,state,note,retest,revision,updated FROM remediation WHERE baseline=?", (key,))}
+        return dict(records=records, candidates=candidates(db, key))
+
+
+class TaskEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["pending", "active", "resolved"]
+    note: str = Field(max_length=1000)
+    revision: int = Field(ge=0, strict=True)
+    retest: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
+
+
+@router.put("/{key}/tasks/{task}")
+def update_task(key: str, task: str, edit: TaskEdit):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        task_table(db)
+        baseline = read(db, key)
+        if task not in valid_tasks(baseline):
+            raise HTTPException(422, "Unknown task")
+        if edit.retest:
+            if not any(row["id"] == edit.retest for row in candidates(db, key)):
+                raise HTTPException(422, "Choose a later compatible review")
+            read(db, edit.retest)
+        row = db.execute("SELECT revision FROM remediation WHERE baseline=? AND task=?",
+                         (key, task)).fetchone()
+        if (row[0] if row else 0) != edit.revision:
+            raise HTTPException(409, "Task changed")
+        updated = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT OR REPLACE INTO remediation VALUES (?,?,?,?,?,?,?)",
+                   (key, task, edit.state, edit.note, edit.retest, edit.revision+1, updated))
+        return dict(state=edit.state, note=edit.note, retest=edit.retest,
+                    revision=edit.revision+1, updated=updated)
+
+
+def task_evidence(report, task, baseline):
+    """Match an immutable baseline item by host or topic, never by later row order."""
+    p = report["policy"]
+    if task == "coverage":
+        return [dict(available=bool(p.get("text")), truncated=bool(p.get("truncated")),
+                     empty=p.get("empty_pages", []))]
+    kind, index = task.split(":")
+    if kind == "excerpt":
+        topic = baseline["overview"][int(index)]["topic"]
+        return [dict(quote=c["quote"], flags=c.get("flags", []), truncated=c.get("truncated", False))
+                for c in report.get("overview", []) if c["topic"] == topic]
+    original = baseline["comparison"]["rows"][int(index)]
+    result = []
+    for row in report.get("comparison", {}).get("rows", []):
+        if "requests" in original:
+            if "requests" not in row or row["observed"] != original["observed"]:
+                continue
+        elif original["topic"] != row["topic"]:
+            continue
+        result.append(dict(topic=row["topic"], status=row["status"],
+                           quotes=[c["quote"] for c in row["citations"]],
+                           requests=sorted([r["host"], r["type"], r["count"]]
+                                           for i in row.get("requests", [])
+                                           for r in [report["third_party_attempts"][i]]),
+                           cookies=sorted([c["name"], c["domain"], c.get("secure"), c.get("httpOnly"),
+                                           c.get("sameSite")] for i in row.get("cookies", [])
+                                          for c in [report["cookies"][i]])))
+    return result
+
+
+@router.get("/{key}/tasks/{task}/compare/{later}")
+def verify_task(key: str, task: str, later: str):
+    with database() as db:
+        before = read(db, key)
+        if task not in valid_tasks(before) or not any(c["id"] == later for c in candidates(db, key)):
+            raise HTTPException(422)
+        after = read(db, later)
+    old, new = (task_evidence(r, task, before) for r in (before, after))
+    a, b = before["policy"], after["policy"]
+    incomplete = any(not p.get("text") or p.get("truncated") or p.get("empty_pages") for p in (a, b))
+    different = a.get("source") != b.get("source")
+    if task != "coverage" and (incomplete or different or any(x.get("truncated") for x in old+new)):
+        outcome = "inconclusive"
+    elif not new:
+        outcome = "absent"
+    else:
+        outcome = "same" if old == new else "changed"
+    return dict(before=old, after=new, outcome=outcome, source_changed=different,
+                incomplete=bool(incomplete), started=after["started_utc"])

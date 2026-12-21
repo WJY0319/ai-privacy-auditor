@@ -1,4 +1,18 @@
-# AI Privacy Auditor v2.7.0 · Portable / 便携版
+# AI Privacy Auditor v2.8.0 · Portable / 便携版
+
+## Remediation & retests / 整改任务与复测
+
+1. Save a review locally. Open **Remediation & retests** under the executive summary. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
+2. After making changes, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
+3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
+
+Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
+
+1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
+2. 整改后重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
+3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
+
+每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
 
 ## Client PDF reports / 客户 PDF 报告
 
@@ -16,13 +30,13 @@ The executive summary counts tasks and shows up to three first actions. P1 flags
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.7.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v2.8.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-2.7.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-2.7.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-2.7.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-2.8.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-2.8.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-2.8.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -85,4 +99,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.7.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v2.8.0/CHANGELOG.md)
