@@ -3,337 +3,65 @@
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
 [Community Edition 2.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
-Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
+Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
-[Preview the start screen](docs/start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
+**[Download for desktop](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [Docker or source](docs/deployment.md) · [User guide](docs/guide.md) · [Give feedback](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)
 
-![English demo showing three cross-site hosts and one cookie in a simulated visit](docs/demo.png)
+No account, API key or model required. The built-in demo uses simulated pages. Optional local AI runs through Ollama and is off by default.
 
-## Start without installing Python
+## Try a retest without visiting a real site
 
-[Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](docs/portable.md)
+Extract the entire [portable archive](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). Keep the runtime folder beside the launcher. Python and Chromium are included.
 
-## Remediation & retests / 整改任务与复测
-
-1. Save a review locally. Open **Remediation & retests** under the executive summary. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
-2. After making changes, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
-3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
-
-Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
-
-1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
-2. 整改后重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
-3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
-
-每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
-
-## Client PDF reports / 客户 PDF 报告
-
-Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
-
-The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
-
-**Executive summary only** omits the evidence appendix. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
-
-在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
-
-管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
-
-勾选 **仅管理层摘要** 可省略证据附录。完整版可能包含主机名、Cookie 名称、原文摘录、行号和原始 PDF 页码，分享前请检查。客户字段只用于当前标签页的本份报告，不写入历史、JSON 或模型请求。客户报告不包含 AI 建议，免费使用，无需模型或 API 密钥。
-
-## v2.6 · Verification checklist / 核查清单
-
-Open **Policy highlights → Verification checklist** in a website or PDF report. Jump to source lines or save a plain-text task list with page and line references. The checklist is generated locally from matched topics and excludes quotes, URLs and model output. Check applicability before acting.
-
-Optional local AI now shows wording cues and explains why an excerpt needs human review. Additional checks cover mixed clauses, uncertainty, consent conditions and retention periods. Free rules remain the default. No API key is required.
-
-在网站或 PDF 报告中打开 **政策摘要 → 核查清单**，可跳转原文或保存带页码和行号的文本任务清单。清单由本地规则按主题生成，不含网址、原文或模型输出。请先核实每项任务是否适用。
-
-本机 AI 复核会显示措辞线索及转人工原因，加强对混合表述、模糊措辞、同意条件和保留期限的核对。默认免费使用规则，无需 API 密钥。
-
-[Local model regression results / 本机模型回归结果](benchmarks/insights.md)
-
-## Set up Local AI (optional)
-
-Rules are free and work without a model or API key. For an optional second reading, [install and start Ollama](https://ollama.com/download) on a trusted computer.
-
-1. The app checks memory and disk space only when you expand **Local AI**. Use **Check connection** to refresh the installed models and their sizes.
-2. Use an installed model or choose one of the two downloads below. Ollama contacts the registry only after you confirm the download. Progress is per layer and can restart at zero for the next layer. Stopping the request can leave cached files. The app skips existing tags and leaves new models off.
-3. Select a model and click **Run self-test**. The model analyses “We retain logs for 30 days.” The app checks the interpretation and exact quote. This test sends no report data. Passing one example does not establish accuracy on other policies.
-
-| Model / 模型 | Estimated download / 预计下载 | RAM / 总内存 | Free disk / 可用空间 |
-|---|---:|---:|---:|
-| [`qwen3:4b`](https://ollama.com/library/qwen3:4b) | ≈ 2.5 GB | ≥ 12 GiB | ≥ 4 GiB |
-| [`qwen2.5:1.5b`](https://ollama.com/library/qwen2.5:1.5b) | ≈ 986 MB | ≥ 8 GiB | ≥ 2 GiB |
-
-The app suggests the first model in the table that fits both estimates. It checks free space on the likely model disk or falls back to the home directory’s disk. Ollama may use a different disk. The app skips suggestions when resources are low or unknown, or when running in Docker. For Docker, check resources on the Ollama host.
-
-## Local deployment
-
-On macOS or Windows, extract the release and double-click `Start.command` or `Start.bat` if your system permits it. Linux users can run `bash start.sh`. Install Python 3.13 first. The launcher installs dependencies on first use, checks sandboxed Chrome and opens the workspace when ready. If 8769 is busy, use the address printed in the terminal. Keep the terminal open. Use `--no-browser` to skip opening the tab or `--check` for setup and diagnostics only. A Chrome warning allows PDF-only use. Local AI is optional.
-
-Run `docker compose up -d --build --wait` in the release folder and open [the workspace](http://127.0.0.1:8769/). [Docker, macOS, Windows and Linux guide](docs/deployment.md) · [中文部署指南](docs/deployment.md#中文操作)
-
-## CLI and GitHub Actions
-
-[Install and run the CLI or add the GitHub Action](docs/automation.md). Use two simulated visits to try all three change checks without contacting a website. The command writes a private JSON report and a count-only Markdown summary. No AI service, account or server is needed.
-
-## Review a PDF without visiting a website
-
-Choose **Local PDF** and pick a trusted, searchable PDF. The local service reads the text in a temporary process. It does not store the file or put its name in the report. The report uses physical page numbers and extracted line numbers. Check the original for tables, reading order and pages without text. Limits are 10 MiB, 100 pages and 50,000 analysed characters. Encrypted PDFs and OCR are unsupported. Download a linked PDF yourself before using this mode.
-
-To check the page mapping and file hash, run `.venv/bin/python -m auditor.replay reports/privacy-report.json --pdf original.pdf`. Keep both files private. JSON includes extracted text.
-
-[Report a bug or suggest a change](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose) with a synthetic example. Do not post real reports, files or private URLs.
-
-## Reliability checks
-
-If discovery stops at an overview, enter a trusted official notice under **Specify a policy URL**. Review the displayed source and any appended collapsed sections. Local model suggestions are withheld when wording and model output conflict. [Read the field checks and bilingual benchmark](docs/validation-v0.9.md).
-
-## What the demo shows
-
-| Evidence | What to check |
+| Platform | Launch in the extracted folder |
 | --- | --- |
-| A request to an analytics host and a policy reference to traffic statistics | Does the provider actually handle the data described? |
-| A CDN request without a matching phrase | Check the notice manually. The rules may miss other wording. |
-| A statement that data is kept for 180 days | Ask for server-side evidence. The browser cannot verify deletion. |
+| Apple silicon Mac | Open `Open.command` |
+| Windows x64 | Open `Open.bat` |
+| Ubuntu x64 | Run `bash Open.sh` |
 
-Zero flagged discrepancies does not establish compliance. The demo uses simulated responses. No API key is required.
+Builds are unsigned. Check [security prompts and compatibility](docs/portable.md) and follow your device policy.
 
-## Quick start on macOS
+1. Select **Run demo** → **Save locally**. The simulated visit shows three cross-site hosts and one cookie.
+2. Choose **New review** → **Run changed demo** → **Save locally**.
+3. In **Local history & changes**, reopen the **earlier** report. Expand **Remediation & retests** and select the later record on the **Retention** task.
 
-Install Python 3.13. Website reviews and the demo also require Chrome. Download and extract the [latest release](https://github.com/WJY0319/ai-privacy-auditor/releases/latest). From the extracted folder, run `bash Start.command` to set up the private environment and start the server. Use `bash Start.command --check` for setup only. The first installation needs network access. Stop with Control+C.
+The notice now says **90 days** instead of **180 days**. Check deletion logs and backup schedules before closing the task. The browser cannot verify server-side deletion.
 
-For manual installation run the following instead.
+![Demo retest comparing both retention clauses with the task still in progress](docs/retest-en.png)
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-lock.txt
-.venv/bin/python -m uvicorn auditor.app:app --host 127.0.0.1 --port 8769 --no-access-log
-```
+## Choose a workflow
 
-Open [the local app](http://127.0.0.1:8769) and select **Run demo** or **运行内置示例** for a simulated visit. The five comparison rows include a retention statement that a browser cannot verify. Export JSON for replay or print a PDF summary. Local model review is optional and off by default.
+| Goal | How |
+| --- | --- |
+| Compare consent choices | Use the desktop app and make your own choices in separate browser sessions. Compare before, reject and accept observations. [Guide](docs/guide.md) |
+| Review a policy offline | Open a local PDF, inspect source quotes and export a client PDF or evidence JSON. [Guide](docs/guide.md) |
+| Repeat checks | Save a project, schedule local checks or use the [CLI and GitHub Actions](docs/automation.md). |
+| Run with Docker | From the cloned repo run `docker compose up -d --build --wait`, then open [localhost](http://127.0.0.1:8769/). Interactive consent windows require desktop mode. [Deployment](docs/deployment.md) |
 
-Only visit trusted sites you have permission to review. Keep the service on loopback. Page scripts execute and real requests expose your network address. Filtering does not guarantee network isolation. A request attempt does not establish tracking, disclosure or a legal violation. Review reports for sensitive text before sharing.
+Only review sites you trust and have permission to visit. Live pages run scripts and can see your IP address. A request attempt does not establish data transfer or a legal violation. Saved reports and notes are unencrypted on disk. Project checks save results automatically. Optional AI receives the selected topic and unredacted excerpt.
 
-[Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Release notes](CHANGELOG.md)
-
-## Reproduce a report
-
-Save the JSON locally under `reports/`. Recalculate the evidence comparison, service labels and checklist using the same version of the rules.
-
-```sh
-.venv/bin/python -m auditor.replay reports/privacy-report.json
-```
-
-Replay checks internal consistency. It cannot authenticate the original visit. JSON retains stable analysis labels in Chinese for compatibility. Only the interface and print view change language.
-
-### Compare saved reviews
-
-Run **Run demo** → **Save locally** → **New review** → **Run changed demo** → **Save locally**. Select the earlier review under **Local history & changes** and press **Compare**. The simulated retention period changes from 180 to 90 days. Reopening does not visit the site or run AI.
-
-Compare two visits to the same final host, or choose two versions of the same PDF yourself. Check the source, language and extraction scope. The view shows up to 200 changed lines, distinct cross-site hosts and Cookie metadata. A missing observation does not prove removal. PDFs have no browser observations.
-
-One-off reviews require explicit saving. Project checks save automatically. The full report including extracted text is stored unencrypted in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
-
-### Local AI and policy highlights
-
-Run the demo and select **Review … topics locally**. Each requested review sends an unredacted excerpt and topic to Ollama. Check that your local service does not forward data. Switching models clears suggestions. Set `AUDITOR_LOCAL_MODEL` to preselect an installed model.
-
-Rules select one example per matched topic and flag wording about recipients, purpose and retention. The AI summary groups those examples by stance with line numbers. Partial sentences are skipped in batch review. Check surrounding clauses and other recipients. A topic match does not establish what data was transmitted. Only rule highlights are saved in JSON. AI results are omitted from JSON and printing.
-
-**Ubuntu 24.04** may restrict user namespaces for unpacked browsers. Website reviews then require an administrator-approved AppArmor profile for the exact bundled Chromium executable, or use the Docker workflow for non-interactive reviews. Never disable the sandbox. PDF review remains available.
-
-Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
+[Evaluation examples](benchmarks/insights.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
 ## 中文说明
 
-**免装 Python 和 Chrome**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。内置 Chromium，无需安装 Chrome。请更新整个便携包以获取浏览器安全修复。详见[兼容性、安全提示与历史记录](docs/portable.md#中文)。
+AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie 元数据，方便你追踪整改、复测并导出报告。无需注册、购买 API 或安装模型。可选的本地 Ollama 分析默认关闭。
 
-[跨平台本地部署](docs/deployment.md#中文操作) · 在解压目录执行 `docker compose up -d --build --wait`，打开[本机工作台](http://127.0.0.1:8769/)。另提供 macOS、Windows 和 Linux 启动脚本。
+**[下载桌面包](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [安装说明](docs/portable.md#中文) · [完整指南](docs/guide.md#中文说明) · [Docker 部署](docs/deployment.md#中文操作)
 
-[命令行和 GitHub Actions 使用指南](docs/automation.md#中文快速入门) · 可用两次模拟访问体验三类变化检查。无需启动工作台或大模型。完整 JSON 仅供私下复核，Markdown 摘要仅包含统计和提醒类别。
+完整解压后保留启动器旁的 runtime 目录。Apple 芯片 Mac 打开 `Open.command`，Windows x64 打开 `Open.bat`，Ubuntu x64 运行 `bash Open.sh`。安装包内含 Python 和 Chromium，未签名，请遵守设备安全策略。
 
-[查看工作台](docs/start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前可选「保存到本机」或下载 JSON。
+### 用内置示例试一次复测
 
-**体验历史对比**　运行内置示例并保存到本机。新建审计，运行变更版示例并保存。在「本地历史与变化对比」勾选较早记录，点击「对比」。示例保存期限从 180 天变为 90 天。重新打开记录不会再次访问目标网站或调用 AI。
+1. 点击 **运行内置示例 → 保存到本机**。模拟页面会产生三个跨站主机和一个 Cookie，无需访问真实网站。
+2. 点击 **新建审计 → 运行变更版示例 → 保存到本机**。
+3. 在 **本地历史与变化对比** 中重新打开**较早的报告**，展开 **整改任务与复测**，在 **数据保留** 任务中选择较新的记录。
 
-同一最终主机的两次访问可比较跨站主机、Cookie 元数据和政策文本行。PDF 请自行选择同一文档的两个版本。最多展示前 200 行变化，请核对语言、来源和提取范围。本次未观测到不代表已经移除。
+政策里的保留期限从 **180 天改成了 90 天**。确认后台删除日志和备份清理周期后，再决定是否关闭任务。
 
-普通报告需手动保存，项目检查自动保存。将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
+![内置示例中两次保留期限的原文对照与待核实事项](docs/retest-zh.png)
 
-**本地启动**　安装 Python 3.13，解压后在系统允许时双击 Mac 的 `Start.command` 或 Windows 的 `Start.bat`。Linux 执行 `bash start.sh`。首次启动需联网安装依赖，随后检测 Chrome 沙箱并自动打开工作台。端口被占用时以终端打印的地址为准。保持终端开启，按 Ctrl+C 停止。追加 `--no-browser` 可关闭自动打开网页，`--check` 只安装依赖并检测环境。没有 Chrome 仍可分析 PDF。首次引导可跳过，也可从「快速入门」重新打开。无需安装模型。
+桌面端支持手动选择拒绝或同意，并与选择前的观测对比。也可离线查看政策 PDF，或通过[命令行与自动化](docs/automation.md#中文快速入门)重复检查。
 
-**本地 PDF**　选择可信、可搜索的 PDF 文件，无须网站网址。只在本机处理，不保存原文件。上限 10 MiB、100 页，最多分析 5 万字符。暂不支持加密文档或扫描识别。页码依照 PDF 物理页序，跨栏或表格需核对原文。网上的 PDF 请先自行下载。报告包含提取正文，请勿公开真实文件或报告。
+仅访问可信且获授权的网站。真实访问会运行网页脚本并暴露访问 IP。请求尝试无法证明已传输数据或存在违法行为。本机保存的报告和备注未加密，项目检查会自动保存结果。启用模型后，所选主题与未脱敏原文片段会发送给本地模型。
 
-[反馈问题或改进建议](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose)，请使用虚构示例。
-
-自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](docs/validation-v0.9.md)。
-
-点击页面右上角的 **中文 / English** 切换界面与打印报告。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
-
-网站观测只记录一次独立浏览器会话中的跨站请求尝试和 Cookie 元数据，供你对照隐私政策原文。工具不输出合规评分。
-
-### 配置本机 AI（可选）
-
-默认使用免费规则，无需模型或 API 密钥。想用模型辅助复核时，可在可信电脑上[安装并启动 Ollama](https://ollama.com/download)。
-
-1. 展开 **本机 AI** 时才会检查内存和磁盘空间。点击 **检测连接** 可刷新已安装模型及其大小。
-2. 可以直接使用已安装的模型。应用内仅支持下载下表中的两款模型，确认后 Ollama 才会联网下载。进度按层显示，进入下一层时可能从零开始。停止请求后可能留下缓存。应用会跳过已有标签，下载完成也不会自动启用新模型。
-3. 选择模型后，点击 **一键自检**。模型会分析固定例句 “We retain logs for 30 days.”，应用核对判断结果和引文，不发送报告内容。通过这一项自检无法保证其他条款的分析准确率。
-
-| Model / 模型 | Estimated download / 预计下载 | RAM / 总内存 | Free disk / 可用空间 |
-|---|---:|---:|---:|
-| [`qwen3:4b`](https://ollama.com/library/qwen3:4b) | ≈ 2.5 GB | ≥ 12 GiB | ≥ 4 GiB |
-| [`qwen2.5:1.5b`](https://ollama.com/library/qwen2.5:1.5b) | ≈ 986 MB | ≥ 8 GiB | ≥ 2 GiB |
-
-按表格顺序推荐首个同时满足内存和空间条件的模型，仅供参考。可用空间取自推测的模型目录所在磁盘，必要时参考主目录所在磁盘。Ollama 实际存储位置可能不同。资源不足、无法估算或使用 Docker 时不推荐模型。使用 Docker 请在运行 Ollama 的宿主机上核对资源。
-
-运行内置示例后，点击 **用本机 AI 复核**。每次只向 Ollama 发送一条未经脱敏的摘录和主题，请确保服务不会转发内容。切换模型会清空建议。可用 `AUDITOR_LOCAL_MODEL` 预选已安装模型。
-
-## 第一次运行
-
-已在 Python 3.13 和 Google Chrome 上验证。进入仓库目录，首次安装执行
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-lock.txt
-```
-
-每次启动执行
-
-```sh
-.venv/bin/python -m uvicorn auditor.app:app --host 127.0.0.1 --port 8769 --no-access-log
-```
-
-打开 [本机页面](http://127.0.0.1:8769)，按 Control+C 停止自己启动的服务。若服务已运行，直接打开页面即可。requirements.txt 列出直接依赖范围，锁定文件记录本次测试环境。
-
-1. 点击「运行内置示例」。浏览器用本地模拟响应加载页面。预期看到 Google Analytics、jsDelivr 和未识别的 metrics.example.org、名为 theme 的 Cookie，以及六条主题摘录。
-2. 对照第 3 行。“可能与第三方分析服务共享访问统计”没有点名该域名。图片请求也无法证明共享了何种数据。将“服务方和用途待核实”作为复核记录。
-3. 下载 JSON，检查 third_party_attempts、cookies、policy.excerpts 和 policy.text。再输入自己管理或有权测试的公开 HTTPS 页面。请勿输入登录、退订、一次性或含密钥的链接。
-
-## 跟着代码走一遍
-
-- [页面](auditor/index.html) 提交 JSON 到 [FastAPI](auditor/app.py) 的 POST /audit。请求体可用 {"demo":true} 或 {"url":"https://example.com"}，也可用 [本机接口文档](http://127.0.0.1:8769/docs) 试验。
-- [scan](auditor/scan.py) 从导航开始记录主页面请求，在 DOMContentLoaded 后等待 1.2 秒，再读取浏览器保留的 Cookie。按最终主机的可注册域比较，包含私有后缀，使用随包提供的后缀表。重定向和失败尝试可能计入，域名差异不等于不同公司。
-- 优先选择通用隐私声明，排除部分专项声明和主题介绍。没有直接候选时可经同站法律目录再查找一次。优先取 main 或 article，否则读取 body。最多保留 5 万字符，每个主题最多摘录 5 个命中行，行号基于提取文本。候选可能是设置页，也可能漏掉 PDF、弹窗或动态内容。
-- Cookie 快照不含值，网络汇总不含路径和参数。政策来源去除查询和片段。正文、路径、主机名和 Cookie 名仍可能含敏感信息。服务不主动保存报告，分享前请人工脱敏。
-
-## 使用边界
-
-只在本机单用户使用。真实导航会执行页面脚本并向外部站点发起请求，GET 也可能改变状态。工具不登录、不点击授权、不提交表单。限制常规请求为 GET/HEAD，阻断服务工作线程和 WebSocket，检查公开地址和端口。这会改变部分站点行为。DNS 检查和浏览器连接分离，无法保证网络隔离。不要公开部署、接收他人提交的网址或访问不可信目标。地区、浏览器设置、等待时间和同意状态都会影响结果。
-
-## v0.2 复核与复现
-
-[规则模块](auditor/policy.py) 覆盖 Cookie、第三方、共享、数据保留、删除请求、跨境传输和撤回同意。每个主题每行只计一次。同一行可能匹配多个主题。start 从 0 开始，表示摘录在该行的字符位置。长句可能截断，请对照正文。规则不会判断肯定或否定，也无法核实后台操作。
-
-将新版 JSON 放在项目目录下的 reports/ 内，命名为 privacy-report.json。运行以下命令验证已提取的正文能否重现所有分析字段。需要有成功提取的正文。SHA-256 仅用于比较文本内容，不能证明来源真实性。重新访问站点可能获得不同文本。
-
-```sh
-.venv/bin/python -m auditor.replay reports/privacy-report.json
-```
-
-运行 `.venv/bin/python -m unittest -v` 检查回归。贡献规则时请附正例、反例及脱敏的最小文本。修改规则后更新 VERSION。
-
-## License
-
-Copyright 2026 AI Privacy Auditor contributors
-
-Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
-项目允许商业使用、修改与再分发。分发时请遵守许可证第 4 条，包括随附许可证、保留适用声明并标注改动。第三方依赖遵循各自的许可。
-
-## v0.3 多法域人工复核
-
-默认同时展示澳大利亚 APPs、欧盟 GDPR 和中国个人信息保护法。POST /audit 可传入 {"demo":true,"jurisdictions":["AU"]} 单选澳洲，空数组关闭法域模块。适用性需人工确认。当前只覆盖数据保留、共享和跨境传输，不涵盖完整法律要求。规则与官方链接在 auditor/frameworks.py。每次依赖前请复核最新法条、行业规则及例外。
-
-legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts 的从零开始的索引。共享项也引用第三方线索，即使语句否认共享也保留。无正文、文本未匹配和有摘录分开显示。回放比较所选法域生成的清单和文本分析，不验证原始访问真实性或法条时效。
-
-## v0.4 第三方服务识别
-
-[服务目录](auditor/services.py) 包含 28 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
-
-报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
-
-新增目录项请提供官方文档链接、完整主机名、常见用途和相似域名反例，并更新服务规则版本。共享基础设施可能承载多种服务；自定义域名、同站代理和目录未覆盖的主机可能漏识别。不得依据服务标签推断具体数据传输、跟踪或违法。
-
-## v2.4 · Local evidence review / 本机证据复核
-
-Select an installed model in **Local AI**, then explicitly request a topic review or open **Local history & changes** and choose **Interpret changes locally** on a compatible comparison. The model selects wording and a review focus. Local checks retain the full excerpt and link it to source lines and relevant observations. Follow-up actions use bilingual templates. Inference is optional. The app never falls back to a cloud model.
-
-在 **本机 AI** 选择已安装的 Ollama 模型，打开报告后主动点击复核，或在 **本地历史与变化对比** 中选择 **本机 AI 解读变化**。模型判断措辞和核查重点，本地规则保留原文并关联观测证据，整改建议采用双语模板。默认无需模型或 API 密钥，不会自动下载模型或转用云端服务。
-
-History review offers at most three topic pairs when each side has a single eligible changed line of 4–250 characters. Different sources, truncated text and comparisons over 200 changed lines are excluded. Check that the clauses describe the same scope. Highlighted periods are literal text, not a verified change in actual storage.
-
-Only the topic and unredacted excerpt are sent per request to the configured local Ollama service. Verify that service does not forward requests. The browser keeps AI output separate from saved evidence, print and JSON. Missing models, conflicting classifications, unverified quotations and ambiguous language leave original evidence available for human review. Scheduled visits do not call a model.
-
-历史解读最多提供三组同主题的变更行，每侧仅选一条符合条件的 4–250 字符原文。政策来源不同、正文截断或变更超过 200 行时跳过。请核实前后条款范围，期限数字只反映文字变化。复核逐次向本机 Ollama 发送未经脱敏的摘录和主题，请确认服务不会转发数据。AI 结果不写入历史、打印或 JSON。定期检查不调用模型。
-
-[Local model check / 本机模型测试](benchmarks/insights.md)
-
-## v2.3 · Project dashboard / 项目仪表盘
-
-Open **Project dashboard** to search by name or URL. Select a summary tile to filter the list. The chart shows distinct cross-site hosts and cookie counts for up to eight successful visits, oldest first. Select a column to reopen that visit without rescanning. In a website report, select a nonzero metric to jump to the corresponding evidence.
-
-打开 **项目仪表盘**，可按名称、网址或概览卡片筛选。趋势图按时间展示最近八次成功观测的跨站主机数和 Cookie 数。选择柱形可直接打开当次记录，不会重新访问网站。网站报告中点击非零指标即可定位证据。
-
-**Latest changes** compares the two latest successful snapshots for changes in final host, cross-site host set, cookie metadata, policy text or source. **Needs attention** counts projects with a failed latest attempt or potential discrepancies or review items in their latest successful report. Filters can overlap. These counts do not measure legal risk.
-
-**最近有变化** 比较最近两次成功观测的最终主机、跨站主机集合、Cookie 元数据、政策正文与来源。**待核查项目** 包含最近检查失败，或最近成功报告存在潜在差异或待核实条目的项目。各筛选范围可能重叠，数量不代表法律风险。
-
-## v2.2 · Local monitoring / 本地监测
-
-**Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
-
-在 **网站项目与 Cookie 历史** 添加获授权的公开网址，不含账号、查询参数或片段。点击两次 **立即检查并保存** 可查看跨站主机、Cookie 元数据和政策行变化。首次成功观测建立基线，失败不会替换基线。手动完成两轮选择后点击 **保存 Cookie 历史**，以后可以从本地证据重新生成报告，无需访问网站。
-
-Projects start in manual mode. Select 1, 7 or 30 days to schedule the first check one full interval later. The server checks for work every 30 seconds, one site at a time. Keep the app or container running. After downtime each overdue site runs once, then its next interval starts. A manual check does not reset the schedule. Choose Manual to stop future runs. No OS startup job, consent clicks, model calls or outbound alerts. A running visit may finish after pausing. Review changes in the project panel.
-
-默认手动。选择每天、每周或每 30 天后，首次自动检查在一个完整周期后执行。本地服务每 30 秒查看一次到期任务，逐站运行。关闭应用或容器会暂停执行，重启后每个逾期项目补查一次并重新计时。手动检查不重置计划。切回手动可停止未来执行，已开始的访问可能继续。不会添加开机任务、点击同意、调用模型或发送外部提醒。
-
-URLs including paths and full reports are stored unencrypted. Avoid sensitive paths. Removing a project stops future checks and preserves its reports in Local history. Delete snapshots and Cookie comparisons separately. Scheduled checks use automatic policy discovery and AU/EU/CN review checklists. Changes can reflect time, language or extraction differences.
-
-网址路径和完整报告以明文保存，请勿添加敏感路径。移除项目会停止排期，原报告保留在本地历史中。历史报告和 Cookie 对比需分别删除。项目使用自动政策发现及澳大利亚、欧盟、中国复核清单。时间、语言及提取范围均可能引起差异。
-
-## v2.1 · Compatibility / 网站兼容性
-
-Cookie labels are hints based on names. Review analytics and marketing matches after rejection. Where the top page exposes a complete [Cookiebot response](https://www.cookiebot.com/en/developer/), the report compares preferences, statistics and marketing switches with your manual label. Partial choices require review. Missing signals remain unknown. A match cannot verify the site's actual processing.
-
-Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，报告会列出对应证据。支持核对 Cookiebot 页面返回的偏好、统计和营销开关。缺少完整响应时显示未知，部分选择需人工复核。页面信号不能证明网站实际执行了选择。
-
-[Regression fixtures and public page checks / 回归用例及公开页面验证](benchmarks/compatibility.md)
-
-## v2.0 · Cookie consent report / 三状态对比报告
-
-Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
-
-展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
-
-Read the first column as two separate visits in reject / accept order. Rows group requests by host and resource type, cookies by name and domain. A changed count cannot establish causation. Check blocked methods and baseline changes first. A different final host prevents merging. Changing the URL or refreshing clears the comparison. Export before leaving and review domain and cookie names before sharing.
-
-首次访问一栏按拒绝轮 / 同意轮列出两次读数。请求按主机和资源类型归组，Cookie 按名称和域名归组。请先核查被拦截的方法与基线波动，数量变化无法证明因果关系。最终主机不同不会合并。更换网址或刷新前请导出，分享前检查域名及 Cookie 名称。
-
-
-Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
-
-在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
-
-Each run compares its own first visit with a repeat load through two seconds after DOM readiness. Click-time traffic is excluded. POST and other non-GET/HEAD requests are blocked, which can prevent consent persistence. Manual labels cannot verify consent or prove compliance. Only the latest pair per choice stays in the tab. Comparison JSON is separate from audit history and replay. Requires a graphical desktop, unavailable in headless Docker.
-
-每轮独立比较首次加载和选择后再次加载，均记录至 DOM 就绪后两秒，不含点击瞬间的流量。POST 等请求受限，选择可能没有保存。手动标签不证明同意已生效或网站合规。每种选择在页面保留最近一轮，对比 JSON 独立于历史记录和回放。无桌面的 Docker 环境不支持此功能。
-
-## v1.8 · Website evidence / 网站证据对照
-
-Expand a finding to inspect the sentence label and source line. “We do not use ads or analytics” requires a scope check. A topic match alone cannot establish which service ran. Reports show up to three excerpts per topic and retain a later non-denial if the first three are direct denials.
-
-展开证据可查看句式和原文位置。例如“我们不使用广告，但使用访问分析”包含转折，不能据此认定网站否认使用访问分析。每项最多展示三处，前三处均直接否定时会继续查找不同表述。判断限于提取到的文本，不构成法律结论。
-
-## v0.5–0.7 证据对照、模型复核和导出
-
-- comparison.rows 中 requests 和 cookies 为从零开始的索引。界面从 R1 编号。摘录行号从 1 开始，start 从 0 开始。每个主题最多取前三处。只对简单否定句标记潜在差异，条件、用途和上下文仍需人工判断。未识别服务不猜测用途。保留期限无法由浏览器验证。
-- 复现实验使用 JSON。打印或另存为 PDF 生成便于阅读的摘要，省略完整正文和模型意见。默认示例应有五项对照，无潜在差异。零项差异不等于合规。可用 tests/test_compare.py 查看相反声明和条件性声明的对照样例。
-- 规则从每个匹配主题选取一条原文，提示核对接收方、用途和期限。AI 摘要按立场归纳并标注行号，批量复核跳过被截取的长句。请核对上下文和其他条款。主题匹配无法证明实际传输了哪些数据。JSON 保存规则摘要，模型建议不写入 JSON 或打印件。
-- 规则回放不会验证报告来源、签名、服务端存储行为或实际法律适用性。请保留生成报告时的代码版本。
-
-## Local review for contributors
-
-Python 3.13 and Google Chrome are required for the tested setup. Follow the commands above, then use the built-in demo. Run `.venv/bin/python -m unittest -v` before contributing. Include a synthetic input, expected result and a counterexample. Remove personal data and secrets from issues. Keep the service on loopback. Do not expose the browser worker as a hosted API.
+**[反馈体验](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)** 时请写明系统、版本和卡住的步骤。请用模拟数据复现，避免公开真实网址、报告或凭据。[参与贡献](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
