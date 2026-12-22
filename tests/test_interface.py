@@ -242,7 +242,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '3.4.0')
+                    self.assertEqual(data['version'], '3.5.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'
@@ -400,6 +400,18 @@ class Interface(unittest.TestCase):
                     self.assertFalse(sent)
                     page.locator('#aiSettings').evaluate('(x)=>x.open=true')
                     page.select_option('#modelChoice','fixture')
+                    failures = []
+                    def interrupt(route):
+                        if len(sent)==1 and not failures:
+                            failures.append(True)
+                            route.fulfill(status=503, json={})
+                        else:
+                            infer(route)
+                    page.route('**/insight?*',interrupt)
+                    page.click('#reviewSite')
+                    page.wait_for_function('!pending')
+                    self.assertEqual(len(sent), 1)
+                    self.assertIn('Resume', page.inner_text('#reviewSite'))
                     page.click('#reviewSite')
                     page.wait_for_function('!pending')
                     self.assertGreater(len(sent), 1)
@@ -409,6 +421,18 @@ class Interface(unittest.TestCase):
                     self.assertGreater(page.locator('.siteStance').count(), len(sent))
                     page.select_option('#modelChoice','')
                     self.assertFalse(page.locator('.siteStance').count())
+                    page.select_option('#siteFilter','waiting')
+                    self.assertEqual(page.locator('#siteBrief details').count(),3)
+                    page.click('#saveLocal')
+                    page.wait_for_function("!!storedId")
+                    page.click('.executive details summary')
+                    page.select_option('#taskPage','1')
+                    page.select_option('#taskRank','2')
+                    shown=page.locator('.executive .caseItem:visible')
+                    self.assertGreater(shown.count(),0)
+                    for item in shown.all():
+                        self.assertIn('/pricing',item.inner_text())
+                        self.assertIn('P2',item.inner_text())
                     self.assertFalse(errors, errors)
                     self.check_local_setup(browser, page.url)
                     browser.close()

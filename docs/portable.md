@@ -1,8 +1,14 @@
-# AI Privacy Auditor v3.4.0 · Portable / 便携版
+# AI Privacy Auditor v3.5.0 · Portable / 便携版
+
+## Review workspace / 复核工作台
+
+Filter excerpts by result, resume interrupted page checks and narrow saved tasks by status, page and priority. Ambiguous passages can go directly to manual review. [Local model results and limits](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/benchmarks/validation35.md)
+
+按结果筛选摘录，中断后继续未完成的核查。保存到本机后可按状态、页面及优先级筛选整改任务。含糊表述可直接转人工核对。
 
 ## Local review and extraction / 本机复核与正文提取
 
-Choose a local model, then select **Review all pages locally**. Identical excerpts for the same topic share one inference. Check qualified text manually. This release also handles more shadow components, linked tabs and delayed notices. [Results and limits](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.4.0/benchmarks/validation34.md)
+Choose a local model, then select **Review all pages locally**. Identical excerpts for the same topic share one inference. Check qualified text manually. This release also handles more shadow components, linked tabs and delayed notices. [Results and limits](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/benchmarks/validation34.md)
 
 选择本机模型后点击「本机复核全部页面」。相同主题和摘录只分析一次。新增混合组件、关联标签页和延迟正文处理，带限定语的条款仍需人工核实。
 
@@ -12,7 +18,7 @@ Open **Multiple pages & screenshots** and enable page comparison before running 
 
 展开「多页面与截图」，勾选对比后运行示例。保存到本机即可查看趋势。截图可能含个人信息，切换报告前请单独下载。可从网址发现页面，勾选后再访问。客户 PDF 包含所选页面，加入截图需另行勾选，仅本次有效。
 
-[Guide / 使用说明](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.4.0/docs/page-evidence.md)
+[Guide / 使用说明](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/docs/page-evidence.md)
 
 ## Evidence and report quality / 证据与报告质量
 
@@ -22,7 +28,7 @@ Open **Multiple pages & screenshots** and enable page comparison before running 
 
 支持更多语言的政策链接，减少将模板、检查清单和专用声明选为通用政策的情况。识别否定句后的相邻限定语，保留原文和行号供复核。专业报告用任务编号关联管理层摘要和证据附录，增加正文覆盖情况、来源主机、规则版本和文本摘要值。
 
-[Website observations and evaluation limits / 真实网站观测与评测边界](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.4.0/benchmarks/validation31.md)
+[Website observations and evaluation limits / 真实网站观测与评测边界](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/benchmarks/validation31.md)
 
 History controls now wait for an active refresh to finish. This prevents a click on a stale row from being silently ignored. 历史记录刷新时暂时禁用操作，避免点击未生效。
 
@@ -35,7 +41,7 @@ History controls now wait for an active refresh to finish. This prevents a click
 
 本地 AI 增加对否定范围、同意前提、标题及混合语句的核查。服务目录新增九个精确主机名，区分脚本资源、多用途接口和事件接口。分析服务的引用区分具体名称和通用类别。正文不足或复测规则版本变化时提示人工核对。报告提供责任角色、复测动作及需核实的记录。
 
-[Evaluation and limitations / 评测与局限](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.4.0/benchmarks/insights.md)
+[Evaluation and limitations / 评测与局限](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/benchmarks/insights.md)
 
 ## Interactive demo / 交互示例
 
@@ -81,13 +87,13 @@ The executive summary counts tasks and shows up to three first actions. P1 flags
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v3.4.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v3.5.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-3.4.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-3.4.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-3.4.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-3.5.0-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-3.5.0-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-3.5.0-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
@@ -150,4 +156,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.4.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v3.5.0/CHANGELOG.md)

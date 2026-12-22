@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.4.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.5.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -429,9 +429,12 @@ el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
 let selected='', runId=0, readings=[], pending=false
 let reviewController=null
-let siteReadings=new Map()
+let siteReadings=new Map(), siteFilter='', siteOpen=new Set(), siteRunning=false
 function resetAI(){
   siteReadings=new Map()
+  siteFilter=''
+  siteOpen.clear()
+  siteRunning=false
   reviewController?.abort()
   runId++
   readings=[]
@@ -590,6 +593,25 @@ function historyInsight(out,d){
   }
 }
 
+function targetedCheck(answer,c,page){
+  const duration=c.quote.match(/\b\d+\s*(?:days?|months?|years?|hours?)\b|\d+\s*(?:天|个月|年|小时)/gi)
+  if(answer.focus==='retention'&&answer.stance==='肯定'&&duration?.length===1)
+    return t('Check the stated period ('+duration[0]+') against the deletion job and backup expiry. Verify when the clock starts.',
+      '对照原文期限（'+duration[0]+'）核查删除任务和备份过期时间，并确认起算条件。')
+  if(['tracking','consent'].includes(answer.focus)){
+    const rows=page.comparison.rows.filter(r=>r.topic===c.topic&&r.citations.some(x=>x.line===c.line&&x.start===c.start))
+    const names=[...new Set(rows.flatMap(r=>[...(r.requests||[]).map(i=>page.third_party_attempts[i].host),
+      ...(r.cookies||[]).map(i=>page.cookies[i].name)]))].slice(0,3)
+    if(names.length){
+      const scope=names.join(', ')
+      return t('Same-topic observations to verify: ','待核实的同主题观测：')+scope+' · '+
+        (answer.stance==='有条件'?t('Compare before, after rejection and after consent. Verify that this clause applies to each item.',
+        '分别复测选择前、拒绝后及同意后，逐项确认条款适用范围。'):nextCheck(answer.focus))
+    }
+  }
+  return nextCheck(answer.focus)
+}
+
 function siteBrief(d,anchor){
   if(!d.pages)return
   const pages=[{path:t('Main page','主页面'),report:d},...d.pages]
@@ -616,13 +638,19 @@ function siteBrief(d,anchor){
     action.id='reviewSite'
     action.disabled=pending
     add(panel,'small',' '+siteReadings.size+' / '+jobs.size+' · '+selected)
+    const remaining=[...jobs].filter(([key])=>!siteReadings.has(key)||siteReadings.get(key).decision==='failed')
+    const resume=remaining.length&&siteReadings.size
+    if(resume&&!pending)action.textContent=t('Resume remaining checks','继续未完成的核查')
     action.onclick=async()=>{
+      const saved=resume?siteReadings:new Map()
       resetAI()
+      siteReadings=saved
+      siteRunning=true
       const id=runId, model=selected
       reviewController=new AbortController()
       pending=true
       render()
-      for(const [key,c] of jobs){
+      for(const [key,c] of resume?remaining:jobs){
         try{
           const result=await localInsight(c,model,reviewController.signal)
           if(id!==runId)return
@@ -637,7 +665,7 @@ function siteBrief(d,anchor){
       pending=false
       render()
     }
-    if(pending)add(panel,'button',t('Stop','停止')).onclick=()=>{
+    if(pending&&siteRunning)add(panel,'button',t('Stop','停止')).onclick=()=>{
       reviewController?.abort()
       runId++
       pending=false
@@ -645,13 +673,37 @@ function siteBrief(d,anchor){
     }
     if(!pending&&siteReadings.size&&siteReadings.size<jobs.size)add(panel,'p',t('Partial review. Remaining excerpts require manual checks.','仅完成部分复核，剩余摘录请人工检查。'))
   }
-  for(const {path,page,items} of sections){
+  const filter=add(panel,'select')
+  filter.id='siteFilter'
+  filter.setAttribute('aria-label',t('Review outcome','复核结果'))
+  const status=x=>{
+    if(x.skip)return 'manual'
+    const r=siteReadings.get(x.key)
+    return r?.stance?'checked':!r||r.decision==='failed'?'waiting':'manual'
+  }
+  const all=sections.flatMap(s=>s.items)
+  for(const [v,name] of Object.entries({'':t('All excerpts','全部摘录'),manual:t('Manual review','人工核对'),waiting:t('Pending or interrupted','待处理或中断'),checked:t('Evidence checked','证据已核对')})){
+    filter.add(new Option(name+' · '+all.filter(x=>!v||status(x)===v).length,v))
+  }
+  filter.value=siteFilter
+  filter.onchange=()=>{siteFilter=filter.value;render();el('siteFilter')?.focus()}
+  const skipped=[...siteReadings.values()].filter(r=>r.skipped).length
+  if(skipped)add(panel,'small',t(' Local rules deferred '+skipped+' unique checks without inference.',' 本机规则将 '+skipped+' 项直接交由人工复核，未调用模型。'))
+  for(const [index,{path,page,items}] of sections.entries()){
+    const visible=items.filter(x=>!siteFilter||status(x)===siteFilter)
+    if(siteFilter&&!visible.length)continue
     const box=add(panel,'details')
+    box.open=siteOpen.has(index)||!!siteFilter
+    box.ontoggle=()=>{
+      if(!box.isConnected||siteFilter)return
+      if(box.open)siteOpen.add(index)
+      else siteOpen.delete(index)
+    }
     const passed=items.filter(x=>!x.skip&&siteReadings.get(x.key)?.stance).length
     add(box,'summary',path+' · '+passed+'/'+items.length+t(' evidence checks passed',' 条通过证据核对'))
     if(!items.length)add(box,'p',t('No usable excerpts. Check the source manually.','无可用摘录，请人工检查来源。'))
     if(page?.policy.source)add(box,'p',page.policy.source)
-    for(const {key,c,skip} of items){
+    for(const {key,c,skip} of visible){
       const item=add(box,'article'), answer=!skip&&siteReadings.get(key)
       add(item,'strong',label(c.topic)+' · '+t('Line ','行 ')+c.line)
       add(item,'p',c.quote)
@@ -660,7 +712,8 @@ function siteBrief(d,anchor){
         if(c.exception_line)add(item,'p',page.policy.text.split(/\r?\n/)[c.exception_line-1]?.slice(0,500))
       }else if(answer?.stance){
         add(item,'strong',label(answer.stance),'siteStance')
-        add(item,'p',nextCheck(answer.focus))
+        if(answer.cue)add(item,'small',cueText(answer))
+        add(item,'p',targetedCheck(answer,c,page))
       }else if(answer)add(item,'p',reviewReason(answer))
     }
   }
@@ -679,7 +732,7 @@ function brief(d,locationOf,anchor){
     const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
     action.id='reviewAll'
     action.disabled=pending
-    if(pending){
+    if(pending&&!siteRunning){
       add(panel,'button',t('Stop','停止'),'transient').onclick=()=>{
         reviewController?.abort()
         runId++
@@ -1310,6 +1363,21 @@ function remediation(list,d,tasks){
       message.textContent=t('Stored locally without encryption. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','本机明文存储，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
       const filter=add(area,'select')
       filter.setAttribute('aria-label',t('Filter tasks','筛选整改任务'))
+      const rank=add(area,'select')
+      rank.id='taskRank'
+      rank.setAttribute('aria-label',t('Task priority','任务优先级'))
+      rank.add(new Option(t('All priorities','全部优先级'),''))
+      for(const n of [1,2,3])rank.add(new Option('P'+n,String(n)))
+      rank.value=log.rank||''
+      const source=add(area,'select')
+      source.id='taskPage'
+      source.hidden=!d.pages
+      source.setAttribute('aria-label',t('Task page','任务页面'))
+      source.add(new Option(t('All pages','全部页面'),''))
+      source.add(new Option(t('Main page','主页面'),'main'))
+      for(const [i,p] of (d.pages||[]).entries())source.add(new Option(p.path,String(i)))
+      source.value=log.page||''
+      rank.onchange=source.onchange=()=>{log.rank=rank.value;log.page=source.value;update()}
       const count=add(area,'span')
       const refresh=add(area,'button',t('Refresh records','刷新记录'))
       refresh.onclick=()=>{
@@ -1319,11 +1387,13 @@ function remediation(list,d,tasks){
       }
       function update(){
         const state=x=>data.records[x.key]?.state||'pending'
-        const total=s=>tasks.filter(x=>!s||state(x)===s).length
+        const matches=x=>(!rank.value||String(x.rank)===rank.value)&&
+          (!source.value||source.value===(x.key.startsWith('page:')?x.key.split(':')[1]:'main'))
+        const total=s=>tasks.filter(x=>matches(x)&&(!s||state(x)===s)).length
         filter.replaceChildren(...Object.entries({'':t('All','全部'),...states}).map(([v,name])=>new Option(name+' · '+total(v),v)))
         filter.value=log.filter
-        count.textContent=t('Resolved ','已解决 ')+total('resolved')+' / '+tasks.length
-        rootItems.forEach((node,i)=>{node.hidden=!!log.filter&&state(tasks[i])!==log.filter})
+        count.textContent=t('Resolved ','已解决 ')+total('resolved')+' / '+total('')
+        rootItems.forEach((node,i)=>{node.hidden=!matches(tasks[i])||(!!log.filter&&state(tasks[i])!==log.filter)})
       }
       filter.onchange=()=>{log.filter=filter.value;update()}
       update()
@@ -1619,9 +1689,10 @@ function clientReport(d,locationOf,actions){
           list.open=true
           const target=list.querySelectorAll('.caseItem')[i]
           if(target.hidden){
-            const filter=list.querySelector('.taskBar select')
-            filter.value=''
-            filter.onchange()
+            for(const select of list.querySelectorAll('.taskBar select')){
+              select.value=''
+              select.onchange()
+            }
           }
           target.scrollIntoView({block:'center'})
         }

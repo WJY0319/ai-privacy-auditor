@@ -1,5 +1,11 @@
 # Community release notes
 
+## 3.5.0
+
+- Skip inference on ambiguous excerpts and tailor conditional examples to the smaller local model. [Comparison and limits](benchmarks/validation35.md).
+- Resume interrupted page reviews in the current tab and filter evidence by outcome.
+- Surface quoted retention periods and relevant observation names. Filter saved tasks by page, priority and status.
+
 ## 3.4.0
 
 - Review selected pages with an optional local model, deduplicate repeated excerpts, and retain page references.

@@ -12,6 +12,10 @@ Compare the policy addresses separately from the first differing passage. The co
 
 Choose a local model and select **Review all pages locally**. The app sends one selected excerpt per topic per page to the local model, reusing identical topic and text pairs within the run. It skips truncated text and detected adjacent exceptions. Open each page to compare line numbers, source text and suggested checks. A failed or skipped reading requires manual review. Stop interrupts the queue. Choosing another model or replacing the report clears results. Only the rule evidence is exported. AI remains off by default.
 
+Filter the page review by **Manual review**, **Pending or interrupted** or **Evidence checked**. Stopping a run keeps completed readings in this tab. Resume to retry failed or outstanding items. Switching reports, changing models or starting another review clears that progress. Manual deferrals are complete decisions. Local rules can withhold a suggestion without inference. Check quoted periods and same-topic requests against the relevant source before acting.
+
+For saved reports, open **Remediation & retests**. Combine status, priority and page filters. The resolved count is scoped to the selected page and priority. Each task keeps its own note and retest link.
+
 If the finder suggests a redirected HTTPS homepage, verify the new address before accepting it. Confirm the page selection again. See [validation notes](../benchmarks/validation34.md). Additional evidence is in the page cards and downloaded JSON. Scheduled checks remain single-page.
 
 **Capture viewports** applies once. Form fields and frames receive best-effort masks. Other visible information can remain, including names and account details. Use only public pages. The app returns JPEGs separately from the signed report. Save images individually before replacing the report or discard all images. Only their SHA-256 digests enter JSON and local history. The full client PDF includes a page register. For images, check each preview and opt in under **Client details & PDF options**. The checkbox resets after printing. The executive-only export omits the register and screenshots. A PDF with images retains them even after local history is deleted. Verify a downloaded image on macOS with `shasum -a 256 filename.jpg`. A match verifies file correspondence only.
@@ -23,6 +27,8 @@ Select **Save locally → Show saved trends**. From up to 80 same-host records t
 Exact host references are embedded in service matches. Asset loads and SDK API attempts do not prove event delivery. New cookie name hints draw on [Segment](https://www.twilio.com/docs/segment/connections/sources/catalog/libraries/website/javascript), [Amplitude](https://www.amplitude.com/docs/sdks/analytics/browser/cookies-and-consent-management) and [Snowplow](https://docs.snowplow.io/docs/sources/web-trackers/cookies-and-local-storage/). Names can be customized and are insufficient to establish actual purpose.
 
 ## 中文操作
+
+可按结果筛选摘录，中断后在当前标签页继续未完成的核查。切换模型、报告或开始另一轮复核会清除进度。已保存的任务支持按状态、页面和优先级组合筛选。
 
 在本机选择模型后，点击「本机复核全部页面」。相同主题和摘录在本次复核中只分析一次。截断内容和检测到相邻例外的摘录留给人工核对。切换模型或报告会清除推理结果。若网站跳转，请先核对建议的新地址。
 
