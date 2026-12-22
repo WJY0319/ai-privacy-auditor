@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.3.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.4.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -429,7 +429,9 @@ el('web').onclick = () => { if (pdfMode) switchMode(false) }
 el('doc').onclick = () => { if (!pdfMode) switchMode(true) }
 let selected='', runId=0, readings=[], pending=false
 let reviewController=null
+let siteReadings=new Map()
 function resetAI(){
+  siteReadings=new Map()
   reviewController?.abort()
   runId++
   readings=[]
@@ -588,14 +590,90 @@ function historyInsight(out,d){
   }
 }
 
+function siteBrief(d,anchor){
+  if(!d.pages)return
+  const pages=[{path:t('Main page','主页面'),report:d},...d.pages]
+  const jobs=new Map(), sections=[]
+  for(const {path,report:page} of pages){
+    const items=[]
+    for(const c of page?.overview||[]){
+      const skip=c.truncated||c.exception_line||page.policy.truncated||
+        page.comparison.rows.some(r=>r.citations.some(x=>x.exception&&x.line===c.line&&x.start===c.start))
+      const key=JSON.stringify([c.topic,c.quote])
+      if(!skip)jobs.set(key,c)
+      items.push({key,c,skip})
+    }
+    sections.push({path,page,items})
+  }
+  const panel=block(t('Local AI · selected pages','本机 AI · 所选页面'),null,'brief transient')
+  anchor(panel,'siteBrief',t('Page analysis','逐页分析'))
+  add(panel,'p',t('One excerpt per topic and page. Identical topic and quote pairs run once. Only text excerpts and topics go to the local model. Results stay in this tab.',
+    '每页每个主题选一条摘录，相同主题和原文仅分析一次。仅向本机模型提供主题和摘录，结果留在当前标签页。'))
+  if(!enabled){
+    add(panel,'button',t('Choose a local model','选择本机模型'),'trace').onclick=()=>openAISettings()
+  }else if(jobs.size){
+    const action=add(panel,'button',pending?t('Reviewing…','正在复核…'):t('Review all pages locally','本机复核全部页面'))
+    action.id='reviewSite'
+    action.disabled=pending
+    add(panel,'small',' '+siteReadings.size+' / '+jobs.size+' · '+selected)
+    action.onclick=async()=>{
+      resetAI()
+      const id=runId, model=selected
+      reviewController=new AbortController()
+      pending=true
+      render()
+      for(const [key,c] of jobs){
+        try{
+          const result=await localInsight(c,model,reviewController.signal)
+          if(id!==runId)return
+          siteReadings.set(key,result)
+        }catch{
+          if(id!==runId)return
+          siteReadings.set(key,{decision:'failed'})
+          break
+        }
+        render()
+      }
+      pending=false
+      render()
+    }
+    if(pending)add(panel,'button',t('Stop','停止')).onclick=()=>{
+      reviewController?.abort()
+      runId++
+      pending=false
+      render()
+    }
+    if(!pending&&siteReadings.size&&siteReadings.size<jobs.size)add(panel,'p',t('Partial review. Remaining excerpts require manual checks.','仅完成部分复核，剩余摘录请人工检查。'))
+  }
+  for(const {path,page,items} of sections){
+    const box=add(panel,'details')
+    const passed=items.filter(x=>!x.skip&&siteReadings.get(x.key)?.stance).length
+    add(box,'summary',path+' · '+passed+'/'+items.length+t(' evidence checks passed',' 条通过证据核对'))
+    if(!items.length)add(box,'p',t('No usable excerpts. Check the source manually.','无可用摘录，请人工检查来源。'))
+    if(page?.policy.source)add(box,'p',page.policy.source)
+    for(const {key,c,skip} of items){
+      const item=add(box,'article'), answer=!skip&&siteReadings.get(key)
+      add(item,'strong',label(c.topic)+' · '+t('Line ','行 ')+c.line)
+      add(item,'p',c.quote)
+      if(skip){
+        add(item,'small',t('Partial text or adjacent qualification. Review manually.','正文不完整或存在相邻限定语，请人工核对。'))
+        if(c.exception_line)add(item,'p',page.policy.text.split(/\r?\n/)[c.exception_line-1]?.slice(0,500))
+      }else if(answer?.stance){
+        add(item,'strong',label(answer.stance),'siteStance')
+        add(item,'p',nextCheck(answer.focus))
+      }else if(answer)add(item,'p',reviewReason(answer))
+    }
+  }
+}
+
 function brief(d,locationOf,anchor){
   if(!d.overview?.length) return
-  const panel=block(t('Policy highlights','政策摘要'),null,'brief')
+  const panel=block(d.pages?t('Main page highlights','主页面政策摘要'):t('Policy highlights','政策摘要'),null,'brief')
   anchor(panel,'brief',t('Highlights','政策摘要'))
   const items=d.overview
-  const hasException=c=>d.comparison.rows.some(r=>r.topic===c.topic&&r.citations.some(ref=>
+  const hasException=c=>c.exception_line||d.comparison.rows.some(r=>r.topic===c.topic&&r.citations.some(ref=>
     ref.line===c.line&&ref.exception&&ref.start===c.start))
-  const total=items.filter(c=>!c.truncated&&!hasException(c)).length
+  const total=d.policy.truncated?0:items.filter(c=>!c.truncated&&!hasException(c)).length
   add(panel,'p',t('One excerpt per matched topic. Check nearby clauses for exceptions.','每个匹配主题选取一条原文，请结合上下文核实例外条件。'))
   if(enabled && total){
     const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
@@ -1828,6 +1906,7 @@ function render() {
   }
   clientReport(d,locationOf,actions)
   renderPages(d,anchor)
+  siteBrief(d,anchor)
   brief(d,locationOf,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
@@ -2068,6 +2147,16 @@ el('discoverPages').onclick=async()=>{
     const choices=await response.json()
     if(url!==el('url').value.trim())return
     box.replaceChildren()
+    if(choices.redirect){
+      add(box,'p',t('The site redirected. Verify the address before discovering pages again.','页面已跳转，请核对地址后再次发现页面。'))
+      const accept=add(box,'button',t('Use ','使用 ')+choices.redirect)
+      accept.type='button'
+      accept.onclick=()=>{
+        el('url').value=choices.redirect
+        el('url').dispatchEvent(new Event('input'))
+      }
+      return
+    }
     add(box,'p',choices.length?t('Select up to three. Only checked paths and manually entered paths will be visited.','最多选择三项。仅访问勾选和手动添加的路径。'):t('No supported links. Add paths manually.','未发现匹配链接，可手动添加。'))
     for(const {path,kind} of choices){
       const label=add(box,'label'), check=add(label,'input')

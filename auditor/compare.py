@@ -62,6 +62,37 @@ def direct_wording(quote, hit):
     return kind
 
 
+def adjacent(lines, number, tail):
+    if tail.strip():
+        return number, tail.strip()
+    for i in range(number, min(len(lines), number+4)):
+        if lines[i].strip():
+            return i+1, lines[i].strip()
+    return number, ""
+
+
+def limited(text):
+    text = re.sub(r"^(?:[-•*]|\d+[.)])\s*", "", text)
+    return bool(EXCEPTION.match(text) or re.match(
+        r"(?:the (?:only )?exception\b|this (?:applies only|is limited to|applies to [^.!?]{1,100} only)\b|仅适用于|此处不包括|不过)", text, re.I))
+
+
+def extended_wording(quote, hit, topic):
+    kind = direct_wording(quote, hit)
+    if topic != "访问分析" or kind in ("mixed", "conditional", "possible", "denial"):
+        return kind
+    before, after = quote[:hit.start()], quote[hit.end():]
+    if before.lower() == "no " and re.fullmatch(r" software is (?:used|enabled|loaded)[.!]?", after, re.I):
+        return "denial"
+    if not before and re.fullmatch(r" (?:tools|services) are (?:not|never) (?:used|enabled|loaded)[.!]?", after, re.I):
+        return "denial"
+    if (DIRECT.fullmatch(before) or re.fullmatch(
+            r"we use no |we have never used |we (?:do not|don['’]t|never) use any |(?:our|this) (?:site|website) does not (?:use|load|enable) |(?:我们|本站|本网站)没有使用", before, re.I)):
+        if re.fullmatch(r"(?: tools?| services?|工具|服务)?[。.!！]?", after, re.I):
+            return "denial"
+    return kind
+
+
 def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False, context=False):
     matches = []
     lines = text.splitlines()
@@ -82,12 +113,18 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
                 continue
             current = matches[-1]
             current["wording"] = direct_wording(quote, hit) if context else wording(quote, hit)
+            if context == "3.4":
+                current["wording"] = extended_wording(quote, hit, topic)
             if context and current["wording"] == "denial":
                 tail = line[part.end():part.end()+512].strip()
                 following = tail or (lines[number].strip() if number < len(lines) else "")
-                if EXCEPTION.match(following):
+                ref_line = number if tail else number+1
+                if context == "3.4":
+                    ref_line, following = adjacent(lines, number, tail)
+                exception = limited(following) if context == "3.4" else EXCEPTION.match(following)
+                if exception:
                     current["wording"] = "mixed"
-                    current["exception"] = dict(line=number if tail else number+1,
+                    current["exception"] = dict(line=ref_line,
                                                 quote=following[:140], partial=len(following)>140)
             current["denial"] = current["wording"] == "denial"
             if mark_partial:
@@ -168,7 +205,7 @@ def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
     modern = report.get("version", "").startswith("3.")
-    context = report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
+    context = "3.4" if report.get("version", "").startswith("3.4.") else report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -196,7 +233,7 @@ def compare(report):
         if modern and topic == "访问分析":
             key = (topic, row["provider"])
             if key not in cache:
-                cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith(("3.2.", "3.3.")))
+                cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith(("3.2.", "3.3.", "3.4.")))
             refs = cache[key]
         else:
             refs = evidence(topic)
@@ -220,7 +257,7 @@ def compare(report):
                 state = "原文覆盖不足"
         row.update(status=state, citations=refs)
     if modern:
-        return dict(version="0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
+        return dict(version="0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
                     limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,

@@ -44,6 +44,15 @@ def overview(report):
                 best[topic] = score, dict(topic=topic, line=number,
                     start=part.start()+part.group().index(quote)+start, quote=excerpt,
                     truncated=len(quote)>250, flags=flags if len(quote)<=250 else [])
+    if report.get("version", "").startswith("3.4."):
+        from .compare import adjacent, limited
+        lines = text.splitlines()
+        for _, c in best.values():
+            n = c["line"]
+            tail = lines[n-1][c["start"]+len(c["quote"]):]
+            line, following = adjacent(lines, n, tail)
+            if limited(following):
+                c["exception_line"] = line
     return sorted((item for _, item in best.values()), key=lambda c: (c["line"], c["start"]))
 
 

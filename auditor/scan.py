@@ -80,6 +80,9 @@ EN_POLICY = """<main>Privacy notice<br>We use cookies to remember your theme.
 BODY_SCRIPT = Path(__file__).with_name("body.js").read_text(encoding="utf-8")
 
 
+SHELL = re.compile(r"(?:loading[. …]*|please wait[. …]*|正在加载[. …]*|privacy (?:notice|policy)|隐私政策)", re.I)
+
+
 async def extract_body(page):
     parts = await page.evaluate(BODY_SCRIPT)
     text = parts["visible"]
@@ -169,6 +172,10 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 raise ValueError("无法确定最终站点。")
             if discovery_only:
                 if urlsplit(page.url)[:2] != urlsplit(url)[:2]:
+                    final = urlsplit(page.url)
+                    if (final.scheme == "https" and final.username is None and final.hostname
+                            and final.path == "/" and await public(page.url)):
+                        return {"redirect": final._replace(query="", fragment="").geturl()}
                     raise ValueError("Use the final public URL")
                 links = await page.eval_on_selector_all("a[href]", "a => a.slice(0,500).map(x=>x.href).filter(x=>typeof x==='string' && x.length<=2048)")
                 return suggestions(page.url, links)
@@ -200,10 +207,12 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                     _, p = await visit(link)
                     body, first, count = await extract_body(p)
                     for delay in (600, 1400, 2000):
-                        if body.strip():
+                        if body.strip() and not SHELL.fullmatch(body.strip()):
                             break
                         await p.wait_for_timeout(delay)
                         body, first, count = await extract_body(p)
+                    if SHELL.fullmatch(body.strip()):
+                        body, first, count = "", None, 0
                     src = urlsplit(p.url)
                     status = "未提取到正文"
                     if body:

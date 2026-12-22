@@ -1,5 +1,11 @@
 # Community release notes
 
+## 3.4.0
+
+- Review selected pages with an optional local model, deduplicate repeated excerpts, and retain page references.
+- Extract additional open shadow content and linked tab panels. Retry loading placeholders and suggest confirmed HTTPS homepage redirects.
+- Refine analytics denials and adjacent qualifications with versioned replay. See [observations and regression cases](benchmarks/validation34.md).
+
 ## 3.3.0
 
 - Suggest same-origin page candidates and let the reviewer select up to three extra paths.
