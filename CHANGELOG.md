@@ -1,5 +1,11 @@
 # Community release notes
 
+## 3.7.0
+
+- Add a time-limited desktop confirmation step for authorized assisted visits.
+- Distinguish site refusals and rate limits from local errors. Preserve available evidence when additional pages or policy reads fail.
+- Add notice-only HTML review and separate report scopes. [Australian field checks](benchmarks/australia37.md).
+
 ## 3.6.0
 
 - Add a direct website start, local setup guidance and opt-in browser model preference.

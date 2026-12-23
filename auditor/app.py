@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import httpx
 from fastapi.responses import JSONResponse
+from .access import AccessError, reason
 from .scan import scan, DEMO
 from .multipage import targets, consistency, scope, DEMO_PATHS
 from .pdf import MAX_BYTES, document_report
@@ -38,6 +39,8 @@ class Input(BaseModel):
     revised: bool = False
     paths: list[str] = Field(default_factory=list, max_length=3)
     capture: bool = False
+    assisted: bool = False
+    policy_only: bool = False
     demo_language: Literal["zh", "en"] = "zh"
     jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(default_factory=lambda: ["AU", "EU", "CN"], max_length=3)
 
@@ -97,6 +100,19 @@ async def discover_pages(data: Input, request: Request):
 
 # One opaque per-run key, never URLs, screenshots or report data.
 progress = {}
+confirmations = {}
+
+
+@app.post("/audit/confirm")
+async def confirm_visit(request: Request, cancel: bool = False):
+    token = request.headers.get("x-audit-token")
+    future = confirmations.get(token)
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        raise HTTPException(403)
+    if not future or future.done():
+        raise HTTPException(409)
+    future.set_result(not cancel)
+    return {"received": True}
 
 
 @app.get("/audit/progress")
@@ -121,6 +137,29 @@ async def audit(data: Input, request: Request):
                 progress[token]["stage"] = name
 
         try:
+            if data.assisted and (token not in progress or data.demo or data.paths or data.policy_only
+                                  or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
+                raise HTTPException(422)
+            if data.policy_only and (data.paths or data.capture or data.demo or data.policy_url):
+                raise HTTPException(422)
+
+            async def confirm(page):
+                stage("manual")
+                future = asyncio.get_running_loop().create_future()
+                confirmations[token] = future
+                try:
+                    for _ in range(180):
+                        if page.is_closed():
+                            raise AccessError("cancelled")
+                        await asyncio.wait([future], timeout=1)
+                        if future.done():
+                            if not future.result():
+                                raise AccessError("cancelled")
+                            return
+                    raise AccessError("manual_timeout")
+                finally:
+                    confirmations.pop(token, None)
+
             if data.capture and (request.headers.get("x-evidence") != "1" or
                                  request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
                 raise HTTPException(403)
@@ -130,32 +169,44 @@ async def audit(data: Input, request: Request):
             urls = targets(url, data.paths)
             images = {} if data.capture else None
             result = await asyncio.wait_for(scan(url, data.demo, data.demo_language, data.policy_url.strip(),
-                                                 data.revised, images=images, restrict_origin=bool(urls), stage=stage), 65)
+                                                 data.revised, images=images, restrict_origin=bool(urls), stage=stage,
+                                                 assist=confirm if data.assisted else None,
+                                                 policy_only=data.policy_only), 245 if data.assisted else 65)
             report = finish(result, data.jurisdictions)
-            report["page_scope"] = scope(url, data.paths, data.policy_url.strip(), data.demo_language if data.demo else "")
+            if not data.policy_only and not data.assisted:
+                report["page_scope"] = scope(url, data.paths, data.policy_url.strip(), data.demo_language if data.demo else "")
+            limited = result.get("policy", {}).get("error") == "http_429"
             for path, target in zip(data.paths, urls):
                 if token in progress:
                     progress[token]["index"] += 1
                     stage("start")
                 item = {"path": path}
                 report.setdefault("pages", []).append(item)
+                if limited:
+                    item["error"] = "rate_skipped"
+                    continue
                 try:
                     child = await asyncio.wait_for(scan(target, data.demo, data.demo_language,
                         revised=data.revised, demo_path=path, images=images, restrict_origin=True, stage=stage), 55)
-                except (ValueError, Error, TimeoutError):
-                    item["error"] = "unavailable"
+                except (ValueError, Error, TimeoutError) as exc:
+                    item["error"] = reason(exc)
+                    limited = item["error"] == "http_429"
                     continue
+                limited = child["policy"].get("error") == "http_429"
                 item["report"] = finish(child, data.jurisdictions)
                 item["consistency"] = consistency(report, child)
+            gaps = [i for i in report.get("pages", []) if "report" not in i or not i["report"]["policy"].get("text")]
+            if (data.policy_only or gaps or not report.get("policy", {}).get("text")
+                    or report.get("policy", {}).get("truncated")
+                    or any(i.get("report", {}).get("policy", {}).get("truncated") for i in report.get("pages", []))):
+                report["partial"] = True
             response = signed(report)
             if images is None:
                 return response
             return JSONResponse({"report": response.body.decode(), "images": images},
                                 headers={"Cache-Control": "no-store", "X-Review": response.headers["X-Review"]})
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-        except (Error, TimeoutError):
-            raise HTTPException(502, "浏览器启动或页面加载失败，请检查浏览器和网络。")
+        except (ValueError, Error, TimeoutError) as exc:
+            raise HTTPException(400 if isinstance(exc, ValueError) else 502, reason(exc)) from None
         finally:
             progress.pop(token, None)
 

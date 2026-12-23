@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 3.6.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 3.7.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
@@ -12,6 +12,10 @@ No account, API key or model required. The built-in demo uses simulated pages. O
 [Page discovery, multi-page PDF, remediation and saved trends · 多页面审计、截图与趋势](docs/page-evidence.md)
 
 [Qwen2.5 and Qwen3 comparison](benchmarks/validation35.md) · [Local AI across selected pages](docs/page-evidence.md#review-selected-pages-locally) · [v3.4 website checks and error analysis](benchmarks/validation34.md)
+
+## Restricted or incomplete visits
+
+Use a permitted desktop-assisted visit or review an official notice separately. The report distinguishes missing evidence from observed behavior. [Client review guide](docs/access.md) · [Australian field checks](benchmarks/australia37.md)
 
 ## Review multiple sites
 

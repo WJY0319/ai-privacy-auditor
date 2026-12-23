@@ -143,10 +143,11 @@ async def check(key, automatic=False):
             report = finish(await asyncio.wait_for(scan(row[0]), 65), ["AU","EU","CN"])
             raw = json.dumps(report, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
             digest = hashlib.sha256(raw).hexdigest()
-        except Exception:
+        except Exception as exc:
+            from .access import reason
             with database() as db:
                 db.execute("UPDATE projects SET status='failed',last=? WHERE id=?", (now, key))
-            raise HTTPException(502, "Visit failed") from None
+            raise HTTPException(502, reason(exc)) from None
         with database() as db:
             if not db.execute("UPDATE projects SET status='ok',last=? WHERE id=?", (now, key)).rowcount:
                 raise HTTPException(404)

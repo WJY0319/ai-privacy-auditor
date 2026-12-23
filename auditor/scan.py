@@ -1,4 +1,5 @@
 import os
+from .access import AccessError, challenge, reason
 import re
 import sys
 from pathlib import Path
@@ -93,7 +94,7 @@ async def extract_body(page):
     return text, first, len(parts["sections"])
 
 
-async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False, discovery_only=False, stage=None):
+async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False, discovery_only=False, stage=None, assist=None, policy_only=False):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
@@ -146,7 +147,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         await route.abort()
 
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(**browser_options(), chromium_sandbox=True)
+        browser = await pw.chromium.launch(**browser_options(), chromium_sandbox=True, headless=assist is None)
         try:
             async def visit(target, record=False):
                 ctx = await browser.new_context(service_workers="block")
@@ -160,45 +161,75 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                         if host and req.url.startswith(("http:", "https:")):
                             counts[host, req.resource_type] += 1
                     page.on("request", observe)
+                statuses = []
+
+                def navigation(response):
+                    if response.request.is_navigation_request() and response.frame == page.main_frame:
+                        statuses.append(response.status)
+                if assist is not None and record:
+                    page.on("response", navigation)
                 response = await page.goto(target, wait_until="domcontentloaded", timeout=15000)
-                if not response or not response.ok:
-                    raise ValueError(f"页面未返回成功状态（HTTP {response.status if response else 0}）。")
+                if not response:
+                    raise AccessError("network")
+                manual = assist is not None and record
+                if not response.ok and not (manual and response.status == 403 and await challenge(page)):
+                    raise AccessError(f"http_{response.status}")
                 await page.wait_for_timeout(1200)
+                if manual:
+                    initial = urlsplit(page.url)
+                    if not initial.hostname or site(initial.hostname) != site(urlsplit(target).hostname):
+                        raise AccessError("redirect")
+                    await assist(page)
+                    if page.is_closed():
+                        raise AccessError("cancelled")
+                    if 429 in statuses:
+                        raise AccessError("http_429")
+                    if not statuses or not 200 <= statuses[-1] < 300:
+                        raise AccessError(f"http_{statuses[-1]}" if statuses else "network")
+                    if urlsplit(page.url)[:2] != initial[:2] or not await public(page.url):
+                        raise AccessError("redirect")
+                if await challenge(page):
+                    raise AccessError("challenge")
                 return ctx, page
 
-            if stage:
-                stage("visit")
-            ctx, page = await visit(url, True)
-            if stage:
-                stage("links")
-            host = urlsplit(page.url).hostname
-            if not host:
-                raise ValueError("无法确定最终站点。")
-            if discovery_only:
-                if urlsplit(page.url)[:2] != urlsplit(url)[:2]:
-                    final = urlsplit(page.url)
-                    if (final.scheme == "https" and final.username is None and final.hostname
-                            and final.path == "/" and await public(page.url)):
-                        return {"redirect": final._replace(query="", fragment="").geturl()}
-                    raise ValueError("Use the final public URL")
-                links = await page.eval_on_selector_all("a[href]", "a => a.slice(0,500).map(x=>x.href).filter(x=>typeof x==='string' && x.length<=2048)")
-                return suggestions(page.url, links)
-            link, index = (policy_url, False) if policy_url else await discover(page, host)
-            host = urlsplit(page.url).hostname
-            if not host:
-                raise ValueError("无法确定最终站点。")
-            cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
-                       for c in await ctx.cookies()]
-            if restrict_origin and urlsplit(page.url)[:2] != urlsplit(url)[:2]:
-                raise ValueError("Origin changed")
-            evidence = await screenshot(page, images) if images is not None else None
-            await ctx.close()
-            base = site(host)
-            requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
-                        if site(h) != base]
-            for c in cookies:
-                c["purpose_hint"] = purpose(c["name"])
-                c["cross_site"] = site(c["domain"]) != base
+            if policy_only:
+                link, index = url, False
+                host = urlsplit(url).hostname
+                evidence, requests, cookies = None, [], []
+            else:
+                if stage:
+                    stage("visit")
+                ctx, page = await visit(url, True)
+                if stage:
+                    stage("links")
+                host = urlsplit(page.url).hostname
+                if not host:
+                    raise ValueError("无法确定最终站点。")
+                if discovery_only:
+                    if urlsplit(page.url)[:2] != urlsplit(url)[:2]:
+                        final = urlsplit(page.url)
+                        if (final.scheme == "https" and final.username is None and final.hostname
+                                and final.path == "/" and await public(page.url)):
+                            return {"redirect": final._replace(query="", fragment="").geturl()}
+                        raise ValueError("Use the final public URL")
+                    links = await page.eval_on_selector_all("a[href]", "a => a.slice(0,500).map(x=>x.href).filter(x=>typeof x==='string' && x.length<=2048)")
+                    return suggestions(page.url, links)
+                link, index = (policy_url, False) if policy_url else await discover(page, host)
+                host = urlsplit(page.url).hostname
+                if not host:
+                    raise ValueError("无法确定最终站点。")
+                cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
+                           for c in await ctx.cookies()]
+                if restrict_origin and urlsplit(page.url)[:2] != urlsplit(url)[:2]:
+                    raise ValueError("Origin changed")
+                evidence = await screenshot(page, images) if images is not None else None
+                await ctx.close()
+                base = site(host)
+                requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
+                            if site(h) != base]
+                for c in cookies:
+                    c["purpose_hint"] = purpose(c["name"])
+                    c["cross_site"] = site(c["domain"]) != base
             policy = {"status": "未发现候选链接"}
             if link:
                 if stage:
@@ -229,13 +260,21 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                                   source=src._replace(query="", fragment="").geturl(),
                                   text=body[:50000], truncated=len(body)>50000,
                                   **analyze(body[:50000]))
-                except (ValueError, Error):
-                    policy = {"status": "候选页读取失败或被拦截"}
+                except (ValueError, Error) as exc:
+                    if policy_only:
+                        raise
+                    policy = {"status": "候选页读取失败或被拦截", "error": reason(exc)}
             policy["selection"] = "manual" if policy_url else ("directory" if index else "automatic")
+            if policy_only:
+                if not policy.get("text"):
+                    raise AccessError("empty_policy")
+                policy["selection"] = "manual"
+                host = urlsplit(policy["source"]).hostname
             if requests or cookies:
                 notes.append("请对照摘录核实服务提供方和用途。关键词命中也可能出现在否定句中。")
-            return dict(**({"screenshot": evidence} if evidence else {}), demo=demo, started_utc=started, final_host=host,
+            return dict(**({"mode": "notice", "observations_available": False} if policy_only else {}),
+                        **({"assisted": True} if assist else {}), **({"screenshot": evidence} if evidence else {}), demo=demo, started_utc=started, final_host=host,
                         services=classify(requests), third_party_attempts=requests, cookies=cookies, policy=policy,
-                        review=notes, limits="一次未交互访问。请求可能被拦截或失败，跨站不代表追踪，未观测到也不能证明不存在。不作法律判断。")
+                        review=notes, limits="仅复核指定政策，未观测网站行为。" if policy_only else "人工辅助会话，可能含验证期间的请求和 Cookie，不能代表首次访问。" if assist else "一次未交互访问。请求可能被拦截或失败，跨站不代表追踪，未观测到也不能证明不存在。不作法律判断。")
         finally:
             await browser.close()

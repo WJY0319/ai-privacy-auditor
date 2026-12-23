@@ -60,7 +60,7 @@ async def save(request: Request):
         raise HTTPException(409, "Review expired or modified")
     data = json.loads(raw)
     key = sha256(raw).hexdigest()
-    kind = "pdf" if data.get("mode") == "pdf" else "demo" if data["demo"] else "web"
+    kind = "notice" if data.get("mode") == "notice" else "assisted" if data.get("assisted") else "pdf" if data.get("mode") == "pdf" else "demo" if data["demo"] else "web"
     with database() as db:
         db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?)",
                    (key, data["started_utc"], kind, data.get("final_host", ""), raw))
@@ -104,8 +104,10 @@ def remove(key: str):
 
 
 def changes(before, after):
-    pdf = before.get("mode") == "pdf"
-    if (pdf != (after.get("mode") == "pdf") or before["demo"] != after["demo"]
+    if before.get("mode") != after.get("mode") or bool(before.get("assisted")) != bool(after.get("assisted")):
+        raise HTTPException(422, "Choose matching review modes")
+    pdf = before.get("mode") in ("pdf", "notice")
+    if (before["demo"] != after["demo"]
             or before.get("final_host") != after.get("final_host")):
         raise HTTPException(422, "Choose two PDFs or the same host and visit type")
     old, new = before["policy"], after["policy"]
@@ -165,7 +167,7 @@ def valid_tasks(data):
     policy = data["policy"]
     if not policy.get("text") or policy.get("truncated") or policy.get("empty_pages"):
         yield "coverage"
-    pdf = data.get("mode") == "pdf"
+    pdf = data.get("mode") in ("pdf", "notice")
     if not pdf:
         for i, _ in enumerate(data.get("comparison", {}).get("rows", [])):
             yield f"row:{i}"

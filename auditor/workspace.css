@@ -265,3 +265,9 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .pickSite,#rememberModel{width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
 main:has(#projects[open]) #auditProgress{display:none}
 @media(max-width:600px){#welcome{padding:15px}#welcome div>*{flex:1 1 43%;text-align:center}#batchBar #runBatch{width:100%}}
+
+#accessModes{padding:10px 0;color:var(--muted)}
+#accessModes input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--accent)}
+#accessModes p{font-size:14px;margin:6px 0}
+#noticeUrl{width:100%;margin-bottom:8px}
+#noticeRun,#auditProgress button{margin:5px 8px 5px 0}
