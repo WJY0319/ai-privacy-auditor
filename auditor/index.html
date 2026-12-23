@@ -81,7 +81,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>3.9</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.0</small></div>
 <button id="edit" type="button"></button>
 <div class="workspaceNav"><button id="dashboardNav" aria-controls="projects"></button><button id="historyNav" aria-controls="archive"></button></div>
 <div class="sideTitle" id="sideTitle"></div>
@@ -90,16 +90,41 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 3.9</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 4.0</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
-<div><button id="tryWeb" type="button"></button><a id="tryTour" href="/demo" target="_blank" rel="noopener noreferrer"></a><button id="tryDemo" type="button"></button>
-<button id="tryProject" type="button"></button>
-<button id="tryPdf" type="button"></button>
-<button id="tryAi" type="button"></button>
-<button id="dismiss" type="button"></button></div>
+<div id="entryPoints"><button id="tryWeb" type="button"></button><button id="tryProject" type="button"></button><button id="tryPdf" type="button"></button></div>
+<div id="learning"><a id="tryTour" href="/demo" target="_blank" rel="noopener noreferrer"></a><button id="tryDemo" type="button"></button><button id="tryAi" type="button"></button><button id="dismiss" type="button"></button></div>
 </div>
+<form id="form">
+<div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
+<div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
+<div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<div id="accessModes"><label><input type="checkbox" id="assisted" autocomplete="off"> <span id="assistLabel"></span></label>
+<p id="assistHint" hidden></p>
+<details id="noticeMode"><summary id="noticeTitle"></summary>
+<p id="noticeHint"></p><input id="noticeUrl" aria-labelledby="noticeTitle" type="url" placeholder="https://example.org/privacy">
+<button type="button" id="noticeRun"></button></details></div>
+<details id="batchOptions"><summary id="batchTitle"></summary>
+<label><input type="checkbox" id="multi"> <span id="multiLabel"></span></label>
+<button type="button" id="discoverPages"></button><div id="suggested" aria-live="polite"></div>
+<textarea id="paths" rows="3" maxlength="770" aria-labelledby="multiLabel" placeholder="/about&#10;/pricing&#10;/support"></textarea>
+<p id="batchHint"></p>
+<label><input type="checkbox" autocomplete="off" id="capture"> <span id="captureLabel"></span></label>
+<p id="captureHint"></p></details>
+<details><summary id="consentTitle"></summary><p id="consentHint"></p>
+<button type="button" id="beginChoice"></button>
+<button type="button" id="sampleChoice"></button>
+<div id="choiceStatus" role="status"></div>
+<div id="confirmChoice" hidden><button type="button" id="rejectChoice"></button> <button type="button" id="acceptChoice"></button></div>
+<button type="button" hidden id="cancelChoice"></button><div id="choiceReport"></div></details>
+<details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details></div>
+<fieldset><legend id="legend"></legend>
+<label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
+<label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
+<label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
+<button id="start"></button><button type="button" id="demo"></button> <button type="button" id="revision"></button></form>
 <details id="vaultBox"></details>
 <div id="overview" hidden></div>
 <details id="projects"><summary id="projectTitle"></summary>
@@ -130,34 +155,6 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
   <p id="testMessage" role="status"></p>
   <p id="aiInfo"></p>
 </div></details>
-<form id="form">
-<div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
-<div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
-<div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
-<div id="accessModes"><label><input type="checkbox" id="assisted" autocomplete="off"> <span id="assistLabel"></span></label>
-<p id="assistHint" hidden></p>
-<details id="noticeMode"><summary id="noticeTitle"></summary>
-<p id="noticeHint"></p><input id="noticeUrl" aria-labelledby="noticeTitle" type="url" placeholder="https://example.org/privacy">
-<button type="button" id="noticeRun"></button></details></div>
-<details id="batchOptions"><summary id="batchTitle"></summary>
-<label><input type="checkbox" id="multi"> <span id="multiLabel"></span></label>
-<button type="button" id="discoverPages"></button><div id="suggested" aria-live="polite"></div>
-<textarea id="paths" rows="3" maxlength="770" aria-labelledby="multiLabel" placeholder="/about&#10;/pricing&#10;/support"></textarea>
-<p id="batchHint"></p>
-<label><input type="checkbox" autocomplete="off" id="capture"> <span id="captureLabel"></span></label>
-<p id="captureHint"></p></details>
-<details><summary id="consentTitle"></summary><p id="consentHint"></p>
-<button type="button" id="beginChoice"></button>
-<button type="button" id="sampleChoice"></button>
-<div id="choiceStatus" role="status"></div>
-<div id="confirmChoice" hidden><button type="button" id="rejectChoice"></button> <button type="button" id="acceptChoice"></button></div>
-<button type="button" hidden id="cancelChoice"></button><div id="choiceReport"></div></details>
-<details><summary id="manual"></summary><label><span id="policyHint"></span><input type="url" id="policyUrl" placeholder="https://example.com/privacy"></label></details></div>
-<fieldset><legend id="legend"></legend>
-<label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
-<label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
-<label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
-<button id="start"></button><button type="button" id="demo"></button> <button type="button" id="revision"></button></form>
 <div id="auditProgress" hidden></div><p id="status" role="status"></p><div id="report"></div>
 <section id="reportFeedback" class="transient" hidden></section>
 <div class="hint" id="guide"></div></main>

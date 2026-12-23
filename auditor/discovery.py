@@ -16,6 +16,12 @@ def choose(links, base, allow_index=True):
         path = unquote(parsed.path).lower()
         label = " ".join(link["label"].lower().split())
         text = re.sub(r"[_-]+", " ", label + " " + path)
+        # A generic /privacy path also hosts request forms and policies for specific audiences.
+        if re.search(r"\b(?:job candidates?|recruitment|staff|suppliers?|vendors?|"
+                     r"(?:previous|archived|superseded) privacy|privacy (?:policy|notice) (?:archive|faqs?)|"
+                     r"(?:privacy|data subject(?: access)?) request(?: form)?|cookie (?:preferences|settings))\b"
+                     r"|隐私政策历史版本|隱私權政策歷史版本", text):
+            continue
         # Exclude resources about writing a notice and editorial announcements.
         if re.search(r"\b(?:generator|templates?|checklists?|contractors?|tutorial|how to write|privacy tips|learn about privacy|create (?:a|your) privacy policy|"
                      r"privacy policy (?:changes|updates?|examples?)|changes to (?:our )?privacy policy)\b"
@@ -23,8 +29,12 @@ def choose(links, base, allow_index=True):
             continue
         if re.search(r"do not sell|opt out|your privacy choices|cookie settings|隐私设置|隐私偏好|paramètres de confidentialité|donor|employee|applicant|investor|捐赠|招聘|/mission/|privacy (settings|choices|center|preferences)", text):
             continue
-        if re.search(r"個人情報保護方針|privatlivspolitik|privacybeleid|personvern(?:erklæring)?|data protection notice|privacyverklaring|informativa sulla privacy|polityka prywatności|política de privacidade|datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
+        if re.search(r"個人情報保護方針|privatlivspolitik|privacybeleid|personvern(?:erklæring)?|data protection (?:notice|statement)|privacyverklaring|informativa sulla privacy|polityka prywatności|política de privacidade|datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
             score = 30
+        elif link.get("footer") and re.fullmatch(
+                r"(?:website |our )?privacy (?:(?:and|&) (?:data protection|cookies?(?: policy)?)|"
+                r"practices|collection statement)|个人信息保护政策|隐私保护政策|(?:網站)?隱私權聲明", label):
+            score = 24
         elif link.get("privacy_rel"):
             score = 25
         elif link.get("footer") and label in ("données personnelles", "protection des données", "confidentialité"):

@@ -2,9 +2,15 @@
 
 [Client PDF, metrics and encrypted recovery · 综合报告、指标与加密恢复](protection.md)
 
+## Guided review
+
+Choose **Client workspace** on first use or **Clients & projects** in the sidebar. The highlighted step goes to one outstanding action for the selected client. Overdue saved tasks take priority. The next available action may open an eligible site, an authorization form, a saved task or the archive. You can always choose another site directly. Adding a client site opens its paused authorization form. Saving an active approval focuses **Check now & save**. Only pressing the check button starts the manual visit. On success, **Latest report** receives focus.
+
+选择「客户工作台」或侧栏「客户与项目」。选中客户后，流程条优先提示已逾期的整改任务。新增网站后自动展开授权表单，保存生效的授权后会定位到检查按钮，仍需手动点击才会开始本次检查。成功后可直接打开最新报告。原有定时计划独立运行。
+
 ## Review a client site
 
-1. Open **Website projects & Cookie history → New client**. Use a client name or code. Contact and notes are optional. Save, check the selected client, then add each approved entry URL. Adding a project checks public address resolution. Existing independent projects retain their history.
+1. Open **Projects & Cookie history → New client**. Use a client name or code. Contact and notes are optional. Save, check the selected client, then add each approved entry URL. Adding a project checks public address resolution. Existing independent projects retain their history.
 2. Open **Authorization** on the site card. Enter a non-sensitive approval reference, start and end date. Select **Enable checks** and save. Use the local calendar, including both dates. Disable the checkbox and save to pause. Save a new period to renew. Keep the actual authorization in your records.
 3. Choose **Check now & save**, select eligible projects for a batch, or set a schedule. The same authorization check runs before each client visit. A skipped scheduled check advances to the next interval. Run manually after renewal if needed. A change detected at save time discards the result. Pausing does not undo requests already sent.
 4. Open **Evidence archive** and choose a baseline. Expand **Remediation & retests**, set an owner, due date and status, then save each task. After another project check, reopen the baseline and link a later report from that project. Inspect the evidence and close the task manually. A link alone does not establish resolution.

@@ -269,11 +269,11 @@ Only the topic and unredacted excerpt are sent per request to the configured loc
 
 [Local model check / 本机模型测试](../benchmarks/insights.md)
 
-## v2.3 · Project dashboard / 项目仪表盘
+## v2.3 · Project dashboard / 客户与项目
 
-Open **Project dashboard** to search by name or URL. Select a summary tile to filter the list. The chart shows distinct cross-site hosts and cookie counts for up to eight successful visits, oldest first. Select a column to reopen that visit without rescanning. In a website report, select a nonzero metric to jump to the corresponding evidence.
+Open **Clients & projects** to search by name or URL. Select a summary tile to filter the list. The chart shows distinct cross-site hosts and cookie counts for up to eight successful visits, oldest first. Select a column to reopen that visit without rescanning. In a website report, select a nonzero metric to jump to the corresponding evidence.
 
-打开 **项目仪表盘**，可按名称、网址或概览卡片筛选。趋势图按时间展示最近八次成功观测的跨站主机数和 Cookie 数。选择柱形可直接打开当次记录，不会重新访问网站。网站报告中点击非零指标即可定位证据。
+打开 **客户与项目**，可按名称、网址或概览卡片筛选。趋势图按时间展示最近八次成功观测的跨站主机数和 Cookie 数。选择柱形可直接打开当次记录，不会重新访问网站。网站报告中点击非零指标即可定位证据。
 
 **Latest changes** compares the two latest successful snapshots for changes in final host, cross-site host set, cookie metadata, policy text or source. **Needs attention** counts projects with a failed latest attempt or potential discrepancies or review items in their latest successful report. Filters can overlap. These counts do not measure legal risk.
 
@@ -281,7 +281,7 @@ Open **Project dashboard** to search by name or URL. Select a summary tile to fi
 
 ## v2.2 · Local monitoring / 本地监测
 
-**Website projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
+**Projects & Cookie history** stores authorized public URLs without credentials, query strings or fragments. Add a project and choose **Check now & save** twice to see new and missing hosts, Cookie metadata and policy line changes. The first successful visit sets the baseline. Failed visits leave it intact. Use **Save Cookie history** after completing both manual choices. Reopening a pair rebuilds the report from stored evidence without visiting the site.
 
 在 **网站项目与 Cookie 历史** 添加获授权的公开网址，不含账号、查询参数或片段。点击两次 **立即检查并保存** 可查看跨站主机、Cookie 元数据和政策行变化。首次成功观测建立基线，失败不会替换基线。手动完成两轮选择后点击 **保存 Cookie 历史**，以后可以从本地证据重新生成报告，无需访问网站。
 

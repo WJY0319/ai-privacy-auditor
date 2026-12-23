@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.9.1',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.0.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -930,7 +930,8 @@ async function projectsAction(work){
   el('savedChoices').inert=true
   el('projectNotice').textContent=t('Working…','处理中…')
   let error=''
-  try{if(work)await work()}catch(e){error=projectError(e)}
+  let afterRender
+  try{if(work)afterRender=await work()}catch(e){error=projectError(e)}
   try{projectData=await projectAPI()}catch(e){error=projectError(e)}
   projectLoading=false
   el('clientDesk').inert=el('projectForm').inert=false
@@ -938,6 +939,7 @@ async function projectsAction(work){
   el('savedChoices').inert=false
   el('projectNotice').textContent=error
   projectView()
+  if(!error&&typeof afterRender==='function')afterRender()
 }
 let dashboardFilter='all'
 function openProjects(filter='all'){
@@ -996,9 +998,9 @@ function dashboard(){
   select.setAttribute('aria-label',t('Filter projects','筛选项目'))
   if(el('projects').open)el('edit').textContent=t('+  New review','＋  新建审计')
   else if(current&&editing)el('edit').textContent=t('← Back to report','← 返回报告')
-  if(el('projects').open)el('where').textContent=t('Workspace  /  Projects','工作台  /  项目')
+  if(el('projects').open)el('where').textContent=t('Workspace  /  Clients & projects','工作台  /  客户与项目')
   else el('where').textContent=current&&!editing?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计')
-  el('dashboardNav').textContent=t('Project dashboard','项目仪表盘')
+  el('dashboardNav').textContent=t('Clients & projects','客户与项目')
   el('dashboardNav').setAttribute('aria-expanded',String(el('projects').open))
   el('historyNav').textContent=t('Review history','历史报告')
   el('projectBack').textContent=t('← Back to workspace','← 返回工作台')
@@ -1109,7 +1111,7 @@ function portfolioView(root,client){
     if(!panel.isConnected)return
     const completion=d.tracked?Math.round(100*d.resolved/d.tracked)+'% ('+d.resolved+'/'+d.tracked+')':'—'
     summary.textContent=t('Saved tasks resolved · ','已登记任务完成率 · ')+completion
-    const trend=d.comparable?t('Potential discrepancies, previous → latest','潜在差异，上次 → 最新')+'  '+d.prior+' → '+d.current+'  ·  '+d.comparable+t(' comparable sites',' 个可比网站'):t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
+    const trend=d.comparable?t('Potential discrepancies, previous → latest','潜在差异，上次 → 最新')+'  '+d.prior+' → '+d.current+'  ·  '+d.comparable+t(d.comparable===1?' comparable site':' comparable sites',' 个可比网站'):t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
     add(panel,'small',trend)
     add(panel,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
     button.disabled=false
@@ -1130,10 +1132,34 @@ function portfolioView(root,client){
         .stats{display:flex;gap:14px;margin:18px 0}.stats div{flex:1;border-left:3px solid #14816a;padding-left:10px}.stats strong{display:block;font-size:16pt}
         button{background:#075744;color:white;padding:10px 18px;border:0;border-radius:8px;cursor:pointer;float:right}
         @media print{button{display:none}body{margin:0}h2+small{break-after:avoid}}
-        @media screen{body{padding:16px}}
+        :root{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+        body{color:#1b3345;font-size:10pt;line-height:1.43}
+        body>b:first-of-type{display:block;border-top:4px solid #0a7261;padding-top:14px;letter-spacing:1.1px;font-size:9pt;margin-right:46mm}
+        h1{color:#113548;font-size:26pt;letter-spacing:-.03em;margin:12px 0 2px}
+        h1+p{color:#496477;font-size:11pt}
+        h2{font-size:14pt;line-height:1.35;margin:18px 0 9px;border-color:#a7c1ca;border-width:1px;white-space:pre-wrap}
+        .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+        .stats div{padding:12px;background:#edf4f6;border-radius:5px;border:0;border-bottom:2px solid #b9ced6}
+        .stats div:first-child{background:#153d4c;color:white;border-color:#153d4c}
+        .stats div:first-child small{color:#cbefe5}
+        .stats strong{font-size:15pt;line-height:1.25;font-variant-numeric:tabular-nums}
+        .stats small{margin-top:6px}
+        article{padding:12px 0;border-color:#d4e0e6}
+        article strong{display:block;font-size:11pt;color:#123e50;margin-bottom:3px}
+        article small{font-size:8.5pt}
+        article blockquote{background:#f2f7f8;padding:7px 10px;border-color:#227562}
+        article b{display:block;font-size:9pt;margin:7px 0 3px}
+        .evidence{break-before:page;border-top:4px solid #0a7261}
+        .entryHeading{display:flex;gap:10px;justify-content:space-between;align-items:start}
+        .pill{flex:none;padding:3px 8px;border-radius:5px;background:#e9f0f4;color:#294e62;font-size:9pt}
+        .late{background:#fff0e1;color:#904119}.done{background:#dcf3e9;color:#09594d}
+        .action{margin-bottom:0}
+        .reading{background:#eff6f6;border-left:3px solid #107565;padding:10px 12px;break-inside:avoid}
+        @media screen{html{background:#e9eff2}body{padding:36px;background:white;box-shadow:0 8px 28px #17344b14}}
+        @media screen and (max-width:600px){body{padding:16px}.stats{grid-template-columns:1fr 1fr}button{float:none;margin-bottom:12px}}
       `)
       add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
-      add(body,'b','AI PRIVACY AUDITOR     /     3.9     ·     '+t('CLIENT REVIEW','客户复核'))
+      add(body,'b','AI PRIVACY AUDITOR     /     4.0     ·     '+t('CLIENT REVIEW','客户复核'))
       add(body,'h1',d.name)
       add(body,'p',t('Privacy evidence & remediation','隐私审计证据与整改')+'   ·   '+new Date(d.generated).toLocaleString())
       const stats=add(body,'div',null,'stats')
@@ -1142,7 +1168,7 @@ function portfolioView(root,client){
         const tile=add(stats,'div');add(tile,'strong',n);add(tile,'small',title)
       }
       add(body,'h2',t('01   Portfolio trend','01   客户风险趋势'))
-      add(body,'b',trend)
+      add(body,'b',trend,'reading').style.display='block'
       const alerts=d.sites.reduce((sum,s)=>sum+(s.points[0]?.alerts||0),0)
       add(body,'p',t('Latest saved discrepancies · ','最新归档潜在差异 · ')+alerts+'   /   '+t('Overdue tasks · ','逾期任务 · ')+d.tasks.filter(x=>x.overdue).length)
       add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and identical app versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份同版本且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
@@ -1165,23 +1191,77 @@ function portfolioView(root,client){
       add(body,'h2',t('03   Interpretation and sources','03   解读与来源'))
       add(body,'p',t('Review prompts only. Confirm jurisdiction, role, exemptions and personal data before applying any provision. A browser observation cannot establish legality or a transfer.','以下为复核线索。先确认适用范围、角色、例外及是否涉及个人信息。浏览器观测不能判定违法或跨境传输。'))
       for(const [name,url] of [['OAIC · APPs','https://www.oaic.gov.au/privacy/australian-privacy-principles/read-the-australian-privacy-principles'],['EUR-Lex · GDPR','https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng']])add(body,'a',name).href=url
-      add(body,'h2',t('04   Evidence and actions','04   证据与整改'))
+      add(body,'h2',t('04   Evidence and actions','04   证据与整改'),d.tasks.length+d.findings.length?'evidence':'')
       add(body,'small',t('Saved tasks from all visits, followed by untracked items from the latest site reports. R = request, C = cookie, L = policy line. IDs identify archived snapshots.','先列全部归档已保存任务，再列各站最新报告未登记条目。R 为请求，C 为 Cookie，L 为政策行号。编号对应归档快照。'))
       if(!d.tasks.length&&!d.findings.length)add(body,'p',t('No items recorded.','暂无记录。'))
-      for(const x of [...d.tasks,...d.findings]){
+      const ordered=[...d.tasks].sort((a,b)=>Number(b.overdue)-Number(a.overdue)||Number(a.state==='resolved')-Number(b.state==='resolved'))
+      for(const x of [...ordered,...d.findings]){
         const a=add(body,'article'), rule=control(x.topic)
         const state={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}[x.state]||t('Untracked','未登记')
-        add(a,'strong',x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic))+'   ·   '+state)
+        const heading=add(a,'div',null,'entryHeading')
+        add(heading,'strong',x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic)))
+        add(heading,'span',x.overdue?state+t(' · Overdue',' · 逾期'):state,'pill'+(x.overdue?' late':x.state==='resolved'?' done':''))
         add(a,'small',[x.url,x.started.slice(0,10),'#'+x.id.slice(0,16),x.key,x.due&&t('Due ','截止 ')+x.due,x.overdue&&t('Overdue','逾期'),x.retest&&t('Retest #','复测 #')+x.retest.slice(0,16)].filter(Boolean).join(' · '))
         add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', ')].filter(Boolean).join(' · '))
         if(x.source)add(a,'small',x.source)
         for(const c of x.citations.flatMap(c=>[c,c.exception].filter(Boolean)))add(a,'blockquote','L'+c.line+'  '+c.quote+(c.partial||c.truncated?' …':''))
         add(a,'b',rule.refs)
         const specific=x.status?reviewAction(x):''
-        add(a,'p',[specific,rule.action].filter(Boolean).join(' '))
+        add(a,'p',t('Next step · ','下一步 · ')+[specific,rule.action].filter(Boolean).join(' '),'action')
       }
     }
   }).catch(()=>{summary.textContent=t('Report unavailable. Refresh the workspace.','暂时无法生成报告，请刷新工作台。')})
+}
+
+// The shortcut moves focus only. Authorization and each visit still require explicit actions.
+function focusProject(id,step){
+  dashboardFilter='all'
+  el('projectSearch').value=''
+  el('projectFilter').value='all'
+  dashboard()
+  filterSites()
+  const card=Array.from(el('projectList').children).find(c=>c.dataset.project===id)
+  if(!card)return
+  const grant=card.querySelector('.governForm')
+  if(step==='grant'&&grant)grant.open=true
+  const target=step==='grant'?grant?.querySelector('input'):card.querySelector(step==='run'?'.projectTools button':'.latestReport')
+  if(target&&!target.disabled){
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
+  }
+}
+function clientPath(desk,sites,archive){
+  const paused=sites.find(s=>!allowed(s))
+  const ready=sites.find(s=>allowed(s)&&!s.visits.length)
+  const open=archive.flatMap(a=>a.tasks.map(task=>({a,task})))
+  const due=open.find(x=>x.task.overdue)||open[0]
+  const stage=due?.task.overdue?3:ready?2:paused?1:due?3:!sites.length?0:4
+  const path=add(desk,'div',null,'clientPath')
+  const steps=add(path,'ol')
+  const stages=[t('Website','网站'),t('Authorization','授权'),t('Review','审计'),t('Remediation','整改'),t('Report','报告')]
+  stages.forEach((label,i)=>{
+    const step=add(steps,'li',label)
+    if(i===stage)step.setAttribute('aria-current','step')
+  })
+  const action=add(path,'button',[
+    t('Add first website','添加首个网站'),
+    t('Review authorization','核对授权'),
+    t('Go to first check','前往首次检查'),
+    t('Open saved task','打开整改任务'),
+    t('Review evidence','查看归档证据')
+  ][stage])
+  action.id='nextReview'
+  const target=stage===1?paused:stage===2?ready:null
+  if(target)add(path,'small',target.name+' · '+target.url)
+  else if(stage===3)add(path,'small',[due.a.name,due.task.owner,due.task.due].filter(Boolean).join(' · '))
+  action.onclick=()=>{
+    if(!stage){el('projectName').focus();return}
+    if(target){focusProject(target.id,stage===1?'grant':'run');return}
+    if(due){openVisit(due.a,due.task.task);return}
+    const log=desk.querySelector('.archiveLog')
+    log.open=true
+    log.querySelector('button')?.focus()
+  }
 }
 
 function clientDesk(){
@@ -1212,6 +1292,8 @@ function clientDesk(){
         const saved=await projectAPI(c?'/clients/'+c.id:'/clients',c?'PUT':'POST',
           {name:name.value,contact:contact.value,notes:notes.value})
         selectClient(saved.id)
+      }).then(()=>{
+        if(!c&&!el('projectNotice').textContent)el('projectName').focus()
       })
     }
   }
@@ -1221,12 +1303,14 @@ function clientDesk(){
   }
   const sites=projectData.sites.filter(inClient), archive=client.archive
   if(!sites.length&&!archive.length){
-    add(desk,'button',t('Remove empty profile','删除空档案')).onclick=()=>{
+    const profile=desk.querySelectorAll('.governForm')[1]
+    add(profile,'button',t('Remove empty profile','删除空档案')).onclick=()=>{
       if(confirm(t('Remove this empty client profile?','确认删除该空客户档案？')))
         projectsAction(async()=>{await projectAPI('/clients/'+client.id,'DELETE');selectClient('')})
     }
   }
-  add(desk,'p',[client.name,client.contact,client.notes].filter(Boolean).join(' · '))
+  if(client.contact||client.notes)add(desk,'p',[client.contact,client.notes].filter(Boolean).join(' · '))
+  clientPath(desk,sites,archive)
   const metrics=add(desk,'div',null,'deskMetrics')
   for(const [label,n] of [
     [t('Sites','网站'),sites.length],
@@ -1236,6 +1320,7 @@ function clientDesk(){
     [t('Overdue tasks','逾期任务'),archive.reduce((n,a)=>n+a.overdue,0)],
     [t('Linked retests','关联复测'),archive.reduce((n,a)=>n+a.linked,0)]]){
     const tile=add(metrics,'div')
+    if(n&&[1,2,3,4].includes(metrics.children.length-1))tile.className='needsReview'
     add(tile,'strong',n)
     add(tile,'span',label)
   }
@@ -1253,7 +1338,7 @@ function clientDesk(){
       add(item,'small',x.linked?t('Retest linked','已关联复测'):t('No linked retest','未关联复测'))
     }
   }
-  const log=add(desk,'details')
+  const log=add(desk,'details',null,'archiveLog')
   add(log,'summary',t('Evidence archive','审计证据归档')+' · '+archive.length)
   for(const a of archive){
     const entry=add(log,'div',null,'deskEntry')
@@ -1261,7 +1346,7 @@ function clientDesk(){
     add(entry,'span',new Date(a.started).toLocaleString()+' · '+a.url)
     add(entry,'small',a.tracked+t(' tracked · ',' 项已跟进 · ')+a.overdue+t(' overdue · ',' 项逾期 · ')+a.linked+t(' linked retests',' 项关联复测'))
   }
-  el('projectAdd').textContent=t('Add to ','添加至 ')+client.name
+  el('projectAdd').textContent=t('Add site','添加网站')
   add(desk,'small',t('New sites start paused. Record authorization for each entry URL below.','新增网站默认暂停。请在下方逐一登记入口网址授权。'))
 }
 function renderGrant(card,site){
@@ -1284,14 +1369,17 @@ function renderGrant(card,site){
       el('projectNotice').textContent=accessMessage('invalid_grant')
       return
     }
-    projectsAction(()=>projectAPI('/'+site.id+'/grant','PUT',
-      {client:g.client,reference:ref.value,start:start.value,end:end.value,enabled:enabled.checked}))
+    projectsAction(async()=>{
+      const saved=await projectAPI('/'+site.id+'/grant','PUT',
+        {client:g.client,reference:ref.value,start:start.value,end:end.value,enabled:enabled.checked})
+      if(saved.state==='active')return ()=>focusProject(site.id,'run')
+    })
   }
 }
 
 function projectView(){
   dashboard()
-  el('projectTitle').textContent=el('projects').open?t('Project dashboard','项目仪表盘'):t('Website projects & Cookie history','网站项目与 Cookie 历史')
+  el('projectTitle').textContent=el('projects').open?t('Clients & projects','客户与项目'):t('Projects & Cookie history','网站项目与 Cookie 历史')
   el('projectHelp').textContent=t('Only add authorized public URLs. Paths and full reports are saved locally. Checks never click banners. Schedules run while the local server is on. One catch-up per overdue project.','仅添加获授权的公开网址。网址、路径及完整报告保存在本机。检查不点击弹窗。定期任务仅在本地服务运行时执行，逾期项目各补查一次。')
   el('projectName').placeholder=t('Project name','项目名称')
   el('projectName').setAttribute('aria-label',el('projectName').placeholder)
@@ -1323,7 +1411,10 @@ function projectView(){
     const run=add(line,'button',t('Check now & save','立即检查并保存'))
     renderGrant(card,site)
     run.disabled=pick.disabled=!allowed(site)
-    run.onclick=()=>projectsAction(()=>projectAPI('/'+site.id+'/run','POST'))
+    run.onclick=()=>projectsAction(async()=>{
+      await projectAPI('/'+site.id+'/run','POST')
+      if(site.grant)return ()=>focusProject(site.id,'report')
+    })
     const select=add(line,'select')
     select.setAttribute('aria-label',t('Check frequency','检查频率')+' · '+site.name)
     for(const [n,title] of [[0,t('Manual','手动')],[1,t('Daily','每天')],[7,t('Weekly','每周')],[30,t('Every 30 days','每 30 天')]])
@@ -1388,8 +1479,8 @@ function projectView(){
 }
 el('projects').ontoggle=()=>{
   dashboard()
-  if(!el('projects').open)el('projectTitle').textContent=t('Website projects & Cookie history','网站项目与 Cookie 历史')
-  if(el('projects').open){window.scrollTo(0,0);el('projectTitle').textContent=t('Project dashboard','项目仪表盘');projectsAction()}
+  if(!el('projects').open)el('projectTitle').textContent=t('Projects & Cookie history','网站项目与 Cookie 历史')
+  if(el('projects').open){window.scrollTo(0,0);el('projectTitle').textContent=t('Clients & projects','客户与项目');projectsAction()}
 }
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
@@ -1406,10 +1497,11 @@ setInterval(async()=>{
 el('projectForm').onsubmit=e=>{
   e.preventDefault()
   projectsAction(async()=>{
-    await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value,client:activeClient||null})
+    const saved=await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value,client:activeClient||null})
     dashboardFilter='all'
     el('projectSearch').value=''
     el('projectForm').reset()
+    return activeClient?()=>focusProject(saved.id,'grant'):null
   })
 }
 
@@ -1636,7 +1728,7 @@ function onboarding(hidden){
   el('helpStart').textContent = t('Quick start','快速入门')
   el('welcome').hidden = hidden || !welcome
   if (el('welcome').hidden) return
-  el('welcomeTitle').textContent=t('Choose your first review','选择首次审计方式')
+  el('welcomeTitle').textContent=t('Start a review','选择工作方式')
   el('tryWeb').textContent=t('Audit a website','审计网站')
   el('tryTour').textContent = t('Explore interactive demo ↗','打开交互示例 ↗')
   const webStatus = browserReady === false
@@ -1644,9 +1736,15 @@ function onboarding(hidden){
     : browserReady ? t('Browser ready.','浏览器就绪。') : t('Run the browser sample to check Chromium.','可运行本机浏览器示例验证 Chromium。')
   el('welcomeText').textContent=t('Enter an authorized public URL or explore a fictional store. No account or AI setup needed. ', '输入获授权的公开网址，或先体验虚构商店示例。无需账号或 AI 配置。')+webStatus
   el('tryDemo').textContent = t('Run offline browser sample','运行本机浏览器示例')
-  el('tryProject').textContent=t('Monitor a website','监测网站')
+  el('tryProject').textContent=t('Client workspace','客户工作台')
   el('tryDemo').disabled = browserReady === false
-  el('tryPdf').textContent = t('Choose PDF mode','分析 PDF')
+  el('tryPdf').textContent = t('Review a PDF','复核政策 PDF')
+  const options=[['tryWeb',t('One authorized visit','检查一个获授权的网址')],['tryProject',t('Manage sites and retests','管理网站、授权与复测')],['tryPdf',t('Local text analysis','在本机分析政策文本')]]
+  options.forEach(([id,description],i)=>{
+    const button=el(id)
+    button.dataset.number='0'+(i+1)
+    add(button,'small',description)
+  })
   el('tryAi').textContent = t('Optional local AI','可选本机 AI')
   el('dismiss').textContent = t('Skip guide','跳过引导')
 }

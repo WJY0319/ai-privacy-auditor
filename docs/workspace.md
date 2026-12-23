@@ -4,7 +4,7 @@ Choose **Audit a website** to focus the URL field. The interactive demo uses fic
 
 ## Multiple websites
 
-1. Open **Website projects & Cookie history** and add a name and authorized public URL for each site. Projects and reports are stored in local SQLite, unencrypted by default.
+1. Open **Projects & Cookie history** and add a name and authorized public URL for each site. Projects and reports are stored in local SQLite, unencrypted by default.
 2. Search or filter, then select individual projects or **Select visible**. Selection is cumulative across filters. Use **Clear** to start over.
 3. Choose **Check & save**. Review the full URL list, including hidden selections, before confirming. The app visits one saved URL per project in sequence. Each visit uses the standard project check without AI, screenshots, extra paths or consent interaction.
 4. **Stop after current site** leaves the active visit running. Individual site failures do not discard successes. If another scan occupies the local worker, the remaining queue pauses. **Retry unfinished** repeats only failed or skipped entries. A lost connection can hide a successful save, so inspect history before retrying.

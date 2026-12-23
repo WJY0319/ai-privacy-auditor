@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.0.0
+
+- Give website, client and document reviews separate starting points. Guide the operator from a new client to site authorization, the first check and saved evidence.
+- Highlight overdue tasks and distinguish source excerpts, references and follow-up steps in the client report.
+- Refine footer candidate selection and preserve scope and coverage checks when reading 4.x reports. [Labelled checks and limits](benchmarks/validation40.md).
+
 ## 3.9.1
 
 - Keep the remediation panel and its filters open when the history list finishes refreshing after a save. The first packaged 3.9 release includes the changes below.
