@@ -242,7 +242,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '3.9.0')
+                    self.assertEqual(data['version'], '3.9.1')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'
@@ -423,9 +423,22 @@ class Interface(unittest.TestCase):
                     self.assertFalse(page.locator('.siteStance').count())
                     page.select_option('#siteFilter','waiting')
                     self.assertEqual(page.locator('#siteBrief details').count(),3)
-                    page.click('#saveLocal')
+                    # Even with a slow history list, opening the task panel after
+                    # the POST succeeds must survive the subsequent GET.
+                    held = []
+                    def delay_list(route):
+                        if route.request.method == 'GET':
+                            held.append(route)
+                        else:
+                            route.continue_()
+                    page.route('**/history', delay_list, times=2)
+                    with page.expect_request(lambda r: r.url.endswith('/history') and r.method == 'GET'):
+                        page.click('#saveLocal')
                     page.wait_for_function("!!storedId")
                     page.click('.executive details summary')
+                    page.locator('#taskPage').wait_for(timeout=5000)
+                    held[0].continue_()
+                    page.wait_for_function('!loadingHistory')
                     page.select_option('#taskPage','1')
                     page.select_option('#taskRank','2')
                     shown=page.locator('.executive .caseItem:visible')

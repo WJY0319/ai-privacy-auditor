@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.9.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.9.1',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1535,12 +1535,15 @@ function saveCurrent(){
     const report=current
     const r=await archiveRequest('',{method:'POST',headers:{'X-Review':signature,'Content-Type':'application/json'},body:rawReport})
     const {id}=await r.json()
-    if(current===report)storedId=id
+    if(current===report){
+      storedId=id
+      render()
+      el('archive').scrollIntoView({block:'start'})
+    }
     await refreshHistory()
     checked=[id]
     difference=null
-    render()
-    el('archive').scrollIntoView({block:'start'})
+    archiveView()
     return t('Saved. Select an earlier review to compare.','已保存。可勾选另一份记录进行对比。')
   })
 }

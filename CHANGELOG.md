@@ -1,5 +1,9 @@
 # Community release notes
 
+## 3.9.1
+
+- Keep the remediation panel and its filters open when the history list finishes refreshing after a save. The first packaged 3.9 release includes the changes below.
+
 ## 3.9.0
 
 - Print a local client report with evidence references, review actions and selected APP and GDPR provisions.
