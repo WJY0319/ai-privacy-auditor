@@ -18,13 +18,13 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 2. After making changes, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
 3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
 
-Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
+Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted by default. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
 
 1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
 2. 整改后重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
 3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
 
-每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
+每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机默认明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
 
 ## Client PDF reports / 客户 PDF 报告
 
@@ -133,7 +133,7 @@ Run **Run demo** → **Save locally** → **New review** → **Run changed demo*
 
 Compare two visits to the same final host, or choose two versions of the same PDF yourself. Check the source, language and extraction scope. The view shows up to 200 changed lines, distinct cross-site hosts and Cookie metadata. A missing observation does not prove removal. PDFs have no browser observations.
 
-One-off reviews require explicit saving. Project checks save automatically. The full report including extracted text is stored unencrypted in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
+One-off reviews require explicit saving. Project checks save automatically. The full report including extracted text is stored unencrypted by default in `reports/history.sqlite3` in this checkout until you delete it. No original PDF, Cookie values or AI suggestions are stored. Use a private computer and keep the server on loopback. Other local clients can access the service. Keep the database out of shared folders and public bug reports. Deleting a record leaves open reports, downloads and backups intact.
 
 ### Local AI and policy highlights
 
@@ -159,7 +159,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 同一最终主机的两次访问可比较跨站主机、Cookie 元数据和政策文本行。PDF 请自行选择同一文档的两个版本。最多展示前 200 行变化，请核对语言、来源和提取范围。本次未观测到不代表已经移除。
 
-普通报告需手动保存，项目检查自动保存。将包含正文的完整报告明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
+普通报告需手动保存，项目检查自动保存。将包含正文的完整报告默认明文存入本项目的 `reports/history.sqlite3`，不存原 PDF、Cookie 值和 AI 建议。记录保留到手动删除。仅限可信的个人电脑使用，本机其他客户端也可能访问服务。请勿将数据库上传或共享。删除记录不影响打开中的页面、下载文件及备份。
 
 **本地启动**　安装 Python 3.13，解压后在系统允许时双击 Mac 的 `Start.command` 或 Windows 的 `Start.bat`。Linux 执行 `bash start.sh`。首次启动需联网安装依赖，随后检测 Chrome 沙箱并自动打开工作台。端口被占用时以终端打印的地址为准。保持终端开启，按 Ctrl+C 停止。追加 `--no-browser` 可关闭自动打开网页，`--check` 只安装依赖并检测环境。没有 Chrome 仍可分析 PDF。首次引导可跳过，也可从「快速入门」重新打开。无需安装模型。
 
@@ -289,9 +289,9 @@ Projects start in manual mode. Select 1, 7 or 30 days to schedule the first chec
 
 默认手动。选择每天、每周或每 30 天后，首次自动检查在一个完整周期后执行。本地服务每 30 秒查看一次到期任务，逐站运行。关闭应用或容器会暂停执行，重启后每个逾期项目补查一次并重新计时。手动检查不重置计划。切回手动可停止未来执行，已开始的访问可能继续。不会添加开机任务、点击同意、调用模型或发送外部提醒。
 
-URLs including paths and full reports are stored unencrypted. Avoid sensitive paths. Removing a project stops future checks and preserves its reports in Local history. Delete snapshots and Cookie comparisons separately. Scheduled checks use automatic policy discovery and AU/EU/CN review checklists. Changes can reflect time, language or extraction differences.
+URLs including paths and full reports are stored unencrypted by default. Avoid sensitive paths. Removing a project stops future checks and preserves its reports in Local history. Delete snapshots and Cookie comparisons separately. Scheduled checks use automatic policy discovery and AU/EU/CN review checklists. Changes can reflect time, language or extraction differences.
 
-网址路径和完整报告以明文保存，请勿添加敏感路径。移除项目会停止排期，原报告保留在本地历史中。历史报告和 Cookie 对比需分别删除。项目使用自动政策发现及澳大利亚、欧盟、中国复核清单。时间、语言及提取范围均可能引起差异。
+网址路径和完整报告默认以明文保存，请勿添加敏感路径。移除项目会停止排期，原报告保留在本地历史中。历史报告和 Cookie 对比需分别删除。项目使用自动政策发现及澳大利亚、欧盟、中国复核清单。时间、语言及提取范围均可能引起差异。
 
 ## v2.1 · Compatibility / 网站兼容性
 

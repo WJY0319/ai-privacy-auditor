@@ -1,7 +1,7 @@
 # AI Privacy Auditor
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
-[Community Edition 3.8.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
+[Community Edition 3.9.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
 Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
 
@@ -13,9 +13,13 @@ No account, API key or model required. The built-in demo uses simulated pages. O
 
 [Qwen2.5 and Qwen3 comparison](benchmarks/validation35.md) · [Local AI across selected pages](docs/page-evidence.md#review-selected-pages-locally) · [v3.4 website checks and error analysis](benchmarks/validation34.md)
 
+## Client reports and storage
+
+Select a client to compare visits and print an evidence report with APP and GDPR review references. Use **Local storage & backup** for optional database encryption and encrypted recovery. [Reporting and recovery guide · 客户报告与数据恢复](docs/protection.md)
+
 ## Client workspace
 
-Create a client, add approved entry URLs and record authorization dates before running project checks. Reopen evidence by client, assign owners and due dates, and link later retests. Local single-user storage is unencrypted. [Guide and limits · 客户治理工作台与授权范围](docs/clients.md) · [Australian checks](benchmarks/australia38.md)
+Create a client, add approved entry URLs and record authorization dates before running project checks. Reopen evidence by client, assign owners and due dates, and link later retests. Local single-user storage is unencrypted by default. [Guide and limits · 客户治理工作台与授权范围](docs/clients.md) · [Australian checks](benchmarks/australia38.md)
 
 ## Restricted or incomplete visits
 
@@ -62,7 +66,7 @@ The notice now says **90 days** instead of **180 days**. Check deletion logs and
 | Repeat checks | Save a project, schedule local checks or use the [CLI and GitHub Actions](docs/automation.md). |
 | Run with Docker | From the cloned repo run `docker compose up -d --build --wait`, then open [localhost](http://127.0.0.1:8769/). Interactive consent windows require desktop mode. [Deployment](docs/deployment.md) |
 
-Only review sites you trust and have permission to visit. Live pages run scripts and can see your IP address. A request attempt does not establish data transfer or a legal violation. Saved reports and notes are unencrypted on disk. Project checks save results automatically. Optional AI receives the selected topic and unredacted excerpt.
+Only review sites you trust and have permission to visit. Live pages run scripts and can see your IP address. A request attempt does not establish data transfer or a legal violation. Saved reports and notes are unencrypted on disk by default. Project checks save results automatically. Optional AI receives the selected topic and unredacted excerpt.
 
 [Website tests and error analysis](benchmarks/validation31.md) · [Model evaluation](benchmarks/insights.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
@@ -90,6 +94,6 @@ AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie �
 
 桌面端支持手动选择拒绝或同意，并与选择前的观测对比。也可离线查看政策 PDF，或通过[命令行与自动化](docs/automation.md#中文快速入门)重复检查。
 
-仅访问可信且获授权的网站。真实访问会运行网页脚本并暴露访问 IP。请求尝试无法证明已传输数据或存在违法行为。本机保存的报告和备注未加密，项目检查会自动保存结果。启用模型后，所选主题与未脱敏原文片段会发送给本地模型。
+仅访问可信且获授权的网站。真实访问会运行网页脚本并暴露访问 IP。请求尝试无法证明已传输数据或存在违法行为。本机保存的报告和备注默认未加密，项目检查会自动保存结果。启用模型后，所选主题与未脱敏原文片段会发送给本地模型。
 
 **[反馈体验](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)** 时请写明系统、版本和卡住的步骤。请用模拟数据复现，避免公开真实网址、报告或凭据。[参与贡献](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)

@@ -1,0 +1,98 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+from auditor import history, vault
+from auditor.app import app
+from tests.test_history import sample
+
+
+class ClientReport(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.path = Path(tmp) / "test.sqlite3"
+        self.enterContext(patch.object(history, "DB", self.path))
+        self.enterContext(patch.object(vault, "_session", None))
+        self.enterContext(patch("auditor.projects.public", AsyncMock(return_value=True)))
+        self.scan = self.enterContext(patch("auditor.projects.scan", AsyncMock()))
+        self.enterContext(patch("auditor.app.finish", lambda d, regions: d))
+        self.c = self.enterContext(TestClient(app, headers={"X-History": "1"}))
+        client = self.c.post("/projects/clients", json=dict(name="Private Harbour", contact="private contact")).json()["id"]
+        self.report = "/projects/clients/" + client + "/report"
+        project = self.c.post("/projects", json=dict(client=client, name="Site", url="https://example.org/"))
+        self.url = "/projects/" + project.json()["id"]
+        self.c.put(self.url+"/grant", json=dict(client=client, start="2000-01-01", end="2099-01-01", reference="Secret ref"))
+        self.pw = b"test only 39 secret"
+
+    def visit(self, when, status, text="notice", version="3.9.0"):
+        row = dict(topic="Cookie", status=status, citations=[dict(quote=text, line=1)], cookies=[])
+        self.scan.return_value = dict(sample(text, when), comparison=dict(rows=[row]), version=version)
+        return self.c.post(self.url+"/run").json()["id"]
+
+    def test_trend_and_saved_work(self):
+        first = self.visit("2026-01-01", "潜在差异，需核实")
+        second = self.visit("2026-02-01", "有相关表述")
+        self.assertEqual(self.c.get(self.report).json()["tracked"], 0)
+        self.c.put("/history/"+first+"/tasks/row:0", json=dict(state="resolved", note="internal only",
+                   owner="private owner", revision=0, retest=second))
+        response = self.c.get(self.report)
+        data = response.json()
+        self.assertEqual([data[k] for k in ("resolved", "tracked", "comparable", "prior", "current")], [1,1,1,1,0])
+        self.assertEqual(data["tasks"][0]["retest"], second)
+        self.assertEqual(data["tasks"][0]["citations"][0]["line"], 1)
+        for secret in ["internal only", "private owner", "Secret ref", "private contact"]:
+            self.assertNotIn(secret, response.text)
+        other = self.c.post("/projects/clients", json=dict(name="Second")).json()["id"]
+        self.assertFalse(self.c.get("/projects/clients/"+other+"/report").json()["sites"])
+        self.visit("2026-03-01", "无可用正文", "")
+        self.assertEqual(self.c.get(self.report).json()["comparable"], 0)
+        self.c.delete(self.url)
+        self.assertEqual(self.c.get(self.report).json()["tracked"], 1)
+
+    def test_lock_and_atomic_failure(self):
+        self.assertEqual(self.c.post("/vault/enable", content=b"short").status_code, 422)
+        self.assertEqual(self.c.post("/vault/enable", content=self.pw).status_code, 200)
+        self.assertNotIn(b"Private Harbour", self.path.read_bytes())
+        self.c.post("/vault/lock")
+        self.assertTrue(self.c.get("/vault").json()["locked"])
+        self.assertEqual(self.c.get("/projects").status_code, 423)
+        self.assertEqual(self.c.post("/vault/unlock", content=self.pw+b"x").status_code, 422)
+        self.assertEqual(self.c.post("/vault/unlock", content=self.pw).status_code, 200)
+        blob = self.path.read_bytes()
+        with patch("auditor.vault.os.replace", side_effect=OSError):
+            self.assertEqual(self.c.post("/projects/clients", json=dict(name="new")).status_code, 503)
+        self.assertEqual(self.path.read_bytes(), blob)
+        self.assertEqual(self.c.get(self.report).json()["name"], "Private Harbour")
+
+    def test_backup_restore(self):
+        self.c.put(self.url, json={"days": 7})
+        key = self.visit("2026-01-01", "有相关表述")
+        self.c.post("/vault/enable", content=self.pw)
+        other = self.pw + b"2"
+        blob = self.c.post("/vault/backup", content=other).content
+        self.assertTrue(blob.startswith(vault.BACKUP))
+        self.assertNotIn(b"Private Harbour", blob)
+        self.assertEqual(self.c.post("/vault/restore", content=other+b"\n"+blob).status_code, 409)
+        with patch.object(history, "DB", self.path.with_name("empty.db")):
+            for body in (other+b"\n"+blob[:-1], self.pw+b"\n"+blob):
+                self.assertEqual(self.c.post("/vault/restore", content=body).status_code, 422)
+                self.assertFalse(history.DB.exists())
+            self.assertEqual(self.c.post("/vault/restore", content=other+b"\n"+blob).status_code, 200)
+            site = self.c.get("/projects").json()["sites"][0]
+            self.assertEqual(site["days"], 0)
+            self.assertEqual(site["grant"]["state"], "paused")
+            self.assertEqual(self.c.get("/history/"+key).json()["policy"]["text"], "notice")
+            self.assertTrue(history.DB.read_bytes().startswith(vault.STORE))
+            self.c.post("/vault/lock")
+            self.assertEqual(self.c.post("/vault/unlock", content=other).status_code, 200)
+
+    def test_plain_workspace_never_overwritten(self):
+        blob = self.c.post("/vault/backup", content=self.pw).content
+        original = self.path.read_bytes()
+        self.assertEqual(self.c.post("/vault/restore", content=self.pw+b"\n"+blob).status_code, 409)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(self.c.post("/vault/enable", content=self.pw,
+                                     headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)

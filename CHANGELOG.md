@@ -1,5 +1,12 @@
 # Community release notes
 
+## 3.9.0
+
+- Print a local client report with evidence references, review actions and selected APP and GDPR provisions.
+- Compare potential discrepancies across comparable site visits and report completion for saved tasks.
+- Add optional whole-database encryption and independently protected backup files. Restore into an empty workspace with grants and schedules paused.
+- [Reporting, recovery and limits](docs/protection.md)
+
 ## 3.8.0
 
 - Organize local client profiles and multiple sites with dated, pausable authorization for manual, batch and scheduled project visits.

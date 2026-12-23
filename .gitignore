@@ -13,3 +13,4 @@ privacy-report*.json
 *.egg-info/
 build/
 dist/
+*.apa

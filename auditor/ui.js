@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.8.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.9.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -282,7 +282,7 @@ function combinedReport(box,runs){
   if(!result.demo && box===el('choiceReport')){
     const store=add(box,'button',t('Save Cookie history','保存 Cookie 历史'))
     store.type='button'
-    store.title=t('Stores both observations in the unencrypted local database.','两轮观测将保存在本机未加密数据库。')
+    store.title=t('Stores both observations in the local database.','两轮观测将保存在本机数据库。')
     store.onclick=async()=>{
       store.disabled=true
       try{
@@ -902,7 +902,7 @@ function batchView(){
 }
 async function runBatch(sites,retry=false){
   if(projectLoading||busy||batchActive||choiceToken||!sites.length)return
-  if(!confirm(t('Visit these public URLs in order and save reports locally without encryption?','按顺序访问以下公开网址，并将报告明文保存至本机？')+'\n'+sites.map(s=>s.url).join('\n')))return
+  if(!confirm(t('Visit these public URLs in order and save reports locally?','按顺序访问以下公开网址，并将报告保存至本机？')+'\n'+sites.map(s=>s.url).join('\n')))return
   if(!retry)batchRows=sites.map(({id,name,url})=>({id,name,url,state:'queued'}))
   for(const r of batchRows)if(r.state!=='ok')r.state='queued'
   batchActive=true
@@ -1083,6 +1083,107 @@ function selectClient(id){
   el('projectSearch').value=''
   el('projectForm').reset()
 }
+function control(topic){
+  const rows={
+    '政策覆盖':['1.3–1.5, 5','12–14',t('Confirm the current notice and check what individuals see at collection.','获取现行政策，核实收集时向个人展示的告知内容。')],
+    '数据保留':['11.2','5(1)(e), 13(2)(a), 14(2)(a)',t('Verify retention periods, deletion logs and applicable exceptions.','核对留存期限、删除日志及适用例外。')],
+    '共享':['5, 6','6, 13(1)(e), 14(1)(e)',t('Check recipient contracts, transmitted fields, purpose and lawful basis.','核对接收方合同、实际字段、用途和合法依据。')],
+    '跨境传输':['8, 1.4(f)–(g)','44–49',t('Confirm actual destinations, safeguards and exceptions with the client. A host name cannot establish a transfer.','向客户核实实际目的地、保障措施及例外，域名无法证明跨境传输。')],
+    'Cookie':['3, 5','5(1)(c), 6, 7(3)',t('Identify personal data and purpose. Retest consent withdrawal if consent is used. Check separate cookie rules.','核实个人信息及用途。若依赖同意，复测撤回流程。另核对 Cookie 专项规则。')],
+    '撤回同意':['3, 6','7(3)',t('If relying on consent, test withdrawal and check subsequent processing. Review Australian collection and use separately.','若依赖同意，测试撤回及后续处理。澳洲另核对收集和使用。')],
+    '删除请求':['11.2','17',t('Verify erasure handling and exceptions. APP 11.2 concerns disposal of unneeded information, not a general right to erasure.','核对删除处理及例外。APP 11.2 关注不再需要的信息处置，不代表一般删除请求权。')],
+    '收集':['3, 5','5(1)(c), 6, 13–14',t('Map the fields collected to purpose, necessity, legal basis and notice.','逐项核对字段、目的、必要性、合法依据和告知。')]
+  }
+  rows['访问分析']=['3, 5, 6','5(1)(b), 6, 13–14',t('Verify which analytics events are sent, what starts collection and which purposes are disclosed.','核对分析事件、触发收集的条件和已告知的用途。')]
+  rows['广告与衡量']=['5, 6, 7','6, 13–14, 21',t('Check audience use, applicable direct marketing rules and the objection or opt-out route.','核实受众用途、直接营销适用条件及拒绝或退出途径。')]
+  const [au,eu,action]=rows[topic]||rows['共享']
+  return {refs:'APP '+au+'   ·   GDPR Art. '+eu,action}
+}
+function portfolioView(root,client){
+  const panel=add(root,'div',null,'portfolio')
+  const summary=add(panel,'strong',t('Loading trend…','正在加载趋势…'))
+  const button=add(panel,'button',t('Client report / PDF','客户综合报告 / PDF'))
+  button.id='clientPDF'
+  button.disabled=true
+  projectAPI('/clients/'+client.id+'/report').then(d=>{
+    if(!panel.isConnected)return
+    const completion=d.tracked?Math.round(100*d.resolved/d.tracked)+'% ('+d.resolved+'/'+d.tracked+')':'—'
+    summary.textContent=t('Saved tasks resolved · ','已登记任务完成率 · ')+completion
+    const trend=d.comparable?t('Potential discrepancies, previous → latest','潜在差异，上次 → 最新')+'  '+d.prior+' → '+d.current+'  ·  '+d.comparable+t(' comparable sites',' 个可比网站'):t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
+    add(panel,'small',trend)
+    add(panel,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
+    button.disabled=false
+    button.onclick=()=>{
+      const w=window.open('','_blank')
+      if(!w){summary.textContent=t('Allow a local report tab.','请允许打开本地报告标签页。');return}
+      w.opener=null
+      const doc=w.document, body=doc.body
+      doc.title='AI Privacy Auditor · '+d.name
+      doc.documentElement.lang=t('en','zh-CN')
+      add(doc.head,'style',`
+        @page{size:A4;margin:17mm 16mm 18mm;@bottom-right{content:counter(page) "  /  " counter(pages);font:9pt sans-serif;color:#48605c}}
+        body{max-width:178mm;margin:22px auto;font:10pt/1.39 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#173834;overflow-wrap:anywhere}
+        h1{font-size:24pt;line-height:1.18;margin:8px 0}h2{font-size:15pt;margin:22px 0 6px;border-top:2px solid #176153;padding-top:10px;break-after:avoid}
+        p{margin:5px 0}small{display:block;color:#49635e;font-size:9pt}b,a{color:#086956}a{margin-right:16px}
+        article,tr,.stats{break-inside:avoid}article{padding:7px 0;border-bottom:1px solid #bccfc9}
+        blockquote{margin:6px 0;padding-left:10px;border-left:2px solid #589081}
+        .stats{display:flex;gap:14px;margin:18px 0}.stats div{flex:1;border-left:3px solid #14816a;padding-left:10px}.stats strong{display:block;font-size:16pt}
+        button{background:#075744;color:white;padding:10px 18px;border:0;border-radius:8px;cursor:pointer;float:right}
+        @media print{button{display:none}body{margin:0}h2+small{break-after:avoid}}
+        @media screen{body{padding:16px}}
+      `)
+      add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
+      add(body,'b','AI PRIVACY AUDITOR     /     3.9     ·     '+t('CLIENT REVIEW','客户复核'))
+      add(body,'h1',d.name)
+      add(body,'p',t('Privacy evidence & remediation','隐私审计证据与整改')+'   ·   '+new Date(d.generated).toLocaleString())
+      const stats=add(body,'div',null,'stats')
+      const gaps=d.sites.filter(s=>s.status==='failed'||!s.points.length||s.points[0].gap).length
+      for(const [title,n] of [[t('Current sites','当前网站'),d.sites.length],[t('Evidence gaps','证据缺口网站'),gaps],[t('Resolved','完成率'),completion],[t('Linked retests','已关联复测'),d.tasks.filter(x=>x.retest).length]]){
+        const tile=add(stats,'div');add(tile,'strong',n);add(tile,'small',title)
+      }
+      add(body,'h2',t('01   Portfolio trend','01   客户风险趋势'))
+      add(body,'b',trend)
+      const alerts=d.sites.reduce((sum,s)=>sum+(s.points[0]?.alerts||0),0)
+      add(body,'p',t('Latest saved discrepancies · ','最新归档潜在差异 · ')+alerts+'   /   '+t('Overdue tasks · ','逾期任务 · ')+d.tasks.filter(x=>x.overdue).length)
+      add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and identical app versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份同版本且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
+      add(body,'small',t('Completion counts manually resolved tasks among all saved tasks, including removed projects. A linked retest does not prove resolution.','完成率为所有已保存任务中人工标记解决的比例，含已移除项目。关联复测不能证明整改完成。'))
+      add(body,'h2',t('02   Current sites','02   当前网站'))
+      if(!d.sites.length)add(body,'p',t('No current sites.','暂无在管网站。'))
+      for(const s of d.sites){
+        const a=add(body,'article')
+        const states={active:'有效',paused:'暂停',expired:'已过期',future:'未生效'}
+        add(a,'strong',s.name+'   /   '+t('Authorization · '+s.grant,'授权 · '+states[s.grant]))
+        add(a,'small',s.url)
+        if(s.status==='failed')add(a,'b',t('Last visit failed','最近访问失败'))
+        if(!s.points.length)add(a,'p',t('No archived visit','尚无归档'))
+        else{
+          const x=s.points[0]
+          add(a,'p',new Date(x.started).toLocaleString()+'   ·   '+x.hosts+t(' cross-site hosts',' 个跨站主机')+'   ·   '+x.cookies+' Cookie'+(x.gap?t(' · Limited evidence',' · 证据有限'):''))
+          add(a,'small',t('Potential discrepancies, oldest first (up to 8). A dash marks limited evidence.','潜在差异，最早至最新（最多八次），横线表示证据不足。')+'  '+s.points.slice().reverse().map(p=>p.gap?'—':p.alerts).join(' → '))
+        }
+      }
+      add(body,'h2',t('03   Interpretation and sources','03   解读与来源'))
+      add(body,'p',t('Review prompts only. Confirm jurisdiction, role, exemptions and personal data before applying any provision. A browser observation cannot establish legality or a transfer.','以下为复核线索。先确认适用范围、角色、例外及是否涉及个人信息。浏览器观测不能判定违法或跨境传输。'))
+      for(const [name,url] of [['OAIC · APPs','https://www.oaic.gov.au/privacy/australian-privacy-principles/read-the-australian-privacy-principles'],['EUR-Lex · GDPR','https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng']])add(body,'a',name).href=url
+      add(body,'h2',t('04   Evidence and actions','04   证据与整改'))
+      add(body,'small',t('Saved tasks from all visits, followed by untracked items from the latest site reports. R = request, C = cookie, L = policy line. IDs identify archived snapshots.','先列全部归档已保存任务，再列各站最新报告未登记条目。R 为请求，C 为 Cookie，L 为政策行号。编号对应归档快照。'))
+      if(!d.tasks.length&&!d.findings.length)add(body,'p',t('No items recorded.','暂无记录。'))
+      for(const x of [...d.tasks,...d.findings]){
+        const a=add(body,'article'), rule=control(x.topic)
+        const state={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}[x.state]||t('Untracked','未登记')
+        add(a,'strong',x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic))+'   ·   '+state)
+        add(a,'small',[x.url,x.started.slice(0,10),'#'+x.id.slice(0,16),x.key,x.due&&t('Due ','截止 ')+x.due,x.overdue&&t('Overdue','逾期'),x.retest&&t('Retest #','复测 #')+x.retest.slice(0,16)].filter(Boolean).join(' · '))
+        add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', ')].filter(Boolean).join(' · '))
+        if(x.source)add(a,'small',x.source)
+        for(const c of x.citations.flatMap(c=>[c,c.exception].filter(Boolean)))add(a,'blockquote','L'+c.line+'  '+c.quote+(c.partial||c.truncated?' …':''))
+        add(a,'b',rule.refs)
+        const specific=x.status?reviewAction(x):''
+        add(a,'p',[specific,rule.action].filter(Boolean).join(' '))
+      }
+    }
+  }).catch(()=>{summary.textContent=t('Report unavailable. Refresh the workspace.','暂时无法生成报告，请刷新工作台。')})
+}
+
 function clientDesk(){
   const desk=el('clientDesk'), clients=projectData.clients||[]
   desk.replaceChildren()
@@ -1139,6 +1240,7 @@ function clientDesk(){
     add(tile,'span',label)
   }
   add(desk,'small',t('Latest saved observations per site · Tasks across all archived visits · Verify manually before drawing conclusions.','每站最新保存的观测 · 任务汇总全部归档 · 请人工核实后再作判断。'))
+  portfolioView(desk,client)
   const tasks=archive.flatMap(a=>a.tasks.map(task=>({...task,visit:a})))
   if(tasks.length){
     const work=add(desk,'details')
@@ -1190,7 +1292,7 @@ function renderGrant(card,site){
 function projectView(){
   dashboard()
   el('projectTitle').textContent=el('projects').open?t('Project dashboard','项目仪表盘'):t('Website projects & Cookie history','网站项目与 Cookie 历史')
-  el('projectHelp').textContent=t('Only add authorized public URLs. Paths and full reports are saved locally without encryption. Checks never click banners. Schedules run while the local server is on. One catch-up per overdue project.','仅添加获授权的公开网址。网址、路径及完整报告明文保存在本机。检查不点击弹窗。定期任务仅在本地服务运行时执行，逾期项目各补查一次。')
+  el('projectHelp').textContent=t('Only add authorized public URLs. Paths and full reports are saved locally. Checks never click banners. Schedules run while the local server is on. One catch-up per overdue project.','仅添加获授权的公开网址。网址、路径及完整报告保存在本机。检查不点击弹窗。定期任务仅在本地服务运行时执行，逾期项目各补查一次。')
   el('projectName').placeholder=t('Project name','项目名称')
   el('projectName').setAttribute('aria-label',el('projectName').placeholder)
   el('projectUrl').setAttribute('aria-label',t('Project URL','项目网址'))
@@ -1427,7 +1529,7 @@ el('archive').ontoggle=()=>{
   if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
 }
 function saveCurrent(){
-  if(!confirm(t('Save the full report including policy text in an unencrypted SQLite file on this computer?','将含政策正文的完整报告保存至本机未加密的 SQLite 文件？')))return
+  if(!confirm(t('Save the full report including policy text in a local database on this computer?','将含政策正文的完整报告保存至本机数据库？')))return
   el('archive').open=true
   historyAction(async()=>{
     const report=current
@@ -1444,7 +1546,7 @@ function saveCurrent(){
 }
 function archiveView(){
   el('archiveTitle').textContent=t('Local history & changes','本地历史与变化对比')
-  el('storage').textContent=t('Manual saves only · Unencrypted on this computer. Select two reviews of the same host or two versions of one PDF.','仅手动保存 · 本机明文存储。请选择同一主机的两次记录，或同一 PDF 的两个版本。')
+  el('storage').textContent=t('Manual saves only · Check local storage protection. Select two reviews of the same host or two versions of one PDF.','仅手动保存 · 请核对本机存储保护状态。请选择同一主机的两次记录，或同一 PDF 的两个版本。')
   const list=el('savedList')
   list.replaceChildren()
   const selectedRows=snapshots.filter(s=>checked.includes(s.id))
@@ -1591,7 +1693,7 @@ function remediation(list,d,tasks){
     try{
       const data=await (await archiveRequest(path)).json()
       if(!area.isConnected)return
-      message.textContent=t('Stored locally without encryption. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','本机明文存储，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
+      message.textContent=t('Stored locally. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','请核对本机存储保护状态，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
       const filter=add(area,'select')
       filter.setAttribute('aria-label',t('Filter tasks','筛选整改任务'))
       const rank=add(area,'select')
@@ -1737,7 +1839,8 @@ function reportPlan(d,locationOf){
   const tasks=[]
   let key="coverage"
   function task(rank,title,reason,action,ref='',quotes=[]){
-    tasks.push({key,rank,title,reason,action,ref,quotes})
+    const topic=key==='coverage'?'政策覆盖':key.startsWith('row:')?d.comparison.rows[Number(key.split(':')[1])].topic:d.overview[Number(key.split(':')[1])].topic
+    tasks.push({key,rank,title,reason,action,ref,quotes,topic})
   }
   if(!p.text||p.truncated||p.empty_pages?.length){
     const gap=!p.text?t('No policy text available','未取得政策正文'):
@@ -1945,6 +2048,7 @@ function clientReport(d,locationOf,actions){
       if(x.ref)add(item,'p',x.ref,'caseRef')
       for(const q of x.quotes)add(item,'blockquote',q)
       add(item,'p',t('Next step · ','下一步 · ')+x.action)
+      if(x.topic)add(item,'span',t('Review if applicable · ','适用时复核 · ')+control(x.topic).refs,'caseRef')
     })
   }
   const summary=add(report,'div',null,'executive')
@@ -2612,11 +2716,92 @@ el('policyUrl').oninvalid = () => {el('policyUrl').closest('details').open=true}
 el('form').onsubmit = event => { event.preventDefault(); run(false) }
 el('demo').onclick = () => run(true)
 el('revision').onclick = () => run(true,true)
+async function vaultView(){
+  const root=el('vaultBox')
+  let info
+  try{
+    const r=await fetch('/vault',{headers:historyHeaders,cache:'no-store'})
+    if(!r.ok)throw Error()
+    info=await r.json()
+  }catch{
+    root.replaceChildren()
+    add(root,'summary',t('Storage status unavailable','无法确认存储状态'))
+    return
+  }
+  root.replaceChildren()
+  const state=info.locked?t('Locked','已锁定'):info.encrypted?t('Encrypted · unlocked','已加密 · 已解锁'):t('Unencrypted','未加密')
+  add(root,'summary',t('Local storage & backup  /  ','本地存储与备份  /  ')+state)
+  root.open=info.locked
+  add(root,'p',t('All clients and history share one vault. Unlocking applies to the local server until you lock it or stop the service. Close other tabs. Scheduled checks pause while locked.','所有客户和历史共用一个加密库。解锁对本地服务生效，直到锁定或停止服务。请关闭其他标签页，锁定期间暂停定时检查。'))
+  const form=add(root,'form')
+  const mode=add(form,'select')
+  mode.setAttribute('aria-label',t('Storage action','存储操作'))
+  const modes={unlock:t('Unlock','解锁'),enable:t('Encrypt local database','加密本机数据库'),backup:t('Download encrypted backup','下载加密备份'),restore:t('Restore to empty workspace','恢复到空工作区'),lock:t('Lock & reload','锁定并刷新')}
+  for(const k of info.locked?['unlock']:info.encrypted?['lock','backup']:['backup','enable','restore'])mode.add(new Option(modes[k],k))
+  const password=add(form,'input'),again=add(form,'input'),file=add(form,'input')
+  password.type=again.type='password'
+  password.minLength=again.minLength=12
+  password.autocomplete=again.autocomplete='new-password'
+  password.placeholder=t('Passphrase · 12+ characters','口令 · 至少 12 位')
+  again.placeholder=t('Repeat passphrase','再次输入口令')
+  file.type='file'
+  file.accept='.apa'
+  const go=add(form,'button',t('Continue','继续'))
+  const note=add(root,'p')
+  const status=add(root,'strong')
+  status.setAttribute('role','status')
+  mode.onchange=()=>{
+    const k=mode.value
+    password.value=again.value=''
+    password.required=!(password.hidden=k==='lock')
+    again.required=!(again.hidden=!['enable','backup'].includes(k))
+    file.required=!(file.hidden=k!=='restore')
+    status.textContent=''
+    note.textContent=({
+      enable:t('Back up first. Replaces the current database. Old copies and exports remain unencrypted. No password recovery.','请先备份。此操作将替换当前数据库，旧副本和导出文件不会被加密。口令丢失无法找回。'),
+      backup:t('Choose a backup passphrase and keep it safe. Maximum 128 MiB. Excludes exported files and settings.','请设置并妥善保管备份口令。上限 128 MiB，不含已导出文件及浏览器设置。'),
+      restore:t('Use a fresh workspace. The backup passphrase protects the restored database. Schedules and authorizations will be paused.','请使用全新工作区。恢复的数据库沿用备份口令，定时检查和授权均暂停。'),
+      lock:t('Save your edits first. Close any other report tabs.','请先保存修改，并关闭其他报告标签页。'),
+      unlock:t('Enter your database passphrase.','请输入数据库口令。')
+    })[k]
+  }
+  mode.onchange()
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const k=mode.value
+    if(!again.hidden&&password.value!==again.value){status.textContent=t('Passphrases differ.','两次口令不一致。');return}
+    if(['enable','restore','lock'].includes(k)&&!confirm(note.textContent))return
+    const body=k==='restore'?new Blob([password.value,'\n',file.files[0]]):password.value
+    password.value=again.value=''
+    form.inert=true
+    go.disabled=true
+    status.textContent=t('Working…','处理中…')
+    try{
+      const r=await fetch('/vault/'+k,{method:'POST',headers:historyHeaders,body,cache:'no-store'})
+      if(!r.ok){
+        status.textContent=({409:t('Workspace in use or not empty. No replacement made.','工作区使用中或非空，未替换。'),413:t('Backup exceeds 128 MiB.','备份超过 128 MiB。'),422:t('Check the passphrase or file integrity.','请核对口令或文件完整性。'),423:t('Unlock the database first.','请先解锁数据库。')})[r.status]||t('Storage unavailable.','存储不可用。')
+        return
+      }
+      if(k==='backup'){
+        const a=document.createElement('a')
+        a.href=URL.createObjectURL(await r.blob())
+        a.download='privacy-'+new Date().toISOString().slice(0,10)+'.apa'
+        a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+        status.textContent=t('Backup prepared. Verify the downloaded file.','备份已生成，请核对下载文件。')
+      }else location.reload()
+    }catch{status.textContent=t('Request failed. Check storage status.','操作失败，请检查存储状态。')}
+    finally{form.inert=false;go.disabled=false}
+  }
+}
+
 el('lang').onclick = () => {
   en = !en
   localStorage.setItem('language',t('en','zh'))
+  vaultView()
   render()
 }
+vaultView()
 render()
 projectAPI().then(data=>{
   if(!projectLoading && !el('projects').open){projectData=data;dashboard()}

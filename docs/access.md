@@ -2,7 +2,7 @@
 
 ## Decide what can be verified
 
-Confirm authorized hosts, public paths, review dates and the client's contact before visiting. Record the client, project and reference under **Client details & PDF options**. Start with an isolated standard visit. Keep an original JSON snapshot and a redacted copy of supporting evidence for the client. Local history is unencrypted. Review reports before sharing.
+Confirm authorized hosts, public paths, review dates and the client's contact before visiting. Record the client, project and reference under **Client details & PDF options**. Start with an isolated standard visit. Keep an original JSON snapshot and a redacted copy of supporting evidence for the client. Local history is unencrypted by default. Review reports before sharing.
 
 | Situation | Next step |
 | --- | --- |
@@ -28,4 +28,4 @@ Keep findings requiring behavioral evidence open. Agree on an owner and retest d
 
 先确认客户授权域名、路径、时间和对接人。先做常规观测，遇到 429 停止访问，遇到 401 或 403 请客户确认权限及获准的测试环境。网站明确允许人工验证时，可在桌面勾选「人工辅助」，打开一个公开页面。手动完成允许的验证后，在三分钟内回到工具点击「页面已显示，继续」。不要登录、填写客户信息、变更 Cookie 选择或跳转其他页面。部分验证依赖被禁止的请求，无法保证完成。
 
-辅助会话可能混入验证产生的请求和 Cookie，不能作为未同意时的干净基线。若首页无法观测，可选择「仅复核官方隐私政策」填写独立的政策网址，或使用客户提供的可搜索 PDF。仅政策报告不代表观测到零个 Cookie。记录缺失证据、负责人和复测日期，待访问恢复后使用相同范围复测。客户报告中可填写项目及报告编号。历史记录为本机明文，交付前请检查敏感信息。
+辅助会话可能混入验证产生的请求和 Cookie，不能作为未同意时的干净基线。若首页无法观测，可选择「仅复核官方隐私政策」填写独立的政策网址，或使用客户提供的可搜索 PDF。仅政策报告不代表观测到零个 Cookie。记录缺失证据、负责人和复测日期，待访问恢复后使用相同范围复测。客户报告中可填写项目及报告编号。历史记录为本机默认明文，交付前请检查敏感信息。

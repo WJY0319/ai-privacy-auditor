@@ -305,3 +305,12 @@ def delete_pair(key: str):
         if not db.execute("DELETE FROM choices WHERE id=?", (key,)).rowcount:
             raise HTTPException(404)
     return {"deleted": True}
+
+
+@router.get("/clients/{client}/report")
+def client_report(client: str):
+    from .portfolio import portfolio
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN")
+        return portfolio(db, client)

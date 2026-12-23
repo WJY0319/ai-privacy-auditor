@@ -25,3 +25,6 @@ urllib3==2.8.0
 uvicorn==0.57.0
 pypdf==7.4.0
 PyYAML==6.0.5
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12

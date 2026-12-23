@@ -287,3 +287,11 @@ main:has(#projects[open]) #auditProgress{display:none}
 .deskMetrics strong{display:block;font-size:23px}
 .deskEntry{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .deskEntry span{flex:1 1 200px}
+
+#vaultBox{padding:10px 0;margin:6px 0 16px;overflow-wrap:anywhere}
+#vaultBox[open],.portfolio{padding:16px;background:#edf5f2;border-radius:12px}
+#vaultBox form,.portfolio{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#vaultBox form>*{max-width:100%;min-width:0}
+.portfolio{margin:14px 0;justify-content:space-between}
+.portfolio small{flex-basis:100%}
+#clientPDF{background:#096b58;color:white}

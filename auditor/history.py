@@ -7,7 +7,7 @@ import json
 import secrets
 import sqlite3
 import sys
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from difflib import SequenceMatcher
 from hashlib import sha256
 from pathlib import Path
@@ -40,13 +40,8 @@ router = APIRouter(prefix="/history", dependencies=[Depends(local)])
 @contextmanager
 def database():
     try:
-        DB.parent.mkdir(exist_ok=True, mode=0o700)
-        DB.touch(mode=0o600, exist_ok=True)
-        with closing(sqlite3.connect(DB)) as db, db:
-            db.execute("PRAGMA foreign_keys=ON")
-            db.execute("PRAGMA secure_delete=ON")
-            db.execute("""CREATE TABLE IF NOT EXISTS snapshots (
-                id TEXT PRIMARY KEY, started TEXT, kind TEXT, host TEXT, body BLOB)""")
+        from .vault import connection
+        with connection() as db:
             yield db
     except (sqlite3.Error, OSError):
         raise HTTPException(503, "History unavailable")

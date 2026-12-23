@@ -1,5 +1,7 @@
 # Client workspace · 客户治理工作台
 
+[Client PDF, metrics and encrypted recovery · 综合报告、指标与加密恢复](protection.md)
+
 ## Review a client site
 
 1. Open **Website projects & Cookie history → New client**. Use a client name or code. Contact and notes are optional. Save, check the selected client, then add each approved entry URL. Adding a project checks public address resolution. Existing independent projects retain their history.
@@ -13,7 +15,7 @@
 - This is a single-operator installation. Client filters organize work. Anyone with access to the local installation can view all clients and global history. Keep separate installations and storage for confidentiality boundaries.
 - The recorded scope is the exact starting URL. The tool checks the final entry origin before retaining a client report. Redirects, page resources and discovered policy links can still contact other URLs. Confirm permission for that activity before enabling. The register does not validate legal authority. Independent projects, one-off reviews and Cookie comparisons remain separate.
 - The same project URL can be registered only once. To start a new engagement, remove the old project and add it under the new client. Earlier evidence stays with the original client. A new project starts a new retest series.
-- Profiles, full URLs, reports and task notes live in local unencrypted SQLite. Limit personal details and protect backups. Report JSON includes project and client IDs, URL, authorization reference and dates. Inspect exports before sharing. Owner, deadline and client contact are separate local records.
+- Profiles, full URLs, reports and task notes live in local SQLite, unencrypted by default. Limit personal details and protect backups. Report JSON includes project and client IDs, URL, authorization reference and dates. Inspect exports before sharing. Owner, deadline and client contact are separate local records.
 - Removing a project stops its schedule. Deleting a baseline in **Local history** removes its tasks and archive entry. Deleting a retest clears its links. Remove an empty profile only after all associated projects and evidence have been removed. Follow your retention policy.
 
 ## 中文操作指南
@@ -26,4 +28,4 @@
 
 客户筛选用于单人管理。本机使用者可查看全部客户和全局历史。客户间需要保密隔离时，请分开部署和存储。登记范围为完整入口网址，保存前会核对入口最终来源，重定向、页面资源及政策链接仍可能访问其他网址。请事先确认这些访问也在许可范围内。独立检查和 Cookie 对比另行管理。
 
-一个网址同时只能建一个项目。移除项目会停止定时检查，旧证据仍归原客户。重新建项会开始新的复测序列。本机数据库未加密，JSON 含项目和客户标识、网址、授权编号与日期，分享前请核对。全局历史删除基线会一并删除其整改记录，删除复测会清除关联。清空所属项目与证据后可删除空档案。请按客户约定保留或清理资料。
+一个网址同时只能建一个项目。移除项目会停止定时检查，旧证据仍归原客户。重新建项会开始新的复测序列。本机数据库默认未加密，JSON 含项目和客户标识、网址、授权编号与日期，分享前请核对。全局历史删除基线会一并删除其整改记录，删除复测会清除关联。清空所属项目与证据后可删除空档案。请按客户约定保留或清理资料。

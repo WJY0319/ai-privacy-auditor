@@ -44,7 +44,7 @@ def overview(report):
                 best[topic] = score, dict(topic=topic, line=number,
                     start=part.start()+part.group().index(quote)+start, quote=excerpt,
                     truncated=len(quote)>250, flags=flags if len(quote)<=250 else [])
-    if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.")):
+    if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.")):
         from .compare import adjacent, limited
         lines = text.splitlines()
         for _, c in best.values():
