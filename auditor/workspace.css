@@ -271,3 +271,19 @@ main:has(#projects[open]) #auditProgress{display:none}
 #accessModes p{font-size:14px;margin:6px 0}
 #noticeUrl{width:100%;margin-bottom:8px}
 #noticeRun,#auditProgress button{margin:5px 8px 5px 0}
+
+#clientDesk{border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0;overflow-wrap:anywhere}
+.deskRow,.deskEntry,.governForm form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.deskRow{justify-content:space-between}
+.deskRow select{max-width:100%}
+#clientDesk details,.projectCard .governForm{margin:10px 0}
+.governForm form{align-items:end;padding:12px 0}
+.governForm small{flex-basis:100%;overflow-wrap:anywhere}
+.governForm label,.taskControls label{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+.governForm input:not([type=checkbox]),.taskControls input{min-width:0;width:100%;box-sizing:border-box}
+.governForm input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.deskMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}
+.deskMetrics div{border-left:3px solid var(--accent);padding:6px 10px;font-size:13px}
+.deskMetrics strong{display:block;font-size:23px}
+.deskEntry{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.deskEntry span{flex:1 1 200px}

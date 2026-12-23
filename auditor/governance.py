@@ -1,0 +1,101 @@
+"""Local client register. The approved entry URL is the immutable project URL."""
+from datetime import date
+import secrets
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from . import history
+
+
+class Client(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    contact: str = Field(default="", max_length=160)
+    notes: str = Field(default="", max_length=500)
+
+
+class Grant(BaseModel):
+    client: str = Field(pattern=r"^[a-f0-9]{32}$")
+    reference: str = Field(min_length=1, max_length=120)
+    start: date
+    end: date
+    enabled: bool = True
+
+
+def tables(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS clients (
+        id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, contact TEXT, notes TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS grants (
+        project TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        client TEXT NOT NULL REFERENCES clients(id), reference TEXT,
+        start TEXT, end TEXT, enabled INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS evidence_scope (
+        snapshot TEXT PRIMARY KEY REFERENCES snapshots(id) ON DELETE CASCADE,
+        project TEXT, client TEXT, name TEXT, url TEXT)""")
+    db.execute("CREATE INDEX IF NOT EXISTS client_evidence ON evidence_scope(client,project)")
+    history.task_table(db)
+
+
+def profile(db, data, key=None):
+    if not data.name.strip():
+        raise HTTPException(422)
+    fields = (data.name.strip(), data.contact.strip(), data.notes.strip())
+    if key:
+        changed = db.execute("UPDATE OR IGNORE clients SET name=?,contact=?,notes=? WHERE id=?",
+                             (*fields, key))
+    else:
+        key = secrets.token_hex(16)
+        changed = db.execute("INSERT OR IGNORE INTO clients VALUES(?,?,?,?)", (key, *fields))
+    if not changed.rowcount:
+        raise HTTPException(409, "client_conflict")
+    return {"id": key}
+
+
+def grant(db, key, data):
+    if (not data.reference.strip() or data.start > data.end or
+            not db.execute("SELECT 1 FROM clients WHERE id=?", (data.client,)).fetchone()):
+        raise HTTPException(422, "invalid_grant")
+    old = authorization(db, key)
+    if old and old["client"] != data.client:
+        raise HTTPException(409, "client_locked")
+    if not old and db.execute("SELECT 1 FROM visits WHERE project=?", (key,)).fetchone():
+        raise HTTPException(409, "client_locked")
+    db.execute("INSERT OR REPLACE INTO grants VALUES(?,?,?,?,?,?)",
+               (key, data.client, data.reference.strip(), data.start.isoformat(),
+                data.end.isoformat(), data.enabled))
+    return authorization(db, key)
+
+
+def authorization(db, key):
+    row = db.execute("SELECT client,reference,start,end,enabled FROM grants WHERE project=?", (key,)).fetchone()
+    if not row:
+        return None
+    client, reference, start, end, enabled = row
+    today = date.today().isoformat()
+    state = "paused" if not enabled else "future" if today < start else "expired" if today > end else "active"
+    return dict(client=client, reference=reference, start=start, end=end, enabled=bool(enabled), state=state)
+
+
+def profiles(db):
+    result = []
+    today = date.today().isoformat()
+    for key, name, contact, notes in db.execute("SELECT * FROM clients ORDER BY name"):
+        archive = []
+        work = {}
+        for sid, task, owner, due, state, retest in db.execute("""
+            SELECT baseline, task, owner, due_date, state, retest FROM remediation
+            JOIN evidence_scope ON snapshot=baseline WHERE client=? AND state!='resolved'
+            ORDER BY due_date IS NULL, due_date, task""", (key,)):
+            work.setdefault(sid, []).append(dict(task=task, owner=owner, due=due, state=state,
+                                                  overdue=bool(due and due < today), linked=bool(retest)))
+        for sid, project, title, url, started, count, overdue, verified in db.execute("""
+            SELECT e.snapshot,e.project,e.name,e.url,s.started,
+              count(r.task),sum(CASE WHEN r.state!='resolved' AND r.due_date<? THEN 1 ELSE 0 END),
+              sum(CASE WHEN r.retest IS NOT NULL THEN 1 ELSE 0 END)
+            FROM evidence_scope e JOIN snapshots s ON s.id=e.snapshot
+            LEFT JOIN remediation r ON r.baseline=e.snapshot WHERE e.client=?
+            GROUP BY e.snapshot ORDER BY s.started DESC""", (today, key)):
+            archive.append(dict(id=sid, project=project, name=title, url=url, started=started,
+                                tasks=work.get(sid, []), tracked=count, overdue=overdue, linked=verified))
+        result.append(dict(id=key, name=name, contact=contact, notes=notes, archive=archive))
+    return result

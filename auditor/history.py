@@ -1,5 +1,5 @@
 """Explicit local snapshots. Reading history never starts a scan or inference."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 import hmac
@@ -62,6 +62,9 @@ async def save(request: Request):
     key = sha256(raw).hexdigest()
     kind = "notice" if data.get("mode") == "notice" else "assisted" if data.get("assisted") else "pdf" if data.get("mode") == "pdf" else "demo" if data["demo"] else "web"
     with database() as db:
+        if data.get("engagement"):
+            read(db, key)
+            return {"id": key}
         db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?)",
                    (key, data["started_utc"], kind, data.get("final_host", ""), raw))
     return {"id": key}
@@ -143,6 +146,8 @@ def compare_saved(first: str, second: str):
         raise HTTPException(422)
     with database() as db:
         pair = [read(db, key) for key in (first, second)]
+        if pair[0].get("engagement", {}).get("project") != pair[1].get("engagement", {}).get("project"):
+            raise HTTPException(422, "Choose the same client project")
     return changes(*sorted(pair, key=lambda d: d["started_utc"]))
 
 
@@ -155,6 +160,11 @@ def task_table(db):
         retest TEXT REFERENCES snapshots(id) ON DELETE SET NULL,
         revision INTEGER NOT NULL, updated TEXT NOT NULL,
         PRIMARY KEY(baseline, task))""")
+    columns = {row[1] for row in db.execute("PRAGMA table_info(remediation)")}
+    if "owner" not in columns:
+        db.execute("ALTER TABLE remediation ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
+    if "due_date" not in columns:
+        db.execute("ALTER TABLE remediation ADD COLUMN due_date TEXT")
 
 
 def valid_tasks(data):
@@ -195,6 +205,13 @@ def candidates(db, key):
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='visits'").fetchone():
         project = db.execute("SELECT project FROM visits WHERE snapshot=?", (key,)).fetchone()
     scope = " AND b.id IN (SELECT snapshot FROM visits WHERE project=?)" if project else ""
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='evidence_scope'").fetchone():
+        owned = db.execute("SELECT project FROM evidence_scope WHERE snapshot=?", (key,)).fetchone()
+        if owned:
+            project = owned
+            scope = " AND b.id IN (SELECT snapshot FROM evidence_scope WHERE project=?)"
+        else:
+            scope += " AND b.id NOT IN (SELECT snapshot FROM evidence_scope)"
     return [dict(id=k, started=started) for k, started in db.execute("""
         SELECT b.id,b.started FROM snapshots a JOIN snapshots b
         ON a.kind=b.kind AND a.host=b.host AND julianday(b.started)>julianday(a.started)
@@ -206,9 +223,9 @@ def tasks(key: str):
     with database() as db:
         read(db, key)
         task_table(db)
-        records = {task: dict(state=state, note=note, retest=retest, revision=rev, updated=updated)
-                   for task, state, note, retest, rev, updated in db.execute(
-                       "SELECT task,state,note,retest,revision,updated FROM remediation WHERE baseline=?", (key,))}
+        records = {task: dict(owner=owner, due_date=due, state=state, note=note, retest=retest, revision=rev, updated=updated)
+                   for task, state, note, retest, rev, updated, owner, due in db.execute(
+                       "SELECT task,state,note,retest,revision,updated,owner,due_date FROM remediation WHERE baseline=?", (key,))}
         return dict(records=records, candidates=candidates(db, key))
 
 
@@ -216,6 +233,8 @@ class TaskEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state: Literal["pending", "active", "resolved"]
     note: str = Field(max_length=1000)
+    owner: str = Field(default="", max_length=100)
+    due_date: date | None = None
     revision: int = Field(ge=0, strict=True)
     retest: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
 
@@ -237,9 +256,9 @@ def update_task(key: str, task: str, edit: TaskEdit):
         if (row[0] if row else 0) != edit.revision:
             raise HTTPException(409, "Task changed")
         updated = datetime.now(timezone.utc).isoformat()
-        db.execute("INSERT OR REPLACE INTO remediation VALUES (?,?,?,?,?,?,?)",
-                   (key, task, edit.state, edit.note, edit.retest, edit.revision+1, updated))
-        return dict(state=edit.state, note=edit.note, retest=edit.retest,
+        db.execute("INSERT OR REPLACE INTO remediation (baseline,task,state,note,retest,revision,updated,owner,due_date) VALUES (?,?,?,?,?,?,?,?,?)",
+                   (key, task, edit.state, edit.note, edit.retest, edit.revision+1, updated, edit.owner.strip(), edit.due_date.isoformat() if edit.due_date else None))
+        return dict(owner=edit.owner.strip(), due_date=edit.due_date, state=edit.state, note=edit.note, retest=edit.retest,
                     revision=edit.revision+1, updated=updated)
 
 
@@ -330,6 +349,8 @@ def trend(key: str):
         previous = None
         for (identifier,) in keys:
             report = read(db, identifier)
+            if report.get("engagement", {}).get("project") != current.get("engagement", {}).get("project"):
+                continue
             if report.get("page_scope") != current["page_scope"]:
                 continue
             row = point(report)

@@ -1,0 +1,29 @@
+# Client workspace · 客户治理工作台
+
+## Review a client site
+
+1. Open **Website projects & Cookie history → New client**. Use a client name or code. Contact and notes are optional. Save, check the selected client, then add each approved entry URL. Adding a project checks public address resolution. Existing independent projects retain their history.
+2. Open **Authorization** on the site card. Enter a non-sensitive approval reference, start and end date. Select **Enable checks** and save. Use the local calendar, including both dates. Disable the checkbox and save to pause. Save a new period to renew. Keep the actual authorization in your records.
+3. Choose **Check now & save**, select eligible projects for a batch, or set a schedule. The same authorization check runs before each client visit. A skipped scheduled check advances to the next interval. Run manually after renewal if needed. A change detected at save time discards the result. Pausing does not undo requests already sent.
+4. Open **Evidence archive** and choose a baseline. Expand **Remediation & retests**, set an owner, due date and status, then save each task. After another project check, reopen the baseline and link a later report from that project. Inspect the evidence and close the task manually. A link alone does not establish resolution.
+5. **Open tasks by due date** shows saved unresolved items across the archive. Select a row to reopen the task. Potential discrepancies count comparison rows on the latest saved report per current site. Evidence gaps count sites with no report, failed last visit, incomplete review, or missing, short or partial policy text. A failed visit may leave older findings visible. Zero discrepancies alone cannot establish compliance.
+
+## Boundaries and retention
+
+- This is a single-operator installation. Client filters organize work. Anyone with access to the local installation can view all clients and global history. Keep separate installations and storage for confidentiality boundaries.
+- The recorded scope is the exact starting URL. The tool checks the final entry origin before retaining a client report. Redirects, page resources and discovered policy links can still contact other URLs. Confirm permission for that activity before enabling. The register does not validate legal authority. Independent projects, one-off reviews and Cookie comparisons remain separate.
+- The same project URL can be registered only once. To start a new engagement, remove the old project and add it under the new client. Earlier evidence stays with the original client. A new project starts a new retest series.
+- Profiles, full URLs, reports and task notes live in local unencrypted SQLite. Limit personal details and protect backups. Report JSON includes project and client IDs, URL, authorization reference and dates. Inspect exports before sharing. Owner, deadline and client contact are separate local records.
+- Removing a project stops its schedule. Deleting a baseline in **Local history** removes its tasks and archive entry. Deleting a retest clears its links. Remove an empty profile only after all associated projects and evidence have been removed. Follow your retention policy.
+
+## 中文操作指南
+
+1. 在「网站项目与 Cookie 历史」中新建客户，可用代号，联系人和备注选填。确认已选中客户，再逐个添加获授权的入口网址。添加时会解析公开地址。全部项目视图下新增的是独立项目。
+2. 展开网站卡片的「授权」，填写非敏感的凭据编号和起止日期，勾选「启用检查」并保存。按本机日期判断，含起止两天。取消勾选并保存即可暂停。授权原件由你另行保管。
+3. 手动、批量和定时检查都会校验客户项目授权。被跳过的定时任务顺延到下个周期，续期后可手动执行。保存时若检测到授权变化，本次结果不入库。已经发出的请求无法撤回。
+4. 从「审计证据归档」打开基线，在「整改任务与复测」填写责任人、截止日期和状态，逐项保存。再次检查同一项目后，从基线关联后续报告，核对证据并手动关闭任务。关联复测不代表整改通过。
+5. 待处理清单按到期日排列，点击可返回原任务。潜在差异按当前每站最新归档的比对条目统计。未检查、上次失败、报告不完整或政策正文不足都会计入证据缺口。失败后仍可能显示上次成功观测的差异。零差异不能证明合规。
+
+客户筛选用于单人管理。本机使用者可查看全部客户和全局历史。客户间需要保密隔离时，请分开部署和存储。登记范围为完整入口网址，保存前会核对入口最终来源，重定向、页面资源及政策链接仍可能访问其他网址。请事先确认这些访问也在许可范围内。独立检查和 Cookie 对比另行管理。
+
+一个网址同时只能建一个项目。移除项目会停止定时检查，旧证据仍归原客户。重新建项会开始新的复测序列。本机数据库未加密，JSON 含项目和客户标识、网址、授权编号与日期，分享前请核对。全局历史删除基线会一并删除其整改记录，删除复测会清除关联。清空所属项目与证据后可删除空档案。请按客户约定保留或清理资料。

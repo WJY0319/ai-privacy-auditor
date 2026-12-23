@@ -1,5 +1,12 @@
 # Community release notes
 
+## 3.8.0
+
+- Organize local client profiles and multiple sites with dated, pausable authorization for manual, batch and scheduled project visits.
+- Reopen archived evidence after project removal. Assign task owners and due dates, track overdue work and restrict retests to the original client project.
+- Separate potential discrepancies from incomplete evidence. Recognize privacy-policy link relations in document metadata and anchors.
+- [Workflow, data handling and limits](docs/clients.md) · [Australian compatibility checks](benchmarks/australia38.md)
+
 ## 3.7.0
 
 - Add a time-limited desktop confirmation step for authorized assisted visits.

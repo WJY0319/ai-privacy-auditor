@@ -25,6 +25,8 @@ def choose(links, base, allow_index=True):
             continue
         if re.search(r"個人情報保護方針|privatlivspolitik|privacybeleid|personvern(?:erklæring)?|data protection notice|privacyverklaring|informativa sulla privacy|polityka prywatności|política de privacidade|datenschutzerklärung|politique de confidentialité|política de privacidad|プライバシーポリシー|개인정보 처리방침|privacy (policy|notice|statement)|隐私政策|隐私声明|隱私權政策|隱私政策", text):
             score = 30
+        elif link.get("privacy_rel"):
+            score = 25
         elif link.get("footer") and label in ("données personnelles", "protection des données", "confidentialité"):
             score = 26
         elif (re.fullmatch(r"datenschutz|privacy|隐私|隱私|隱私權", label)
@@ -42,8 +44,8 @@ def choose(links, base, allow_index=True):
 
 
 async def policy_links(page):
-    return await page.locator("a[href]").evaluate_all("""links => links.filter(a => a.href && a.getAttribute('href').trim() && a.getAttribute('href').trim() !== '#').map(a => ({
-        url:a.href, accessible:a.getAttribute('aria-label') || a.title || '', label:[a.innerText, a.getAttribute('aria-label'), a.title].filter(Boolean).join(' '),
+    return await page.locator('a[href], link[href][rel~="privacy-policy" i]').evaluate_all("""links => links.filter(a => a.href && a.getAttribute('href').trim() && a.getAttribute('href').trim() !== '#').map(a => ({
+        url:a.href, privacy_rel:(a.rel || '').toLowerCase().split(/\\s+/).includes('privacy-policy'), accessible:a.getAttribute('aria-label') || a.title || '', label:[a.innerText, a.getAttribute('aria-label'), a.title].filter(Boolean).join(' '),
         footer:!!a.closest('footer,[role=contentinfo]')
     }))""")
 

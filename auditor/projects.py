@@ -12,9 +12,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import history
+from . import history, governance
 from .history import database, local
 from .scan import public, scan
+from .compare import coverage
 
 router = APIRouter(prefix="/projects", dependencies=[Depends(local)])
 slot = asyncio.Lock()
@@ -33,9 +34,48 @@ def setup(db):
         CREATE TABLE IF NOT EXISTS choices (
             id TEXT PRIMARY KEY, host TEXT, started TEXT, body BLOB);
     """)
+    governance.tables(db)
+
+
+@router.post("/clients")
+def new_client(data: governance.Client):
+    with database() as db:
+        setup(db)
+        return governance.profile(db, data)
+
+
+@router.put("/clients/{client}")
+def edit_client(client: str, data: governance.Client):
+    with database() as db:
+        setup(db)
+        return governance.profile(db, data, client)
+
+
+@router.delete("/clients/{client}")
+def remove_client(client: str):
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM grants WHERE client=? UNION ALL SELECT 1 FROM evidence_scope WHERE client=?",
+                      (client, client)).fetchone():
+            raise HTTPException(409, "client_locked")
+        if not db.execute("DELETE FROM clients WHERE id=?", (client,)).rowcount:
+            raise HTTPException(404)
+    return {"removed": True}
+
+
+@router.put("/{key}/grant")
+def set_grant(key: str, data: governance.Grant):
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM projects WHERE id=?", (key,)).fetchone():
+            raise HTTPException(404)
+        return governance.grant(db, key, data)
 
 
 class Site(BaseModel):
+    client: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     name: str = Field(min_length=1, max_length=80)
     url: str = Field(max_length=2048)
 
@@ -55,6 +95,10 @@ async def create(site: Site):
         if not db.execute("INSERT OR IGNORE INTO projects(id,name,url) VALUES(?,?,?)",
                           (key, site.name.strip(), url)).rowcount:
             raise HTTPException(409)
+        if site.client:
+            if not db.execute("SELECT 1 FROM clients WHERE id=?", (site.client,)).fetchone():
+                raise HTTPException(422)
+            db.execute("INSERT INTO grants VALUES(?,?,?,?,?,0)", (key, site.client, "", "", ""))
     return {"id": key}
 
 
@@ -97,11 +141,16 @@ def overview():
                 """SELECT id,started,host FROM snapshots JOIN visits ON id=snapshot
                    WHERE project=? ORDER BY started DESC,id DESC""", (key,))]
             changed, pending = summarize(db, visits)
-            sites.append(dict(changed=changed, pending=pending, id=key, name=name, url=url, days=days, due=due, last=last,
+            latest = history.read(db, visits[0]["id"]) if visits else {}
+            alerts = sum(r["status"] == "潜在差异，需核实" for r in latest.get("comparison", {}).get("rows", []))
+            policy = latest.get("policy", {})
+            gap = coverage(policy) != "extracted" or bool(latest.get("partial"))
+            sites.append(dict(grant=governance.authorization(db, key), alerts=alerts, gap=gap, changed=changed, pending=pending, id=key, name=name, url=url, days=days, due=due, last=last,
                               status=status, visits=visits))
         choices = [dict(id=k, host=h, started=s) for k, h, s in db.execute(
             "SELECT id,host,started FROM choices ORDER BY started DESC")]
-    return dict(sites=sites, choices=choices)
+        clients = governance.profiles(db)
+    return dict(sites=sites, choices=choices, clients=clients)
 
 
 @router.put("/{key}")
@@ -139,8 +188,16 @@ async def check(key, automatic=False):
             row = db.execute("SELECT url FROM projects WHERE id=?", (key,)).fetchone()
             if not row:
                 raise HTTPException(404)
+            grant = governance.authorization(db, key)
+            if grant and grant["state"] != "active":
+                if automatic:
+                    return
+                raise HTTPException(403, "grant_inactive")
         try:
-            report = finish(await asyncio.wait_for(scan(row[0]), 65), ["AU","EU","CN"])
+            visit = scan(row[0], restrict_origin=True) if grant else scan(row[0])
+            report = finish(await asyncio.wait_for(visit, 65), ["AU","EU","CN"])
+            if grant:
+                report["engagement"] = dict(project=key, url=row[0], **grant)
             raw = json.dumps(report, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
             digest = hashlib.sha256(raw).hexdigest()
         except Exception as exc:
@@ -153,7 +210,12 @@ async def check(key, automatic=False):
                 raise HTTPException(404)
             db.execute("INSERT OR IGNORE INTO snapshots VALUES(?,?,?,?,?)",
                        (digest, report["started_utc"], "web", report["final_host"], raw))
+            if governance.authorization(db, key) != grant:
+                raise HTTPException(409, "authorization_changed")
             db.execute("INSERT OR IGNORE INTO visits VALUES(?,?)", (key, digest))
+            if grant:
+                db.execute("""INSERT OR IGNORE INTO evidence_scope SELECT ?,id,?,name,url FROM projects WHERE id=?""",
+                           (digest, grant["client"], key))
         return {"id": digest}
 
 

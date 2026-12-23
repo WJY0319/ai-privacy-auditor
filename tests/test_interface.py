@@ -242,7 +242,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '3.7.0')
+                    self.assertEqual(data['version'], '3.8.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'

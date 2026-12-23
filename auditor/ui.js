@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.7.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.8.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -850,15 +850,15 @@ const pickedSites=new Set()
 let batchRows=[], batchActive=false, stopBatch=false
 function batchView(){
   const box=el('batchBar')
-  box.hidden=!projectData.sites.length
+  box.hidden=!projectData.sites.some(inClient)
   if(box.hidden)return
-  const valid=new Set(projectData.sites.map(s=>s.id))
+  const valid=new Set(projectData.sites.filter(s=>inClient(s)&&allowed(s)).map(s=>s.id))
   for(const id of pickedSites)if(!valid.has(id))pickedSites.delete(id)
   batchRows=batchRows.filter(r=>valid.has(r.id))
   box.replaceChildren()
   const toolbar=add(box,'div',null,'batchTools')
   const selected=projectData.sites.filter(s=>pickedSites.has(s.id))
-  const visible=[...el('projectList').children].filter(c=>!c.hidden)
+  const visible=[...el('projectList').children].filter(c=>!c.hidden&&!c.querySelector(".pickSite").disabled)
   const all=add(toolbar,'button',t('Select visible','选择可见项目'))
   all.disabled=projectLoading||!visible.length
   all.onclick=()=>{
@@ -918,14 +918,14 @@ async function runBatch(sites,retry=false){
         catch(e){r.state='failed';r.error=e.message;if(['429','http_429'].includes(e.message))stopBatch=true}
       }
     })
-  }finally{batchActive=false;batchView()}
+  }finally{batchActive=false;projectView()}
 }
 
 async function projectsAction(work){
   if(projectLoading)return
   projectLoading=true
   batchView()
-  el('projectForm').inert=true
+  el('clientDesk').inert=el('projectForm').inert=true
   el('projectList').inert=true
   el('savedChoices').inert=true
   el('projectNotice').textContent=t('Working…','处理中…')
@@ -933,7 +933,7 @@ async function projectsAction(work){
   try{if(work)await work()}catch(e){error=projectError(e)}
   try{projectData=await projectAPI()}catch(e){error=projectError(e)}
   projectLoading=false
-  el('projectForm').inert=false
+  el('clientDesk').inert=el('projectForm').inert=false
   el('projectList').inert=false
   el('savedChoices').inert=false
   el('projectNotice').textContent=error
@@ -952,7 +952,7 @@ function openProjects(filter='all'){
 function matchesProject(site,key){
   if(key==='scheduled')return site.days>0
   if(key==='changed')return site.changed
-  if(key==='attention')return site.status==='failed'||site.pending>0
+  if(key==='attention')return site.status==='failed'||site.pending>0||!!site.grant&&(!allowed(site)||site.gap)
   return true
 }
 function filterSites(){
@@ -960,7 +960,7 @@ function filterSites(){
   let visible=0
   Array.from(el('projectList').children).forEach((card,i)=>{
     const site=projectData.sites[i]
-    card.hidden=!matchesProject(site,dashboardFilter)||!(site.name+' '+site.url).toLowerCase().includes(query)
+    card.hidden=!inClient(site)||!matchesProject(site,dashboardFilter)||!(site.name+' '+site.url).toLowerCase().includes(query)
     if(!card.hidden)visible++
   })
   requestAnimationFrame(()=>{
@@ -973,7 +973,7 @@ function filterSites(){
   el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
 }
 function dashboard(){
-  const sites=projectData.sites
+  const sites=el("projects").open?projectData.sites.filter(inClient):projectData.sites
   const panel=el('overview')
   panel.replaceChildren()
   panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open
@@ -1042,6 +1042,151 @@ el('historyNav').onclick=()=>{
 }
 el('projectBack').onclick=()=>{el('projects').open=false;goTop()}
 
+const openVisit=(visit,task)=>historyAction(async()=>{
+  if(current&&!storedId&&!confirm(t('Replace unsaved report?','替换未保存报告？')))return
+  const r=await archiveRequest('/'+visit.id)
+  installReport(await r.text(),r.headers.get('X-Review'),visit.id)
+  switchMode(false)
+  el('projects').open=false
+  goTop()
+  if(task){
+    const list=report.querySelector('.executive details')
+    if(list){
+      list.dataset.focusTask=task
+      list.open=true
+      list.scrollIntoView()
+    }
+  }
+})
+let activeClient=''
+const inClient=s=>!activeClient||s.grant?.client===activeClient
+const allowed=s=>!s.grant||s.grant.state==='active'
+function deskField(parent,label,value,max){
+  const input=add(add(parent,'label',label),'input')
+  if(max)input.maxLength=max
+  else input.type='date'
+  input.required=true
+  input.value=value||''
+  return input
+}
+function deskForm(parent,title){
+  const section=add(parent,'details',null,'governForm')
+  add(section,'summary',title)
+  return add(section,'form')
+}
+function selectClient(id){
+  openedPair=null
+  activeClient=id
+  pickedSites.clear()
+  batchRows=[]
+  dashboardFilter='all'
+  el('projectSearch').value=''
+  el('projectForm').reset()
+}
+function clientDesk(){
+  const desk=el('clientDesk'), clients=projectData.clients||[]
+  desk.replaceChildren()
+  const row=add(desk,'div',null,'deskRow')
+  add(row,'strong',t('Client workspace','客户治理工作台'))
+  const select=add(row,'select')
+  select.id='clientSelect'
+  select.setAttribute('aria-label',t('Client','客户'))
+  select.add(new Option(t('All projects','全部项目'),''))
+  for(const c of clients)select.add(new Option(c.name,c.id))
+  select.value=activeClient
+  select.disabled=batchActive
+  select.onchange=()=>{selectClient(select.value);projectView()}
+  const client=clients.find(c=>c.id===activeClient)
+  for(const c of client?[null,client]:[null]){
+    const form=deskForm(desk,c?t('Edit profile','编辑档案'):t('New client','新建客户'))
+    const name=deskField(form,t('Client name','客户名称'),c?.name,100)
+    const contact=deskField(form,t('Contact (optional)','联系人（选填）'),c?.contact,160)
+    const notes=deskField(form,t('Notes (optional)','备注（选填）'),c?.notes,500)
+    contact.required=notes.required=false
+    add(form,'button',t('Save client','保存客户')).disabled=batchActive
+    form.onsubmit=e=>{
+      e.preventDefault()
+      if(batchActive||!name.value.trim())return
+      projectsAction(async()=>{
+        const saved=await projectAPI(c?'/clients/'+c.id:'/clients',c?'PUT':'POST',
+          {name:name.value,contact:contact.value,notes:notes.value})
+        selectClient(saved.id)
+      })
+    }
+  }
+  if(!client){
+    add(desk,'small',t('Select a client before adding a site to require authorization. New projects here are independent.','请先选择客户，再添加需授权的网站。当前视图新增的项目为独立项目。'))
+    return
+  }
+  const sites=projectData.sites.filter(inClient), archive=client.archive
+  if(!sites.length&&!archive.length){
+    add(desk,'button',t('Remove empty profile','删除空档案')).onclick=()=>{
+      if(confirm(t('Remove this empty client profile?','确认删除该空客户档案？')))
+        projectsAction(async()=>{await projectAPI('/clients/'+client.id,'DELETE');selectClient('')})
+    }
+  }
+  add(desk,'p',[client.name,client.contact,client.notes].filter(Boolean).join(' · '))
+  const metrics=add(desk,'div',null,'deskMetrics')
+  for(const [label,n] of [
+    [t('Sites','网站'),sites.length],
+    [t('Inactive grants','授权未生效或失效'),sites.filter(s=>!allowed(s)).length],
+    [t('Potential discrepancies','潜在差异'),sites.reduce((n,s)=>n+s.alerts,0)],
+    [t('Evidence gaps','证据缺口网站'),sites.filter(s=>s.gap||s.status==='failed').length],
+    [t('Overdue tasks','逾期任务'),archive.reduce((n,a)=>n+a.overdue,0)],
+    [t('Linked retests','关联复测'),archive.reduce((n,a)=>n+a.linked,0)]]){
+    const tile=add(metrics,'div')
+    add(tile,'strong',n)
+    add(tile,'span',label)
+  }
+  add(desk,'small',t('Latest saved observations per site · Tasks across all archived visits · Verify manually before drawing conclusions.','每站最新保存的观测 · 任务汇总全部归档 · 请人工核实后再作判断。'))
+  const tasks=archive.flatMap(a=>a.tasks.map(task=>({...task,visit:a})))
+  if(tasks.length){
+    const work=add(desk,'details')
+    add(work,'summary',t('Open tasks by due date','待处理任务 · 按期限排序')+' · '+tasks.length)
+    for(const x of tasks.sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31','en',{numeric:true})||0)){
+      const item=add(work,'div',null,'deskEntry')
+      add(item,'button',x.visit.name+' · '+new Date(x.visit.started).toLocaleDateString()+' · '+x.task+' ↗').onclick=()=>openVisit(x.visit,x.task)
+      add(item,'span',(x.owner||t('Unassigned','待分配'))+' · '+(x.due||t('No deadline','未设期限')))
+      if(x.overdue)add(item,'b',t('Overdue','已逾期'),'attentionTag')
+      add(item,'small',x.linked?t('Retest linked','已关联复测'):t('No linked retest','未关联复测'))
+    }
+  }
+  const log=add(desk,'details')
+  add(log,'summary',t('Evidence archive','审计证据归档')+' · '+archive.length)
+  for(const a of archive){
+    const entry=add(log,'div',null,'deskEntry')
+    add(entry,'button',a.name+' ↗').onclick=()=>openVisit(a)
+    add(entry,'span',new Date(a.started).toLocaleString()+' · '+a.url)
+    add(entry,'small',a.tracked+t(' tracked · ',' 项已跟进 · ')+a.overdue+t(' overdue · ',' 项逾期 · ')+a.linked+t(' linked retests',' 项关联复测'))
+  }
+  el('projectAdd').textContent=t('Add to ','添加至 ')+client.name
+  add(desk,'small',t('New sites start paused. Record authorization for each entry URL below.','新增网站默认暂停。请在下方逐一登记入口网址授权。'))
+}
+function renderGrant(card,site){
+  const g=site.grant
+  if(!g)return
+  const name=projectData.clients.find(c=>c.id===g.client)?.name
+  const state={paused:t('Paused','已暂停'),future:t('Upcoming','未生效'),expired:t('Expired','已过期'),active:t('Active','有效')}[g.state]
+  const form=deskForm(card,[name,t('Authorization','授权'),state,g.end].filter(Boolean).join(' · '))
+  add(form,'small',t('Approved entry URL only · ','仅限已登记入口 · ')+site.url)
+  const ref=deskField(form,t('Approval reference','授权凭据编号'),g.reference,120)
+  const start=deskField(form,t('Valid from','生效日期'),g.start,0)
+  const end=deskField(form,t('Through (inclusive)','截止日期（含当日）'),g.end,0)
+  const enabled=add(add(form,'label',t('Enable checks','启用检查')),'input')
+  enabled.type='checkbox'
+  enabled.checked=g.enabled
+  add(form,'button',t('Save authorization','保存授权'))
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(start.value>end.value||!ref.value.trim()){
+      el('projectNotice').textContent=accessMessage('invalid_grant')
+      return
+    }
+    projectsAction(()=>projectAPI('/'+site.id+'/grant','PUT',
+      {client:g.client,reference:ref.value,start:start.value,end:end.value,enabled:enabled.checked}))
+  }
+}
+
 function projectView(){
   dashboard()
   el('projectTitle').textContent=el('projects').open?t('Project dashboard','项目仪表盘'):t('Website projects & Cookie history','网站项目与 Cookie 历史')
@@ -1053,6 +1198,7 @@ function projectView(){
   el('projectRefresh').textContent=t('Refresh','刷新')
   const list=el('projectList')
   if(!el('projects').open)return
+  clientDesk()
   const expandedSites=new Set([...list.querySelectorAll('details[open]')].map(d=>d.dataset.site))
   list.replaceChildren()
   const date=n=>new Date(n*1000).toLocaleString()
@@ -1063,7 +1209,7 @@ function projectView(){
     const pick=add(heading,'input')
     pick.type='checkbox'
     pick.className='pickSite'
-    pick.checked=pickedSites.has(site.id)
+    pick.checked=allowed(site)&&pickedSites.has(site.id)
     pick.setAttribute('aria-label',t('Select ','选择 ')+site.name)
     pick.onchange=()=>{if(pick.checked)pickedSites.add(site.id);else pickedSites.delete(site.id);batchView()}
     add(heading,'h3',site.name)
@@ -1073,6 +1219,8 @@ function projectView(){
     add(card,'small',site.url)
     const line=add(card,'div',null,'projectTools')
     const run=add(line,'button',t('Check now & save','立即检查并保存'))
+    renderGrant(card,site)
+    run.disabled=pick.disabled=!allowed(site)
     run.onclick=()=>projectsAction(()=>projectAPI('/'+site.id+'/run','POST'))
     const select=add(line,'select')
     select.setAttribute('aria-label',t('Check frequency','检查频率')+' · '+site.name)
@@ -1108,14 +1256,6 @@ function projectView(){
       log.dataset.site=site.id
       log.open=expandedSites.has(site.id)
       add(log,'summary',t('Saved visits','历史观测')+' · '+site.visits.length)
-      const openVisit=visit=>historyAction(async()=>{
-          if(current&&!storedId&&!confirm(t('Replace unsaved report?','替换未保存报告？')))return
-          const r=await archiveRequest('/'+visit.id)
-          installReport(await r.text(),r.headers.get('X-Review'),visit.id)
-          switchMode(false)
-          el('projects').open=false
-          goTop()
-        })
       const latestButton=add(heading,'button',t('Latest report ↗','最新报告 ↗'),'latestReport')
       latestButton.onclick=()=>openVisit(latest)
       for(const visit of site.visits)add(log,'button',new Date(visit.started).toLocaleString()).onclick=()=>openVisit(visit)
@@ -1124,6 +1264,7 @@ function projectView(){
   }
   filterSites()
   const pairs=el('savedChoices')
+  pairs.hidden=!!activeClient
   pairs.replaceChildren()
   add(pairs,'h3',t('Saved Cookie comparisons','已保存的 Cookie 对比')+' · '+projectData.choices.length)
   for(const item of projectData.choices){
@@ -1151,7 +1292,7 @@ el('projects').ontoggle=()=>{
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
 setInterval(async()=>{
-  if(document.hidden || projectLoading || !projectData.sites.some(s=>s.days))return
+  if(document.hidden || document.querySelector('.governForm[open]') || projectLoading || !projectData.sites.some(s=>s.days||s.grant))return
   const previous=projectData
   try{
     const next=await projectAPI()
@@ -1163,7 +1304,7 @@ setInterval(async()=>{
 el('projectForm').onsubmit=e=>{
   e.preventDefault()
   projectsAction(async()=>{
-    await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value})
+    await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value,client:activeClient||null})
     dashboardFilter='all'
     el('projectSearch').value=''
     el('projectForm').reset()
@@ -1491,6 +1632,10 @@ function remediation(list,d,tasks){
         const item=rootItems[i]
         item.dataset.task=x.key
         const controls=add(item,'div',null,'taskControls')
+        if(list.dataset.focusTask===x.key){
+          delete list.dataset.focusTask
+          requestAnimationFrame(()=>{state.focus();item.scrollIntoView({block:'center'})})
+        }
         const saved=data.records[x.key]||{state:'pending',note:'',revision:0,retest:null}
         const edit=log.drafts.get(x.key)||{...saved}
         const state=add(controls,'select')
@@ -1503,6 +1648,9 @@ function remediation(list,d,tasks){
         note.placeholder=t('What changed? Avoid sensitive data.','整改备注，请勿填写敏感信息。')
         note.setAttribute('aria-label',t('Remediation notes','整改备注'))
         note.value=edit.note
+        const owner=deskField(controls,t('Owner','整改责任人'),edit.owner,100)
+        const due=deskField(controls,t('Due date','截止日期'),edit.due_date,0)
+        owner.required=due.required=false
         const later=add(controls,'select')
         later.setAttribute('aria-label',t('Retest report','复测报告'))
         later.add(new Option(data.candidates.length?t('No linked retest','未关联复测'):t('No later saved review','暂无后续已保存报告'),''))
@@ -1517,13 +1665,13 @@ function remediation(list,d,tasks){
           status.textContent=edit.updated?t('Saved · ','已保存 · ')+new Date(edit.updated).toLocaleString():''
         }
         function dirty(){
-          Object.assign(edit,{state:state.value,note:note.value,retest:later.value||null})
+          Object.assign(edit,{state:state.value,owner:owner.value,due_date:due.value||null,note:note.value,retest:later.value||null})
           log.drafts.set(x.key,edit)
           status.textContent=t('Unsaved','尚未保存')
         }
         if(log.drafts.has(x.key))dirty()
         else stamp()
-        state.onchange=note.oninput=dirty
+        state.onchange=note.oninput=owner.oninput=due.oninput=dirty
         async function compare(){
           const id=++serial
           proof.replaceChildren()
@@ -1558,10 +1706,10 @@ function remediation(list,d,tasks){
         save.onclick=async()=>{
           dirty()
           const {state:stage,note:text,revision,retest}=edit
-          save.disabled=state.disabled=note.disabled=later.disabled=true
+          save.disabled=owner.disabled=due.disabled=state.disabled=note.disabled=later.disabled=true
           try{
             const r=await archiveRequest(path+'/'+x.key,{method:'PUT',headers:{'Content-Type':'application/json'},
-              body:JSON.stringify({state:stage,note:text,revision,retest})})
+              body:JSON.stringify({state:stage,note:text,revision,retest,owner:edit.owner,due_date:edit.due_date})})
             const record=await r.json()
             data.records[x.key]=record
             Object.assign(edit,record)
@@ -1572,7 +1720,7 @@ function remediation(list,d,tasks){
             if(!area.isConnected&&current===d&&storedId===baseline)render()
           }catch(e){
             status.textContent=e.message==='409'?t('Changed in another tab. Copy your note before refreshing.','其他页面已修改，请复制备注后刷新。'):t('Save failed. Check the reports and retry.','保存失败，请检查记录后重试。')
-          }finally{save.disabled=state.disabled=note.disabled=later.disabled=false}
+          }finally{save.disabled=owner.disabled=due.disabled=state.disabled=note.disabled=later.disabled=false}
         }
       })
     }catch{
@@ -2025,6 +2173,11 @@ function render() {
   const d = current, p = d.policy
   status.textContent = (d.demo ? t('Simulated visit · ','模拟数据 · ') : '') + (pdfMode?t('Local PDF','本地 PDF'):d.final_host) + ' · ' +
     new Date(d.started_utc).toLocaleString(document.documentElement.lang)
+  if(d.engagement){
+    const g=d.engagement
+    add(report,'small',[t('Authorization at visit','观测时授权'),g.url,g.reference,g.start+' – '+g.end,
+      t('Included in JSON. Check before sharing.','JSON 含授权信息，分享前请核对。')].join(' · '),'export')
+  }
   const actions = add(report,'div',null,'export')
   const save=add(actions,'button',storedId?t('Saved locally','已保存到本机'):t('Save locally','保存到本机'))
   save.id='saveLocal'
@@ -2260,6 +2413,11 @@ function modelButton(box,topic,quote) {
 }
 function accessMessage(code){
   const messages={
+    client_conflict:t('Choose a unique client name.','请使用不同的客户名称。'),
+    invalid_grant:t('Check the reference and date range.','请检查授权凭据编号和起止日期。'),
+    grant_inactive:t('Check the authorization dates and enable this project.','请核实授权日期并启用项目。'),
+    authorization_changed:t('Authorization changed during the visit. No report saved.','观测期间授权已变更，报告未保存。'),
+    client_locked:t('Existing evidence cannot be reassigned.','已有证据无法转移客户。'),
     network:t('No response. Check your connection.','没有收到响应，请检查网络。'),
     http_429:t('The site limited requests (HTTP 429). Stop and wait. Use a client-supplied PDF or an authorized notice on a different host.','目标网站限流（HTTP 429）。请暂停访问，等待限制解除。可先复核客户提供的 PDF 或其他获授权域名上的政策。'),
     http_403:t('Access refused (HTTP 403). Check permissions with the site owner.','网站拒绝访问（HTTP 403）。请与客户核实访问权限。'),
