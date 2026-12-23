@@ -1155,6 +1155,12 @@ function portfolioView(root,client){
         .late{background:#fff0e1;color:#904119}.done{background:#dcf3e9;color:#09594d}
         .action{margin-bottom:0}
         .reading{background:#eff6f6;border-left:3px solid #107565;padding:10px 12px;break-inside:avoid}
+        @media print{
+          .evidence ~ article{padding:7px 0}
+          .evidence ~ article p{margin:3px 0 0}
+          .evidence ~ article b{margin:4px 0 0}
+          .evidence ~ article blockquote{margin:4px 0;padding:4px 9px}
+        }
         @media screen{html{background:#e9eff2}body{padding:36px;background:white;box-shadow:0 8px 28px #17344b14}}
         @media screen and (max-width:600px){body{padding:16px}.stats{grid-template-columns:1fr 1fr}button{float:none;margin-bottom:12px}}
       `)
