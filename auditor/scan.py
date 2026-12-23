@@ -93,7 +93,7 @@ async def extract_body(page):
     return text, first, len(parts["sections"])
 
 
-async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False, discovery_only=False):
+async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False, *, demo_path="", images=None, restrict_origin=False, discovery_only=False, stage=None):
     if demo:
         url = DEMO
         pages = PAGES if demo_language == "zh" else {**PAGES, DEMO + "privacy": EN_POLICY}
@@ -166,7 +166,11 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 await page.wait_for_timeout(1200)
                 return ctx, page
 
+            if stage:
+                stage("visit")
             ctx, page = await visit(url, True)
+            if stage:
+                stage("links")
             host = urlsplit(page.url).hostname
             if not host:
                 raise ValueError("无法确定最终站点。")
@@ -197,6 +201,8 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 c["cross_site"] = site(c["domain"]) != base
             policy = {"status": "未发现候选链接"}
             if link:
+                if stage:
+                    stage("policy")
                 try:
                     if index:
                         directory, listing = await visit(link)
@@ -205,6 +211,8 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                         if not link:
                             raise ValueError("政策目录中未发现隐私声明")
                     _, p = await visit(link)
+                    if stage:
+                        stage("extract")
                     body, first, count = await extract_body(p)
                     for delay in (600, 1400, 2000):
                         if body.strip() and not SHELL.fullmatch(body.strip()):

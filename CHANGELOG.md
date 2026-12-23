@@ -1,5 +1,11 @@
 # Community release notes
 
+## 3.6.0
+
+- Add a direct website start, local setup guidance and opt-in browser model preference.
+- Show elapsed time and page stages during interactive audits without storing progress.
+- Run selected projects sequentially, stop after the current check and retry unfinished sites.
+
 ## 3.5.0
 
 - Skip inference on ambiguous excerpts and tailor conditional examples to the smaller local model. [Comparison and limits](benchmarks/validation35.md).

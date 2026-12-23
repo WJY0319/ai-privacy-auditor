@@ -81,7 +81,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>3.5</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>3.6</small></div>
 <button id="edit" type="button"></button>
 <div class="workspaceNav"><button id="dashboardNav" aria-controls="projects"></button><button id="historyNav" aria-controls="archive"></button></div>
 <div class="sideTitle" id="sideTitle"></div>
@@ -90,11 +90,11 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><button id="helpStart" type="button"></button><button id="lang" type="button"></button></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 3.5</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 3.6</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div></header>
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
-<div><a id="tryTour" href="/demo" target="_blank" rel="noopener noreferrer"></a><button id="tryDemo" type="button"></button>
+<div><button id="tryWeb" type="button"></button><a id="tryTour" href="/demo" target="_blank" rel="noopener noreferrer"></a><button id="tryDemo" type="button"></button>
 <button id="tryProject" type="button"></button>
 <button id="tryPdf" type="button"></button>
 <button id="tryAi" type="button"></button>
@@ -105,12 +105,12 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <button id="projectBack"></button><p id="projectHelp"></p><form id="projectForm">
 <input id="projectName" required maxlength="80"><input id="projectUrl" type="url" required maxlength="2048" placeholder="https://example.com/">
 <button id="projectAdd"></button> <button type="button" id="projectRefresh"></button></form>
-<p id="projectNotice" role="status"></p><div class="projectSearch"><input id="projectSearch" type="search"><select id="projectFilter"></select></div><p id="noSites"></p><div id="projectList"></div><div id="savedChoices"></div>
+<p id="projectNotice" role="status"></p><div class="projectSearch"><input id="projectSearch" type="search"><select id="projectFilter"></select></div><p id="noSites"></p><div id="batchBar" hidden aria-live="polite"></div><div id="projectList"></div><div id="savedChoices"></div>
 <div id="choiceHistory"></div></details>
 <details id="archive"><summary id="archiveTitle"></summary>
 <p id="storage"></p><fieldset id="savedList"></fieldset><p id="notice" role="status"></p><div id="difference"></div></details>
 <details id="aiSettings"><summary id="aiTitle"></summary>
-<div class="aiSetup">
+<div class="aiSetup"><p id="setupNext"></p><label><input type="checkbox" id="rememberModel"> <span id="rememberLabel"></span></label>
   <div class="setupRow"><strong id="runtimeTitle"></strong><span role="status" id="connection"></span>
     <button id="detect" type="button"></button></div>
   <div id="installGuide" hidden>
@@ -152,7 +152,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
 <label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
 <button id="start"></button><button type="button" id="demo"></button> <button type="button" id="revision"></button></form>
-<p id="status" role="status"></p><div id="report"></div>
+<div id="auditProgress" hidden></div><p id="status" role="status"></p><div id="report"></div>
 <section id="reportFeedback" class="transient" hidden></section>
 <div class="hint" id="guide"></div></main>
 <script src="/ai_setup.js"></script><script src="/ui.js"></script></html>

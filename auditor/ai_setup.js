@@ -13,6 +13,14 @@ function mountAISetup(){
     body:JSON.stringify(data), signal
   })
   const choice = el('modelChoice')
+  const remember=el('rememberModel')
+  const preference='auditorPreferredModel'
+  remember.checked=!!localStorage.getItem(preference)
+  function savePreference(){
+    if(remember.checked&&selected)localStorage.setItem(preference,selected)
+    else localStorage.removeItem(preference)
+  }
+  remember.onchange=savePreference
   let models=[], sizes={}, connection='checking', device=null, deviceRequest=0
   let test=null, testing=null, transfer=null, pulling=null
 
@@ -72,7 +80,7 @@ function mountAISetup(){
       action.dataset.model=name
       action.setAttribute('aria-label',action.textContent+' '+title)
       action.disabled=picked||connection==='checking'||connection==='offline'||(!installed&&!!pulling)
-      action.onclick=()=>installed?select(name):downloadModel(item)
+      action.onclick=()=>installed?select(name,true):downloadModel(item)
     }
   }
   function settings(){
@@ -91,6 +99,13 @@ function mountAISetup(){
     el('installText').textContent=device?.container?
       t('Install and start Ollama on the host. Check the Docker connection, then retry.','在宿主机安装并启动 Ollama，检查 Docker 连接后重试。'):
       t('Install and open Ollama, then check the connection again. Rules work without it.','按官网说明安装并启动 Ollama，再点「检测连接」。仅使用规则可跳过安装。')
+    el('rememberLabel').textContent=t('Remember this model on this browser','在此浏览器记住所选模型')
+    remember.disabled=!selected&&!remember.checked
+    el('setupNext').textContent=selected?
+      t('Ready · Run the sample check below, then review excerpts from a report.','已就绪 · 可先运行下方自检，再从报告中复核摘录。'):
+      connection==='ok'?t('Choose an installed model below. No further download is needed.','选择下方已安装的模型，无需重复下载。'):
+      connection==='empty'?t('Choose a model that fits this device. Downloads start only after confirmation.','选择适合此设备的模型，确认后才开始下载。'):
+      t('Website checks work without AI. Connect Ollama only for optional text review.','网站审计无需 AI。需要复核政策文字时再连接 Ollama。')
     capacity()
     cards()
     drawProgress()
@@ -107,11 +122,15 @@ function mountAISetup(){
     testing=null
     test=null
   }
-  function select(name){
+  function select(name, user=false){
     if(name!==selected){
       clearTest()
       selected=name
       enabled=!!selected
+      if(user){
+        if(!selected)remember.checked=false
+        savePreference()
+      }
       resetAI()
     }
     render()
@@ -129,7 +148,8 @@ function mountAISetup(){
       connection=models.length?'ok':'empty'
       if(first && models.includes(data.default))return select(data.default)
     }catch{models=[]; sizes={}; connection='offline'}
-    select(models.includes(selected)?selected:'')
+    const saved=localStorage.getItem(preference)
+    select(models.includes(selected)?selected:models.includes(saved)?saved:'')
   }
   function drawTest(){
     const button=el('selfTest')
@@ -235,6 +255,6 @@ function mountAISetup(){
   el('aiSettings').ontoggle=()=>{if(el('aiSettings').open)readDevice()}
   el('stopPull').onclick=()=>pulling?.abort()
   el('detect').onclick=()=>{readDevice();detect()}
-  choice.onchange=()=>select(choice.value)
+  choice.onchange=()=>select(choice.value,true)
   return {settings, detect, openAISettings}
 }

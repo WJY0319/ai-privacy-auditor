@@ -248,3 +248,20 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .trendScroll table{width:100%;text-align:left}
 .trendScroll :is(td,th){padding:8px;white-space:nowrap}
 .trendBar{height:5px;border-radius:3px;background:#138478;margin-top:4px}
+
+/* Quick start and review queue */
+#welcome{background:linear-gradient(115deg,#e0f4eb,#f4fbf8);padding:21px 24px}
+#welcomeTitle{font-size:19px;letter-spacing:-.4px}
+#welcome #tryWeb,#runBatch{background:var(--accent);color:white;border-color:var(--accent)}
+#welcome #tryTour{background:white;color:var(--accent);border-color:#b9d5cc;font-size:13px;padding:7px 12px}
+#batchBar,#auditProgress,#setupNext{background:#edf7f3;border:1px solid #c8e3d9;border-radius:12px;padding:14px 16px;margin:12px 0;overflow-wrap:anywhere}
+#batchBar .batchTools,.batchResult{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#batchBar button{font-size:14px;padding:8px 12px}
+#batchBar small{display:block;margin-top:8px}
+#runBatch{margin-left:auto}
+.batchResult{justify-content:space-between;border-top:1px solid #cfe2db;margin-top:8px;padding-top:8px;font-size:14px}
+.batchResult b{font-weight:550;color:#175a50}
+#batchBar progress,#auditProgress progress{display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--accent)}
+.pickSite,#rememberModel{width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
+main:has(#projects[open]) #auditProgress{display:none}
+@media(max-width:600px){#welcome{padding:15px}#welcome div>*{flex:1 1 43%;text-align:center}#batchBar #runBatch{width:100%}}

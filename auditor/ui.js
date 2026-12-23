@@ -218,7 +218,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.5.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'3.6.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -842,9 +842,85 @@ function projectError(e){
     '502':t('Visit failed. Earlier reports are unchanged.','访问失败，已保留之前的报告。')
   })[e.message]||t('Local storage unavailable. Refresh and retry.','本地记录不可用，请刷新后重试。')
 }
+const pickedSites=new Set()
+let batchRows=[], batchActive=false, stopBatch=false
+function batchView(){
+  const box=el('batchBar')
+  box.hidden=!projectData.sites.length
+  if(box.hidden)return
+  const valid=new Set(projectData.sites.map(s=>s.id))
+  for(const id of pickedSites)if(!valid.has(id))pickedSites.delete(id)
+  batchRows=batchRows.filter(r=>valid.has(r.id))
+  box.replaceChildren()
+  const toolbar=add(box,'div',null,'batchTools')
+  const selected=projectData.sites.filter(s=>pickedSites.has(s.id))
+  const visible=[...el('projectList').children].filter(c=>!c.hidden)
+  const all=add(toolbar,'button',t('Select visible','选择可见项目'))
+  all.disabled=projectLoading||!visible.length
+  all.onclick=()=>{
+    for(const card of visible)pickedSites.add(card.dataset.project)
+    projectView()
+  }
+  const clear=add(toolbar,'button',t('Clear','清空选择'))
+  clear.disabled=projectLoading||!selected.length
+  clear.onclick=()=>{pickedSites.clear();projectView()}
+  const run=add(toolbar,'button',t('Check & save','检查并保存')+' · '+selected.length)
+  run.id='runBatch'
+  run.disabled=projectLoading||busy||!selected.length
+  run.onclick=()=>runBatch(selected)
+  if(selected.length&&!batchActive)add(box,'small',t('Selected, including hidden projects · ','已选项目（含筛选隐藏项）· ')+selected.map(s=>s.name).join(' / '))
+  if(!batchRows.length)return
+  const done=batchRows.filter(r=>r.state==='ok'||r.state==='failed')
+  const failed=batchRows.filter(r=>r.state==='failed')
+  const meter=add(box,'progress')
+  meter.max=batchRows.length
+  meter.value=done.length
+  meter.setAttribute('aria-label',t('Batch progress','批量进度'))
+  add(box,'strong',t('Saved ','已保存 ')+(done.length-failed.length)+' / '+batchRows.length+t(' · Failed ',' · 失败 ')+failed.length)
+  if(batchActive){
+    const stop=add(box,'button',stopBatch?t('Stopping…','正在停止…'):t('Stop after current site','当前站点完成后停止'))
+    stop.disabled=stopBatch
+    stop.onclick=()=>{stopBatch=true;batchView()}
+  }else{
+    const retry=batchRows.filter(r=>r.state!=='ok')
+    if(retry.length){
+      const btn=add(box,'button',t('Retry unfinished','重试未完成项')+' · '+retry.length)
+      btn.id='retryBatch'
+      btn.disabled=projectLoading||busy
+      btn.onclick=()=>runBatch(retry,true)
+    }
+  }
+  for(const r of batchRows){
+    const row=add(box,'div',null,'batchResult')
+    add(row,'span',r.name)
+    add(row,'b',({ok:t('Saved','已保存'),running:t('Checking…','检查中…'),queued:t('Queued','等待中'),failed:projectError(Error(r.error)),stopped:t('Skipped','已跳过')})[r.state])
+  }
+}
+async function runBatch(sites,retry=false){
+  if(projectLoading||busy||batchActive||choiceToken||!sites.length)return
+  if(!confirm(t('Visit these public URLs in order and save reports locally without encryption?','按顺序访问以下公开网址，并将报告明文保存至本机？')+'\n'+sites.map(s=>s.url).join('\n')))return
+  if(!retry)batchRows=sites.map(({id,name,url})=>({id,name,url,state:'queued'}))
+  for(const r of batchRows)if(r.state!=='ok')r.state='queued'
+  batchActive=true
+  stopBatch=false
+  try{
+    await projectsAction(async()=>{
+      for(const r of batchRows){
+        if(r.state==='ok')continue
+        if(stopBatch){r.state='stopped';continue}
+        r.state='running'
+        batchView()
+        try{await projectAPI('/'+r.id+'/run','POST');r.state='ok'}
+        catch(e){r.state='failed';r.error=e.message;if(e.message==='429')stopBatch=true}
+      }
+    })
+  }finally{batchActive=false;batchView()}
+}
+
 async function projectsAction(work){
   if(projectLoading)return
   projectLoading=true
+  batchView()
   el('projectForm').inert=true
   el('projectList').inert=true
   el('savedChoices').inert=true
@@ -888,6 +964,7 @@ function filterSites(){
       if(plot.clientWidth){plot.scrollLeft=plot.scrollWidth;plot.dataset.ready='1'}
     }
   })
+  batchView()
   el('noSites').hidden=visible>0
   el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
 }
@@ -978,6 +1055,13 @@ function projectView(){
   for(const site of projectData.sites){
     const card=add(list,'article',null,'projectCard')
     const heading=add(card,'div',null,'projectHeading')
+    card.dataset.project=site.id
+    const pick=add(heading,'input')
+    pick.type='checkbox'
+    pick.className='pickSite'
+    pick.checked=pickedSites.has(site.id)
+    pick.setAttribute('aria-label',t('Select ','选择 ')+site.name)
+    pick.onchange=()=>{if(pick.checked)pickedSites.add(site.id);else pickedSites.delete(site.id);batchView()}
     add(heading,'h3',site.name)
     if(site.status==='failed')add(heading,'span',t('Check failed','检查失败'),'attentionTag')
     if(site.changed)add(heading,'span',t('Changed','有变化'),'changedTag')
@@ -1302,12 +1386,13 @@ function onboarding(hidden){
   el('helpStart').textContent = t('Quick start','快速入门')
   el('welcome').hidden = hidden || !welcome
   if (el('welcome').hidden) return
-  el('welcomeTitle').textContent = t('Start with a fictional website','先用虚构网站体验')
+  el('welcomeTitle').textContent=t('Choose your first review','选择首次审计方式')
+  el('tryWeb').textContent=t('Audit a website','审计网站')
   el('tryTour').textContent = t('Explore interactive demo ↗','打开交互示例 ↗')
   const webStatus = browserReady === false
     ? t('Browser unavailable. Check the runtime folder or source setup and restart.','浏览器不可用，请检查便携包 runtime 目录或源码环境并重启。')
     : browserReady ? t('Browser ready.','浏览器就绪。') : t('Run the browser sample to check Chromium.','可运行本机浏览器示例验证 Chromium。')
-  el('welcomeText').textContent = t('Compare cookies and retest a policy change in three steps. No account or AI setup needed. The interactive demo also works without Chromium. ', '三步体验 Cookie 对比与条款复测。交互示例无需账号、Chromium 或 AI。') + webStatus
+  el('welcomeText').textContent=t('Enter an authorized public URL or explore a fictional store. No account or AI setup needed. ', '输入获授权的公开网址，或先体验虚构商店示例。无需账号或 AI 配置。')+webStatus
   el('tryDemo').textContent = t('Run offline browser sample','运行本机浏览器示例')
   el('tryProject').textContent=t('Monitor a website','监测网站')
   el('tryDemo').disabled = browserReady === false
@@ -1320,6 +1405,7 @@ function dismissGuide(){
   localStorage.setItem('guideClosed','1')
   onboarding(false)
 }
+el('tryWeb').onclick=()=>{dismissGuide();switchMode(false);el('url').focus()}
 el('dismiss').onclick=dismissGuide
 el('helpStart').onclick=()=>{welcome=true;onboarding(false)}
 el('tryDemo').onclick=()=>{dismissGuide();switchMode(false);el('demo').click()}
@@ -1860,8 +1946,8 @@ function render() {
     feedback:t('Report a problem on GitHub · Remove private data first ↗','在 GitHub 反馈问题 · 请先移除个人信息 ↗'),
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
-    lang:t('中文','English'), title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私证据报告'),
-    intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('One visit · No consent clicks · Local analysis','单次访问 · 不点击同意 · 本地分析')) +
+    lang:t('中文','English'), title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私审计'),
+    intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Isolated visits · No consent clicks · Local analysis','独立访问 · 不点击同意 · 本地分析')) +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     batchTitle:t('Multiple pages & screenshots','多页面与截图'),
@@ -1917,6 +2003,8 @@ function render() {
     no_text:t('No text layer detected. Use a searchable PDF.','没有可提取的文字层，请使用可搜索的 PDF。'),
     timeout:t('PDF processing timed out.','PDF 处理超时。'),
     413:t('Limit: 10 MiB.','文件超过 10 MiB。'),
+    502:t('Visit failed. Verify the final URL and browser setup, then try again. Your inputs are retained.','访问失败。请核对最终网址和浏览器环境后重试，已保留输入。'),
+    500:t('Local connection interrupted. Check the launcher and retry.','本机连接中断，请检查启动程序后重试。'),
     400:t('Check the public URL and page availability. Use HTTP(S) on port 80 or 443.','请检查公开网址和页面是否可用，仅支持 HTTP(S) 端口 80 或 443。'),
     429:t('Another review is running. Try again shortly.','请等当前观测结束。'),
     422:t('Check the URL and selected checklists.','请检查网址和所选法域。')
@@ -2157,7 +2245,39 @@ function modelButton(box,topic,quote) {
     finally { button.disabled = false }
   }
 }
+function watchAudit(token,total){
+  const panel=el('auditProgress')
+  panel.hidden=false
+  panel.replaceChildren()
+  const message=add(panel,'strong')
+  const meter=add(panel,'progress')
+  meter.max=total*5
+  meter.setAttribute('aria-label',t('Audit progress','审计进度'))
+  const start=Date.now()
+  let index=0, loading=false, active=true, stage='start'
+  const phases={start:t('Preparing browser','准备浏览器'),visit:t('Observing requests','观测请求'),links:t('Finding notice','查找政策'),policy:t('Opening notice','读取政策'),extract:t('Extracting text','提取正文')}
+  async function tick(){
+    if(!active)return
+    message.textContent=(token?t('Checking page ','正在检查页面 ')+(index+1)+' / '+total+' · '+phases[stage]:t('Reading PDF','正在读取 PDF'))+' · '+Math.floor((Date.now()-start)/1000)+' s'
+    if(!token||loading)return
+    loading=true
+    try{
+      const response=await fetch('/audit/progress',{headers:{'X-Audit-Token':token},cache:'no-store'})
+      if(response.ok){
+        const state=await response.json()
+        index=state.index
+        stage=state.stage
+        meter.value=index*5+Object.keys(phases).indexOf(stage)
+      }
+    }catch{}finally{loading=false}
+  }
+  const timer=setInterval(tick,1000)
+  message.textContent=token?phases.start:t('Reading PDF','读取 PDF')
+  return ()=>{active=false;clearInterval(timer);panel.hidden=true;panel.replaceChildren()}
+}
+
 async function run(demo,revised=false) {
+  if(batchActive){openProjects();return}
   if (busy || choiceToken) return
   editing=!!current
   busy = true
@@ -2178,10 +2298,12 @@ async function run(demo,revised=false) {
   const controls = document.querySelectorAll('#form input,#form button,#paths')
   controls.forEach(x=>x.disabled=true)
   render()
+  const token=pdfMode?'':Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+  const finishProgress=watchAudit(token,1+data.paths.length)
   try {
     const file = el('file').files[0]
     if (pdfMode && file.size > 10485760) {error=413;return}
-    const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json','X-Evidence':'1'},body:JSON.stringify(data)})
+    const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json','X-Evidence':'1','X-Audit-Token':token},body:JSON.stringify(data)})
     if (!r.ok) error = pdfMode && r.status===422 ? (await r.json()).detail : r.status
     else {
       if(data.capture){
@@ -2191,6 +2313,7 @@ async function run(demo,revised=false) {
     }
   } catch { error = 500 }
   finally {
+    finishProgress()
     busy = false
     controls.forEach(x=>x.disabled=false)
     el('url').disabled = el('policyUrl').disabled = pdfMode

@@ -95,11 +95,31 @@ async def discover_pages(data: Input, request: Request):
             raise HTTPException(400, "Check the final public URL")
 
 
+# One opaque per-run key, never URLs, screenshots or report data.
+progress = {}
+
+
+@app.get("/audit/progress")
+async def audit_progress(request: Request):
+    token = request.headers.get("x-audit-token")
+    if token not in progress:
+        raise HTTPException(404)
+    return JSONResponse(progress[token], headers={"Cache-Control": "no-store"})
+
+
 @app.post("/audit")
 async def audit(data: Input, request: Request):
     if slot.locked():
         raise HTTPException(429, "请等当前观测结束。")
     async with slot:
+        token = request.headers.get("x-audit-token")
+        if token and len(token) == 32:
+            progress[token] = {"index": 0, "stage": "start"}
+
+        def stage(name):
+            if token in progress:
+                progress[token]["stage"] = name
+
         try:
             if data.capture and (request.headers.get("x-evidence") != "1" or
                                  request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
@@ -110,15 +130,18 @@ async def audit(data: Input, request: Request):
             urls = targets(url, data.paths)
             images = {} if data.capture else None
             result = await asyncio.wait_for(scan(url, data.demo, data.demo_language, data.policy_url.strip(),
-                                                 data.revised, images=images, restrict_origin=bool(urls)), 65)
+                                                 data.revised, images=images, restrict_origin=bool(urls), stage=stage), 65)
             report = finish(result, data.jurisdictions)
             report["page_scope"] = scope(url, data.paths, data.policy_url.strip(), data.demo_language if data.demo else "")
             for path, target in zip(data.paths, urls):
+                if token in progress:
+                    progress[token]["index"] += 1
+                    stage("start")
                 item = {"path": path}
                 report.setdefault("pages", []).append(item)
                 try:
                     child = await asyncio.wait_for(scan(target, data.demo, data.demo_language,
-                        revised=data.revised, demo_path=path, images=images, restrict_origin=True), 55)
+                        revised=data.revised, demo_path=path, images=images, restrict_origin=True, stage=stage), 55)
                 except (ValueError, Error, TimeoutError):
                     item["error"] = "unavailable"
                     continue
@@ -133,6 +156,8 @@ async def audit(data: Input, request: Request):
             raise HTTPException(400, str(exc))
         except (Error, TimeoutError):
             raise HTTPException(502, "浏览器启动或页面加载失败，请检查浏览器和网络。")
+        finally:
+            progress.pop(token, None)
 
 
 @app.get("/model")
