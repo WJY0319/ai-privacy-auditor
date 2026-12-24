@@ -1,6 +1,13 @@
 'use strict'
 const el = id => document.getElementById(id)
-let en = (localStorage.getItem('language') || navigator.language).startsWith('en')
+function preferredLanguage() {
+  try {
+    const saved=localStorage.getItem('language')
+    if (saved==='en'||saved==='zh') return saved
+  } catch {}
+  return navigator.language.toLowerCase().startsWith('zh')?'zh':'en'
+}
+let en = preferredLanguage()==='en'
 let current, download, enabled = false, busy = false, error = 0
 const t = (english, chinese) => en ? english : chinese
 const words = {
@@ -43,6 +50,23 @@ function add(parent, tag, text, cls) {
   return node
 }
 const report = el('report')
+function explain(section,text) {
+  const note=add(section,'p',text,'sectionSummary transient')
+  section.querySelector('h2').after(note)
+}
+function comparisonSummary(d) {
+  const rows=d.comparison.rows
+  const alerts=rows.filter(row=>priority(row)==='alert').length
+  const pending=rows.filter(row=>priority(row)==='review').length
+  const unknown=rows.filter(row=>priority(row)==='unknown').length
+  if (!d.policy.text) return t('No policy text was available for comparison. Check the policy link or supply a readable copy.','未取得政策正文，暂时无法比对。请核对政策链接或提供可读取的文档。')
+  if (d.partial || d.comparison.coverage!=='extracted') return t('Evidence is limited. Check the source and visit coverage before interpreting missing matches.','本次证据有限。请先核对原文和访问范围，再解读未匹配的项目。')
+  if (d.mode==='notice') return t('Only the policy was reviewed. A website visit is needed to compare its wording with browser activity.','本次仅复核了政策。若要核对网站实际行为，请再运行网站观测。')
+  if (!rows.length) return t('There was too little evidence to compare. Try another authorised page or consent state.','现有证据不足以对照。可在授权范围内换一个页面或同意状态复测。')
+  if (alerts) return t(`Potential differences: ${alerts}. Check whether the policy denial and the observation concern the same service and conditions.`,`有 ${alerts} 项潜在差异。请优先核对政策中的否定表述与观测行为是否涉及同一服务和条件。`)
+  if (pending || unknown) return t(`Of ${rows.length} comparisons, ${pending} need review and ${unknown} cannot be verified. Check the provider, purpose and relevant wording for each.`,`共对照 ${rows.length} 项，其中 ${pending} 项待核实，${unknown} 项暂时无法验证。请逐项确认服务商、用途和适用条款。`)
+  return t('Related wording was found for each item. Confirm that it covers the observed use.','各项均找到相关表述。请核实条款是否涵盖实际观测到的用途。')
+}
 function block(title, body, cls) {
   const section = add(report,'section',null,cls)
   add(section,'h2',title)
@@ -628,6 +652,7 @@ function siteBrief(d,anchor){
     sections.push({path,page,items})
   }
   const panel=block(t('Local AI · selected pages','本机 AI · 所选页面'),null,'brief transient')
+  explain(panel,t(`Distinct excerpts ready for local review: ${jobs.size}. Check the model's interpretation against the source.`,`有 ${jobs.size} 组去重后的主题和摘录可供本机复核。请对照原文核实模型解读。`))
   anchor(panel,'siteBrief',t('Page analysis','逐页分析'))
   add(panel,'p',t('One excerpt per topic and page. Identical topic and quote pairs run once. Only text excerpts and topics go to the local model. Results stay in this tab.',
     '每页每个主题选一条摘录，相同主题和原文仅分析一次。仅向本机模型提供主题和摘录，结果留在当前标签页。'))
@@ -727,7 +752,7 @@ function brief(d,locationOf,anchor){
   const hasException=c=>c.exception_line||d.comparison.rows.some(r=>r.topic===c.topic&&r.citations.some(ref=>
     ref.line===c.line&&ref.exception&&ref.start===c.start))
   const total=d.policy.truncated?0:items.filter(c=>!c.truncated&&!hasException(c)).length
-  add(panel,'p',t('One excerpt per matched topic. Check nearby clauses for exceptions.','每个匹配主题选取一条原文，请结合上下文核实例外条件。'))
+  explain(panel,t(`The policy matched ${items.length} topics. Each example shows one passage. Read nearby clauses for exceptions.`,`政策中匹配到 ${items.length} 个主题，每个主题选取一段原文。请结合上下文核实例外条件。`))
   if(enabled && total){
     const action=add(panel,'button',pending?t('Reviewing…','复核中…'):t('Review '+total+' topics locally','用本机 AI 复核 '+total+' 个主题'))
     action.id='reviewAll'
@@ -1516,6 +1541,10 @@ function renderPages(d,anchor){
   if(!d.pages&&!d.screenshot&&!d.page_scope)return
   const title=t('Page evidence','逐页证据')
   const panel=block(title,null,'pageEvidence')
+  const visited=[d,...(d.pages||[]).map(x=>x.report)].filter(Boolean)
+  const withText=visited.filter(page=>page.policy?.text).length
+  if(!d.pages) explain(panel,withText?t('Policy text was retrieved. Check that the source applies to this page and region.','已取得政策正文。请核对政策来源是否适用于当前页面和地区。'):t('No policy text was retrieved. Verify the source before comparing this visit with the policy.','本页未取得政策正文，请先核实政策来源再进行对照。'))
+  else explain(panel,t(`Policy text was available for ${withText} of ${visited.length} page reports. Check individual pages for differences in scope.`,`共生成 ${visited.length} 份页面报告，其中 ${withText} 份取得政策正文。请逐页核对适用范围是否一致。`))
   anchor(panel,'pageEvidence',title)
   if(d.pages)add(panel,'p',t('Independent visits. The summary and client PDF cover all visited pages. Check language and scope before interpreting text differences.','各页独立访问。摘要、任务及客户 PDF 覆盖所有已访问页面。文字差异需结合语言和适用范围核实。'))
   if(d.pages||d.screenshot){
@@ -2113,10 +2142,17 @@ function clientReport(d,locationOf,actions){
         d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
     add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
     const first=tasks[0]
+    if(first&&!print){
+      const n=tasks.filter(task=>task.rank===first.rank).length
+      explain(root,first.rank===1?
+        t(`Check possible contradictions first (${n}). Start with “${first.title}” and confirm that the wording covers the observed activity.`,`优先核实 ${n} 项可能冲突的证据。从「${first.title}」开始，确认政策表述是否适用于观测到的行为。`):
+        first.rank===2?t(`Further evidence or context is needed for ${n} tasks. Start with “${first.title}” and check the supporting evidence below.`,`有 ${n} 项任务需要补充证据或核对适用范围。建议从「${first.title}」开始，查看下方依据。`):
+        t(`All ${n} tasks are routine checks. Start with “${first.title}” and confirm the scope of the wording.`,`本次 ${n} 项任务均为常规复核。可从「${first.title}」开始，确认条款适用范围。`))
+    }
     if(first)add(root,'p',first.rank===1?
       t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
       first.rank===2?t('Resolve the evidence gaps below before deciding which controls need changes.','建议先补齐下列证据，再决定哪些配置或流程需要调整。'):
-      t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),'leadAction')
+      t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),print?'leadAction':'leadAction printGuidance')
     const counts=add(root,'div',null,'rankCounts')
     ranks.forEach((name,i)=>{
       const cell=add(counts,'div')
@@ -2293,6 +2329,8 @@ function render() {
   el('web').setAttribute('aria-pressed',String(!pdfMode))
   el('doc').setAttribute('aria-pressed',String(pdfMode))
   document.documentElement.lang = t('en','zh-CN')
+  document.querySelectorAll('#lang button').forEach(button=>
+    button.setAttribute('aria-pressed',String(button.dataset.language===t('en','zh'))))
   const resultMode = current && !editing
   feedbackPanel(!!resultMode)
   onboarding(busy || !!resultMode)
@@ -2310,7 +2348,7 @@ function render() {
     feedback:t('Report a problem on GitHub · Remove private data first ↗','在 GitHub 反馈问题 · 请先移除个人信息 ↗'),
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
-    lang:t('中文','English'), title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私审计'),
+    title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私审计'),
     intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Isolated visits · No consent clicks · Local analysis','独立访问 · 不点击同意 · 本地分析')) +
       (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
@@ -2447,8 +2485,9 @@ function render() {
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
+  explain(detail,pdfMode?t(`Extracted ${p.text.length} characters from a ${p.pages}-page PDF. Check for missing text and tables against the original.`,`从 ${p.pages} 页 PDF 中提取了 ${p.text.length} 个字符。请对照原件检查缺失的文字和表格。`):comparisonSummary(d))
   anchor(detail,'evidence',t('Overview','概览'))
-  if (!pdfMode && !p.text) add(detail,'p',t('No usable policy text. Check the policy URL before interpreting these counts.','未取得有效政策正文，请先核对政策网址再解读统计。'),'alert')
+  if (!pdfMode && !p.text) add(detail,'p',t('Check the policy URL before interpreting these counts.','请先核对政策网址再解读统计。'),'alert')
   if (pdfMode) {
     if (p.truncated) add(detail,'strong',t('Only the first 50,000 characters are analysed.','仅分析前 5 万字符。'),'alert')
     if (p.empty_pages.length) add(detail,'p',t('Pages without text: ','未读取到文字的页码：')+p.empty_pages.join(', '),'alert')
@@ -2529,6 +2568,8 @@ function render() {
   const panel = block(t('Third-party services','第三方服务'),
     (d.demo?t('Simulated locally. ','模拟请求，均由本地响应。'):'') +
     t('Exact host matches suggest typical uses. They do not establish delivery, tracking, data contents or destination country.',d.services.limits))
+  const named=hosts.filter(h=>h.service).length
+  explain(panel,hosts.length?t(`Provider clues were found for ${named} of ${hosts.length} cross-site hosts. Check each host against the site's vendor list.`,`本页尝试访问 ${hosts.length} 个跨站主机，其中 ${named} 个匹配到服务商线索。请对照网站供应商清单逐一核实。`):t('No cross-site hosts were observed on this visit. Other pages or choices may load different services.','本次访问未观测到跨站主机。其他页面或不同同意状态下可能加载不同服务。'))
   anchor(panel,'services',t('Services','第三方服务'))
   for (const h of hosts) {
     const row = add(panel,'div',null,'service')
@@ -2539,26 +2580,40 @@ function render() {
     }).join(', '))
     if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
   }
-  block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
+  const requests=block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
+  const attempts=d.third_party_attempts.reduce((sum,x)=>sum+x.count,0)
+  explain(requests,t(`This page attempted ${attempts} cross-site requests, grouped below by host and resource type. An attempt does not prove data was received.`,`本页共尝试发起 ${attempts} 次跨站请求，下面按主机和资源类型合并显示。发起请求不代表对方已收到数据。`))
   const cookiePanel=block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
     purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
+  const cross=d.cookies.filter(c=>c.cross_site).length
+  explain(cookiePanel,d.cookies.length?t(`The browser held ${d.cookies.length} cookies at capture time, including ${cross} cross-site. Verify their purpose with the site owner.`,`采集时浏览器中有 ${d.cookies.length} 项 Cookie，其中 ${cross} 项属于跨站域名。请向网站负责人核实实际用途。`):t('The snapshot was empty. Cookies may appear after interaction or expire before capture.','采集时未发现 Cookie。它们可能在交互后才写入，也可能在采集前已过期。'))
   anchor(cookiePanel,'cookieSnapshot',t('Cookies','Cookie 快照'))
   }
   if (p.text) {
     const counts = Object.entries(p.matched_lines).map(([k,n])=>label(k)+' · '+n)
-    block(t('Matching lines · Rules ','命中行数 · 规则 ')+p.rules_version,counts.join('\n')+'\n\n'+
+    const matches=block(t('Matching lines · Rules ','命中行数 · 规则 ')+p.rules_version,counts.join('\n')+'\n\n'+
       t('Up to five excerpts per topic. No match does not prove omission. Negative statements may match.','每项最多展示 5 条。未匹配不代表政策未披露。命中可能包含否定句。'))
-    if (p.matched_lines['数据保留']) block(t('Retention review','数据保留 · 待核实'),t('Check the data type, retention period and start date. Browser evidence cannot verify server storage.','请确认数据类型、期限和起算点。浏览器无法验证服务器实际保存了多久。'))
+    const topics=Object.values(p.matched_lines).filter(n=>n>0).length
+    explain(matches,t(`Of ${counts.length} keyword rules, ${topics} matched. Counts refer to lines of text, not separate findings.`,`本组 ${counts.length} 条关键词规则中有 ${topics} 条命中。下方数字是命中的原文行数，不代表问题数量。`))
+    if (p.matched_lines['数据保留']) {
+      const retention=block(t('Retention review','数据保留 · 待核实'),t('Check the data type, retention period and start date. Browser evidence cannot verify server storage.','请确认数据类型、期限和起算点。浏览器无法验证服务器实际保存了多久。'))
+      explain(retention,t('The policy mentions retention. Check whether it specifies when each type of data will be deleted.', '原文提到了数据保留。请核对政策是否说明各类数据何时删除。'))
+    }
   }
   block(t('Policy excerpts · ','政策摘录 · ')+label(p.status),[p.source,...(p.excerpts||[]).map(x=>
     locationOf(x.line)+' ['+label(x.topic)+'] '+x.quote)].filter(Boolean).join('\n')||t('No source available','没有可用来源'))
+  const quotes=p.excerpts?.length||0
+  explain(report.lastElementChild,quotes?t(`Selected excerpts: ${quotes}. Follow the line references to check conditions and exceptions in context.`,`共选取 ${quotes} 条摘录。可按行号回到原文，核对适用条件和例外情况。`):t('No excerpts were selected. Check the original source manually.','本次未选出摘录，请人工查阅原始政策。'))
   anchor(report.lastElementChild,'quotes',t('Excerpts','政策摘录'))
   if (p.sha256) block(t('Text digest · SHA-256','证据索引 · SHA-256'),p.sha256+'\n'+
     t('Rules / Services / Comparison: ','规则 / 服务目录 / 对照：')+[p.rules_version,d.services.version,d.comparison.version].join(' / '))
+  if(p.sha256) explain(report.lastElementChild,t('Compare this fingerprint across visits to see whether the extracted text changed. Even formatting can affect it.','用这个指纹比对历次提取的正文是否相同。排版变化也可能改变指纹。'))
   block(t('Manual review','人工复核'),notice?scopeText(d):pdfMode?t('Document text only. No website activity was observed.',d.limits):t('Check the provider and purpose against the original wording. One visit cannot establish absence. Requests may fail or be blocked. No legal conclusion is drawn.',[...d.review,d.limits].join('\n')))
+  explain(report.lastElementChild,t('Use these limits to decide which evidence to collect before closing the review.','结案前，请根据以下观测限制确认还需要补充哪些证据。'))
   const legal = d.legal_review
   if (legal.groups.length) block(t('Jurisdiction review · ','法域复核 · ')+legal.version,
     t('Confirm applicability first. Cross-site requests do not establish international transfers. Keywords do not establish compliance or violations.',legal.scope),'law')
+  if (legal.groups.length) explain(report.lastElementChild,t(`Review checklists: ${legal.groups.length}. Use the questions below to guide a manual assessment.`,`下方有 ${legal.groups.length} 份法域清单，供人工复核适用条款时参考。`))
   if (legal.groups.length) anchor(report.lastElementChild,'legal',t('Checklists','法域清单'))
   for (const g of legal.groups) {
     const lines = g.checks.map(c=>{
@@ -2567,10 +2622,14 @@ function render() {
       return [label(c.topic),article,label(c.status)].join(' · ')+(nums.length && pdfMode?' ('+nums.map(locationOf).join(', ')+')':nums.length?t(' (lines '+nums.join(', ')+')','（第 '+nums.join('、')+' 行）'):'')+
         '\n'+t(questions[g.code][c.topic],c.question)
     })
-    source(block(labels[g.code],lines.join('\n\n')),g.source,t('Official text','查阅官方原文'))
+    const checklist=block(labels[g.code],lines.join('\n\n'))
+    const cited=g.checks.filter(c=>c.excerpt_indices.length).length
+    explain(checklist,t(`${cited} of ${g.checks.length} checks link to excerpts. A reference alone cannot confirm compliance.`,`共 ${g.checks.length} 项核查，其中 ${cited} 项有关联摘录。仅凭摘录无法判断是否合规。`))
+    source(checklist,g.source,t('Official text','查阅官方原文'))
   }
   if (p.text) {
     const raw=block(t('Original policy text','候选正文')+(p.truncated?t(' (truncated)','（已截断）'):''),null,'raw')
+    explain(raw,t('Search the extracted text by keyword and check the cited lines. The original language is preserved when you switch the interface.','可按关键词查找提取的正文，并按行号核对证据。切换界面语言时，原文保留原始语言。'))
     anchor(raw,'original',t('Source text','政策原文'))
     const search=add(raw,'input')
     search.type='search'
@@ -2902,12 +2961,16 @@ async function vaultView(){
   }
 }
 
-el('lang').onclick = () => {
-  en = !en
-  localStorage.setItem('language',t('en','zh'))
-  vaultView()
-  render()
-}
+document.querySelectorAll('#lang button').forEach(button=>{
+  button.onclick=()=>{
+    const next=button.dataset.language
+    if (next===t('en','zh')) return
+    en = next==='en'
+    try { localStorage.setItem('language',next) } catch {}
+    vaultView()
+    render()
+  }
+})
 vaultView()
 render()
 projectAPI().then(data=>{

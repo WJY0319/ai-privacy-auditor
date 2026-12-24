@@ -72,7 +72,7 @@ class ClientFlow(unittest.TestCase):
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         for language in ("en", "zh"):
             if language == "zh":
-                page.click("#lang")
+                page.click("#lang button[aria-pressed=false]")
             with page.expect_popup() as opened:
                 page.click("#clientPDF")
             preview = opened.value

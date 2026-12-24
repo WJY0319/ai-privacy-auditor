@@ -56,10 +56,13 @@ footer small{max-width:710px;font-weight:400}
 [hidden]{display:none!important}
 @media(max-width:680px){
 .wrap{padding-inline:15px}.grid{grid-template-columns:1fr}.nav button{display:block;text-align:center;padding:10px 3px}.nav b{display:block;width:max-content;margin:0 auto 5px}.states button{padding:9px 4px;text-align:center;font-size:12px}.states{gap:4px}.states strong{font-size:23px}header .wrap{gap:9px}main{padding-block:22px}.card{padding:15px}blockquote{font-size:20px}button,a{padding:9px 11px}.nav{margin-top:17px}.row>label{max-width:100%}}
+#language{display:inline-flex;gap:3px}
+#language button{padding:8px 11px}
+#language button[aria-pressed=true]{background:#dcf5ed;color:#124a40}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="brand"><svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true"><path d="M14 2 26 6V15Q26 24 14 30Q2 24 2 15V6Z" stroke="#a2e7c6" stroke-width="2.5"/><path d="m8 15 4 4 8-8" stroke="#a2e7c6" stroke-width="2.5"/></svg> AI Privacy Auditor</div><div class="buttons"><button id="language"></button><a id="download" href="https://github.com/WJY0319/ai-privacy-auditor/releases/latest" target="_blank" rel="noopener noreferrer"></a></div></div></header>
+<header><div class="wrap"><div class="brand"><svg width="28" height="32" viewBox="0 0 28 32" fill="none" aria-hidden="true"><path d="M14 2 26 6V15Q26 24 14 30Q2 24 2 15V6Z" stroke="#a2e7c6" stroke-width="2.5"/><path d="m8 15 4 4 8-8" stroke="#a2e7c6" stroke-width="2.5"/></svg> AI Privacy Auditor</div><div class="buttons"><span id="language" role="group" aria-label="Language / 语言"><button type="button" lang="en" data-language="en">English</button><button type="button" lang="zh-CN" data-language="zh">中文</button></span><a id="download" href="https://github.com/WJY0319/ai-privacy-auditor/releases/latest" target="_blank" rel="noopener noreferrer"></a></div></div></header>
 <div class="wrap"><main>
 <div class="row"><div><div id="badge" class="kicker"></div><h1 id="name"></h1></div><label><small id="pick"></small><select id="industry"></select></label></div>
 <p id="intro"></p>
@@ -70,7 +73,14 @@ footer small{max-width:710px;font-weight:400}
 <script>
 'use strict'
 const $ = id => document.getElementById(id)
-let zh = navigator.language.startsWith('zh'), step = 0, state = 0, decision = null
+function preferredLanguage() {
+  try {
+    const saved=localStorage.getItem('language')
+    if (saved==='en'||saved==='zh') return saved
+  } catch {}
+  return navigator.language.toLowerCase().startsWith('zh')?'zh':'en'
+}
+let zh = preferredLanguage()==='zh', step = 0, state = 0, decision = null
 const t = (a,b) => zh ? b : a
 // Each count is the number of distinct names or hosts in one fictional snapshot.
 const examples = [
@@ -118,7 +128,8 @@ function render(){
  const words=pair=>t(...pair)
  const clause=i=>t('We keep '+ex.data[0]+' for '+ex.days[i]+' days.','我们将'+ex.data[1]+'保留 '+ex.days[i]+' 天。')
  document.documentElement.lang=t('en','zh-CN')
- $('language').textContent=t('中文','English')
+ document.querySelectorAll('#language button').forEach(button=>
+    button.setAttribute('aria-pressed',String(button.dataset.language===t('en','zh'))))
  $('download').textContent=t('Get desktop app ↗','下载桌面版 ↗')
  $('badge').textContent=t('Interactive demo · Fictional data','交互示例 · 虚构数据')
  $('name').textContent=ex.name
@@ -191,7 +202,15 @@ function render(){
 examples.forEach(()=>node($('industry'),'option',''))
 $('industry').selectedIndex=0
 $('industry').onchange=reset
-$('language').onclick=()=>{zh=!zh;render()}
+document.querySelectorAll('#language button').forEach(button=>{
+  button.onclick=()=>{
+    const next=button.dataset.language
+    if (next===t('en','zh')) return
+    zh = next==='zh'
+    try { localStorage.setItem('language',next) } catch {}
+    render()
+  }
+})
 $('reset').onclick=()=>{reset();$('industry').focus()}
 render()
 </script>
