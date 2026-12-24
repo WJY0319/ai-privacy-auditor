@@ -2266,6 +2266,7 @@ function clientReport(d,locationOf,actions,anchor){
   clientFields.set(d,fields)
   const names={client:t('Client','客户名称'),project:t('Project','项目名称'),author:t('Prepared by','编制人或机构'),reference:t('Reference','报告编号')}
   const panel=add(report,'details',null,'clientPanel')
+  actions.after(panel)
   panel.open=!!fields.open
   panel.ontoggle=()=>{fields.open=panel.open}
   add(panel,'summary',t('Client details & PDF options','客户信息与 PDF 设置'))
@@ -2331,13 +2332,13 @@ function clientReport(d,locationOf,actions,anchor){
       })
       add(root,'p',legend,'rankLegend')
     }else{
-      add(root,'h2',t('Review instructions and evidence','核查步骤与证据'))
+      add(root,'h2',t('What to request and who to ask','向谁核实、索取什么材料'))
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
       add(root,'p',legend,'rankLegend')
     }
     if(!tasks.length)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
     else{
-      add(root,'h3',t('First actions','建议先做'))
+      if(print)add(root,'h3',t('First actions','建议先做'))
       for(const [i,x] of print?tasks.slice(0,3).entries():site.highlights){
         const line=add(root,'div',null,'firstTask')
         const promptRow=!print&&taskRow(d,x.key)
@@ -2430,6 +2431,15 @@ function clientReport(d,locationOf,actions,anchor){
   btn.id='clientPrint'
   btn.onclick=printClient
   add(panel,'button',t('Print client report','打印客户报告')).onclick=printClient
+  if(tasks.length)anchor(list,'taskList',t('Tasks and retests','任务与复测'))
+  const indices=new Map(tasks.map((x,i)=>[x.key,i]))
+  function linkTask(box,key){
+    const i=indices.get(key)
+    if(i===undefined)return
+    const button=add(box,'button',t('Open task ','查看任务 ')+taskId(i)+' ↗','taskJump')
+    button.onclick=()=>openTask(i)
+  }
+  return {plan:summary,linkTask}
 }
 
 // Build only from fixed choices. Never pass a report or user-entered text here.
@@ -2504,6 +2514,81 @@ function feedbackPanel(visible) {
   }
 }
 
+// A single document keeps citations, drafts and filters alive while moving between roles.
+let readingStops=[]
+function markReadingPosition(){
+  if(!readingStops.length)return
+  const current=readingStops.filter(({target})=>target.getBoundingClientRect().top<=96).at(-1)||readingStops[0]
+  for(const stop of readingStops){
+    stop.link.classList.toggle('active',stop===current)
+    if(stop===current)stop.link.setAttribute('aria-current','location')
+    else stop.link.removeAttribute('aria-current')
+  }
+}
+window.addEventListener('scroll',markReadingPosition,{passive:true})
+window.addEventListener('resize',markReadingPosition)
+
+function recordBlock(title,lines){
+  const panel=block(title,lines.length?null:'')
+  if(lines.length){
+    const pre=add(panel,'pre')
+    lines.forEach((text,i)=>{
+      if(i)pre.append('\n')
+      add(pre,'span',text).tabIndex=-1
+    })
+  }
+  return panel
+}
+function readingGuide(nav,entries,d,metrics,plan){
+  const textOnly=d.mode==='notice'||d.mode==='pdf'
+  const levels=[
+    ['decision',t('Decision brief','决策摘要')],
+    ['findings',t('Key findings','重点发现'),
+      textOnly?t('Check the wording and any gaps in the source.','核对政策表述，找出原文缺失或需要澄清的地方。'):
+      d.pages?t('Compare the main page with its policy. The brief and action plan cover all selected pages.','这里对照主页面与政策。决策摘要和整改计划覆盖全部所选页面。'):
+      t('Compare what the browser observed with the policy and identify what still needs checking.','对照浏览器观测和政策原文，找出还需核实的事项。')],
+    ['actionPlan',t('Action plan','整改计划'),
+      t('Identify the owner, request evidence and track a retest. Priorities reflect the original review.','确认负责人、索取材料并安排复测。优先级以本次审计的证据为准。')],
+    ['technical',t('Technical evidence','技术证据'),
+      textOnly?t('Check the extracted text, references and review limits.','核对提取的原文、引用位置和复核限制。'):
+      t('Inspect the underlying records and check the source before sharing conclusions.','核对原始记录和政策出处，再对外说明结果。')]
+  ]
+  nav.setAttribute('aria-label',t('Report sections','报告目录'))
+  nav.tabIndex=-1
+  for(const [i,[id,name,description]] of levels.entries()){
+    const number='0'+(i+1)
+    const target=i?add(report,'div',null,'layerTitle transient'):el('decision')
+    target.id=id
+    target.tabIndex=-1
+    if(i){
+      if(i===1)metrics.before(target)
+      if(i===2)plan.before(target)
+      if(i===3)plan.after(target)
+      add(target,'span',number)
+      add(target,'h2',name)
+      add(target,'p',description)
+      const back=add(target,'a',t('Contents ↑','目录 ↑'),'toContents')
+      back.href='#jump'
+      const shortcuts=add(target,'div',null,'layerLinks')
+      const links=i===1?['evidence','brief','siteBrief']:i===2?['taskList']:
+        ['pageEvidence','services','requests','cookieSnapshot','quotes','digest','manualReview','legal','original']
+      for(const key of links){
+        if(!entries.has(key))continue
+        const dest=el(key)
+        dest.tabIndex=-1
+        const shortcut=add(shortcuts,'a',entries.get(key))
+        shortcut.href='#'+key
+        if(key==='taskList')shortcut.onclick=()=>{dest.open=true}
+      }
+    }
+    const link=add(nav,'a',name,'levelLink')
+    link.dataset.number=number
+    link.href='#'+id
+    readingStops.push({target,link})
+  }
+  markReadingPosition()
+}
+
 function render() {
   archiveView()
   settings()
@@ -2519,7 +2604,10 @@ function render() {
   el('edit').disabled = busy
   el('guide').hidden = !!resultMode || busy
   el('guide').replaceChildren()
+  readingStops=[]
   el('jump').replaceChildren()
+  el('jump').removeAttribute('aria-label')
+  el('jump').removeAttribute('tabindex')
   const labels = {
     edit:resultMode?t('+  New review','＋  新建审计'):current?t('← Back to report','← 返回报告'):t('+  New review','＋  新建审计'),
     where:resultMode?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计'),
@@ -2652,18 +2740,12 @@ function render() {
   }
   reportGuide(!notice&&!pdfMode)
   const nav = el('jump')
-  function anchor(section,id,name) {
+  const entries=new Map()
+  function anchor(section,id,name){
     section.id=id
-    const link=add(nav,'a',name)
-    link.href='#'+id
-    link.onclick=()=>{
-      nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link))
-    }
+    entries.set(id,name)
   }
-  clientReport(d,locationOf,actions,anchor)
-  renderPages(d,anchor)
-  siteBrief(d,anchor)
-  brief(d,locationOf,anchor)
+  const {plan,linkTask}=clientReport(d,locationOf,actions,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
@@ -2675,7 +2757,7 @@ function render() {
     [t('Cannot verify','无法验证'),t('Some facts require internal records. A browser cannot show whether a company deleted old backups.','有些事实要靠内部记录核实。例如浏览器无法显示企业是否删除了过期备份。')],
     [t('R1 and C1','R1 与 C1'),t('R1 refers to the first group of requests. C1 refers to the first cookie in the snapshot. Numbers are references, not scores.','R1 指第一组请求，C1 指快照里的第一项 Cookie。编号用于查找记录，不表示严重程度。')]
   ])
-  anchor(detail,'evidence',t('Overview','概览'))
+  anchor(detail,'evidence',pdfMode?t('Document coverage','文档覆盖范围'):t('Compare evidence','证据对照'))
   if (!pdfMode && !p.text) add(detail,'p',t('Check the policy URL before interpreting these counts.','请先核对政策网址再解读统计。'),'alert')
   if (pdfMode) {
     if (p.truncated) add(detail,'strong',t('Only the first 50,000 characters are analysed.','仅分析前 5 万字符。'),'alert')
@@ -2714,11 +2796,11 @@ function render() {
       item.requests ? item.observed+' · '+item.requests.map(i=>'R'+(i+1)).join(', ') :
       t('Browser evidence cannot verify server-side retention.',item.observed)
     add(box,'p',observed)
-    if (item.status==='所分析文本未匹配') add(box,'p',t('The search did not find matching wording. The policy may describe the same thing in other words.','搜索时没有找到对应说法，政策可能使用了其他措辞。'),'plainStatus transient')
     if (item.status==='服务未识别') add(box,'p',t('The address did not match a known service in the local directory. Its purpose is still unknown.','本地服务目录未匹配到这个地址，目前还不知道它的用途。'),'plainStatus transient')
     if(evidenceBasis(item))add(box,'small',evidenceBasis(item),'basis')
     add(box,'p',guidance(item),'why')
     const toggle=add(box,'button',null,'toggle')
+    linkTask(box,'row:'+box.dataset.row)
     const extra=add(box,'div',null,'extra')
     showPrompt(extra,item)
     extra.id='proof-'+index
@@ -2736,7 +2818,21 @@ function render() {
       const req=d.third_party_attempts[i]
       add(extra,'p','R'+(i+1)+' · '+req.host+' · '+req.type+' × '+req.count)
     }
-    for (const i of item.cookies||[]) add(extra,'p',d.cookies[i].name+' @ '+d.cookies[i].domain)
+    for (const i of item.cookies||[]) add(extra,'p','C'+(i+1)+' · '+d.cookies[i].name+' @ '+d.cookies[i].domain)
+    if(item.requests?.length||item.cookies?.length){
+      const cookies=!!item.cookies?.length
+      const records=cookies?item.cookies:item.requests
+      const locate=add(extra,'button',cookies?t('Show cookie settings ↗','查看 Cookie 设置 ↗'):t('Locate request records ↗','定位请求记录 ↗'),'recordJump')
+      locate.onclick=()=>{
+        const panel=el(cookies?'cookieSnapshot':'requests')
+        report.querySelectorAll('.recordMatch').forEach(node=>node.classList.remove('recordMatch'))
+        const lines=panel.querySelectorAll('pre span')
+        for(const i of records)lines[i]?.classList.add('recordMatch')
+        const target=lines[records[0]]||panel
+        target.focus({preventScroll:true})
+        target.scrollIntoView({block:'center'})
+      }
+    }
     for (const c of item.citations) {
       const kind = {
         denial:t('Direct denial','直接否定'), conditional:t('Possible condition','可能有条件'),
@@ -2755,6 +2851,10 @@ function render() {
     }
   })
   applyFilter(activeFilter)
+  brief(d,locationOf,anchor)
+  siteBrief(d,anchor)
+  report.append(plan)
+  renderPages(d,anchor)
   if (!pdfMode&&!notice) {
   const hosts = d.services.hosts
   const panel = block(t('Third-party services','第三方服务'),
@@ -2777,15 +2877,16 @@ function render() {
     }).join(', '))
     if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
   }
-  const requests=block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
+  const requests=recordBlock(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count))
+  anchor(requests,'requests',t('Requests','跨站请求'))
   const attempts=d.third_party_attempts.reduce((sum,x)=>sum+x.count,0)
   explain(requests,t(`This page attempted ${attempts} cross-site requests, grouped below by host and resource type. An attempt does not prove data was received.`,`本页共尝试发起 ${attempts} 次跨站请求，下面按主机和资源类型合并显示。发起请求不代表对方已收到数据。`))
   termGuide(requests,'requests',t('How to read a request record','如何读懂一条请求记录'),[
     ['image / script',t('The page asked for an image or code. A line ending in × 3 groups three attempts of that type at the same address.','网页尝试获取图片或程序代码。行尾的 × 3 表示向同一地址发起了三次同类请求。')],
     ['fetch / xhr',t('The page tried to exchange information with a server. These labels alone do not reveal the contents or destination country.','网页尝试与服务器交换信息。仅凭这些标签无法确定内容或接收方所在国家。')]
   ])
-  const cookiePanel=block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
-    purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
+  const cookiePanel=recordBlock(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map((x,i)=>'C'+(i+1)+' · '+x.name+' @ '+x.domain+' · '+
+    purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite))
   const cross=d.cookies.filter(c=>c.cross_site).length
   explain(cookiePanel,d.cookies.length?t(`The browser held ${d.cookies.length} cookies at capture time, including ${cross} cross-site. Verify their purpose with the site owner.`,`采集时浏览器中有 ${d.cookies.length} 项 Cookie，其中 ${cross} 项属于跨站域名。请向网站负责人核实实际用途。`):t('The snapshot was empty. Cookies may appear after interaction or expire before capture.','采集时未发现 Cookie。它们可能在交互后才写入，也可能在采集前已过期。'))
   termGuide(cookiePanel,'cookies',t('What do the cookie settings mean?','Cookie 后面的设置是什么意思？'),[
@@ -2814,8 +2915,10 @@ function render() {
   anchor(report.lastElementChild,'quotes',t('Excerpts','政策摘录'))
   if (p.sha256) block(t('Text digest · SHA-256','证据索引 · SHA-256'),p.sha256+'\n'+
     t('Rules / Services / Comparison: ','规则 / 服务目录 / 对照：')+[p.rules_version,d.services.version,d.comparison.version].join(' / '))
+  if(p.sha256) anchor(report.lastElementChild,'digest',t('Text fingerprint','正文指纹'))
   if(p.sha256) explain(report.lastElementChild,t('SHA-256 gives the extracted text a fingerprint. If it changes, compare the wording and formatting. It cannot verify who published the policy.','SHA-256 是为提取的文字生成的指纹。指纹变化时，请对比原文和排版。它无法证明政策由谁发布。'))
   block(t('Manual review','人工复核'),notice?scopeText(d):pdfMode?t('Document text only. No website activity was observed.',d.limits):t('Check the provider and purpose against the original wording. One visit cannot establish absence. Requests may fail or be blocked. No legal conclusion is drawn.',[...d.review,d.limits].join('\n')))
+  anchor(report.lastElementChild,'manualReview',t('Review limits','复核限制'))
   explain(report.lastElementChild,t('Use these limits to decide which evidence to collect before closing the review.','结案前，请根据以下观测限制确认还需要补充哪些证据。'))
   const legal = d.legal_review
   if (legal.groups.length) block(t('Jurisdiction review · ','法域复核 · ')+legal.version,
@@ -2864,6 +2967,7 @@ function render() {
     }
     add(raw,'button',t('Back to findings','返回证据对照'),'back').onclick=()=>detail.scrollIntoView()
   }
+  readingGuide(nav,entries,d,metrics,plan)
 }
 function modelButton(box,topic,quote) {
   const button = add(box,'button',t('Review only this quote with the local model','仅将本句交给本机模型复核'))

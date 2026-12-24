@@ -177,6 +177,28 @@ class Interface(unittest.TestCase):
                         page.screenshot(path='docs/start.png')
                     page.locator('#tryDemo').click()
                     page.locator('.finding').first.wait_for(timeout=55000)
+                    self.assertEqual(page.locator('#jump .levelLink').all_text_contents(),
+                                     ['Decision brief', 'Key findings', 'Action plan', 'Technical evidence'])
+                    self.assertEqual(page.evaluate('''Array.from(document.querySelectorAll(
+                      '#decision,#findings,#evidence,#actionPlan,.executive,#technical,#services,#original'
+                    ),x=>x.id||x.className)'''),
+                        ['decision','findings','evidence','actionPlan','executive','technical','services','original'])
+                    page.click('#jump a[href="#findings"]')
+                    page.locator('#jump a[href="#findings"][aria-current=location]').wait_for()
+                    finding=page.locator('.finding').first
+                    task_code=finding.locator('.taskJump').inner_text().split()[2]
+                    finding.locator('.taskJump').click()
+                    self.assertTrue(page.inner_text('.caseItem:focus').startswith(task_code))
+                    page.click('#taskList summary')
+                    page.click('#jump a[href="#technical"]')
+                    page.click('#technical a[href="#requests"]')
+                    self.assertEqual(page.evaluate('document.activeElement.id'),'requests')
+                    for panel,code in [('requests','R1'),('cookieSnapshot','C1')]:
+                        box=page.locator('.finding').filter(has_text=code+' · ').first
+                        box.locator('.toggle').click()
+                        box.locator('.recordJump').click()
+                        self.assertTrue(page.inner_text('#'+panel+' .recordMatch:focus').startswith(code))
+                        box.locator('.toggle').click()
                     self.assertIn('need review', page.inner_text('#evidence .sectionSummary'))
                     self.assertEqual(page.locator('.termGuide').count(), 5)
                     page.click('[data-guide=overview] summary')
@@ -393,6 +415,9 @@ class Interface(unittest.TestCase):
                     page.locator('#file').set_input_files(dict(name='private.pdf', mimeType='application/pdf', buffer=pdf))
                     page.locator('#start').click()
                     page.locator('#quotes').wait_for()
+                    self.assertEqual(page.locator('#jump .levelLink').all_text_contents(),
+                                     ['决策摘要','重点发现','整改计划','技术证据'])
+                    self.assertEqual(page.locator('#technical a[href="#requests"]').count(),0)
                     self.assertIn('未访问网站', page.inner_text('#decision'))
                     self.assertNotIn('跨站主机', page.inner_text('#decision'))
                     self.assertIn('第 2 页', page.locator('#quotes').inner_text())

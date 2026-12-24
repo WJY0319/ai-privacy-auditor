@@ -8,6 +8,8 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 Choose **English** or **中文** at the top of the workspace. Your browser remembers the choice when local storage is available. Switching languages preserves the original evidence and does not repeat the visit. Section summaries explain the observations and suggest what to check next. A host may receive multiple request attempts, and a cookie snapshot only describes the moment it was taken.
 
+The report has four linked sections. **Decision brief** gives the scope and priorities. **Key findings** compares observations with policy wording. Use **Open task** beside a finding to reach its original number in **Action plan**. Expand the evidence to locate the matching request or cookie in **Technical evidence**. For text-only reviews, use the policy excerpts and source lines instead.
+
 Start with the **One-minute brief** under the site or document title. Check the scope and any missing evidence before assigning work. P1, P2 and P3 count tasks at the time of the audit, including tasks later resolved. The brief highlights up to three items. Within a priority, missing sources, policy differences, unknown providers and unverifiable claims come first. Similar observations across pages can share a highlight. Select **Evidence** to open the original task by number, or **All review tasks** to clear task filters and see the full list. Suggested teams are not automatically assigned.
 
 Open **How to read the numbers and priorities** below the counters. The first actions identify whom to ask and which records to request for each browser observation. Select **Evidence** to check the original references and record follow-up work. Expand the questions beside the service, request and cookie sections for definitions. These reading aids stay in the workspace and do not change exported evidence.
@@ -174,6 +176,8 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 [反馈问题或改进建议](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose)，请使用虚构示例。
 
 自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](validation-v0.9.md)。
+
+报告目录分为四层。**决策摘要** 说明范围和优先级。**重点发现** 对照观测与政策，点击「查看任务」即可按原编号进入 **整改计划**。展开证据可直接定位 **技术证据** 里的请求或 Cookie 记录。仅复核文档时，可按摘录和行号查找政策原文。
 
 先看网站或文档标题下的 **一分钟决策摘要**，核对检查范围和证据缺口，再安排工作。P1、P2、P3 统计审计当时生成的任务，包含后来已解决的事项。摘要最多列出三项，同级优先展示来源缺失、政策差异、服务商未知和无法验证的事项。多个页面的相似观测可合并展示。点击 **查看依据** 可按原编号定位，点击 **全部核查任务** 会清除任务筛选并展示完整清单。建议负责人仅供参考，系统不会自动派单。
 
