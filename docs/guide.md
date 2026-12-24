@@ -40,13 +40,21 @@ Open a website or PDF review, expand **Client details & PDF options**, and optio
 
 The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
 
-**Executive summary only** omits the evidence appendix. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
+The cover combines client details with a decision summary. The coloured bar shows the share of tasks at each priority. Suggested teams are routing hints. A full report adds a printable worksheet with item IDs, space for an owner, a due date and a retest reference. Fill in the blank cells on paper or with a PDF annotation tool. Changes to that sheet do not update the application.
+
+The separate client portfolio compares potential discrepancies only across eligible pairs of visits. Completion uses manually resolved tasks divided by all tracked tasks. The follow-up sheet omits resolved entries and includes untracked findings for review. Confirm which items warrant action before assigning work. IDs such as A01 are local to each export.
+
+**Executive summary only** omits the evidence appendix and worksheet. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
 
 在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
 
 管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
 
-勾选 **仅管理层摘要** 可省略证据附录。完整版可能包含主机名、Cookie 名称、原文摘录、行号和原始 PDF 页码，分享前请检查。客户字段只用于当前标签页的本份报告，不写入历史、JSON 或模型请求。客户报告不包含 AI 建议，免费使用，无需模型或 API 密钥。
+封面整合客户信息和管理层摘要。彩色条形图表示各优先级的任务占比。建议责任团队仅供分工参考。完整版附有可打印的跟进清单，可按事项编号填写负责人、截止日期及复测证据。可手写或使用 PDF 批注工具填写，批注不会同步回应用。
+
+客户综合报告仅比较符合条件的两次观测。完成率按已登记任务中人工标记解决的比例计算。跟进清单排除已解决事项，也列出尚未登记、需要确认是否跟进的发现。A01 等编号仅在当前导出文件内使用。
+
+勾选 **仅管理层摘要** 可省略证据附录和跟进清单。完整版可能包含主机名、Cookie 名称、原文摘录、行号和原始 PDF 页码，分享前请检查。客户字段只用于当前标签页的本份报告，不写入历史、JSON 或模型请求。客户报告不包含 AI 建议，免费使用，无需模型或 API 密钥。
 
 ## v2.6 · Verification checklist / 核查清单
 

@@ -1190,6 +1190,73 @@ function control(topic){
   const [au,eu,action]=rows[topic]||rows['共享']
   return {refs:'APP '+au+'   ·   GDPR Art. '+eu,action}
 }
+// These components contain only report data. Draft notes and assignee names stay local.
+function coverBand(root,version,kind,title,subject){
+  const cover=add(root,'div',null,'coverBand')
+  const line=add(cover,'div',null,'coverLine')
+  add(line,'strong','AI PRIVACY AUDITOR   /   '+version)
+  add(line,'span',kind)
+  add(cover,'h1',title)
+  add(cover,'p',subject)
+}
+function printBar(root,values,total){
+  const track=add(root,'div',null,'barTrack')
+  track.setAttribute('aria-hidden','true')
+  if(total>0)values.forEach((value,i)=>{
+    const part=add(track,'i')
+    if(values.length>1)part.dataset.rank=i+1
+    part.style.width=100*value/total+'%'
+  })
+}
+function followUpSheet(root,items){
+  const open=items.map((x,i)=>({x,i})).filter(({x})=>x.state!=='resolved')
+  if(!open.length)return
+  const sheet=add(root,'div',null,'followUp')
+  if(open.length<=14)sheet.style.breakInside='avoid'
+  add(sheet,'h2',t('Follow-up checklist','整改跟进清单'))
+  add(sheet,'p',t('Agree an owner and due date for each item that needs action. Record the retest date and evidence reference before closing it.',
+    '请为需要跟进的事项确认负责人和截止日期。关闭任务前，请记录复测日期及证据编号。'))
+  const table=add(sheet,'table')
+  const header=add(add(table,'thead'),'tr')
+  for(const title of [t('Item','核查事项'),t('Owner','负责人'),t('Due date','截止日期'),t('Retest / evidence','复测日期及证据编号')]){
+    add(header,'th',title).scope='col'
+  }
+  const body=add(table,'tbody')
+  for(const {x,i} of open){
+    const tr=add(body,'tr')
+    const topic=x.topic==='政策覆盖'?t('Policy coverage','政策覆盖'):x.topic?label(x.topic):x.title
+    const page=x.topic&&x.title?.match(/^E0[0-9]+ · /)?.[0]||''
+    add(tr,'th','A'+String(i+1).padStart(2,'0')+'   '+page+topic).scope='row'
+    add(tr,'td')
+    add(tr,'td',x.due||'')
+    add(tr,'td',x.retest?'#'+x.retest.slice(0,16):'')
+  }
+  add(sheet,'small',t('Use the item number to find the corresponding evidence in this report. A retest link alone does not confirm resolution.',
+    '请按事项编号回查本报告中的证据。仅有关联复测记录，仍需人工确认整改结果。'))
+}
+function clientCharts(root,d,trend){
+  const pair=add(root,'div',null,'chartPair')
+  const comparison=add(pair,'div')
+  add(comparison,'b',t('Potential discrepancies','潜在差异'))
+  if(d.comparable){
+    const max=Math.max(1,d.prior,d.current)
+    for(const [label,value] of [[t('Previous','上次'),d.prior],[t('Latest','最新'),d.current]]){
+      const row=add(comparison,'div',null,'barRow')
+      add(row,'span',label)
+      printBar(row,[value],max)
+      add(row,'strong',value)
+    }
+    add(comparison,'small',t(d.comparable+(d.comparable===1?' comparable site':' comparable sites'),d.comparable+' 个可比网站'))
+  }else add(comparison,'small',trend)
+  const progress=add(pair,'div')
+  add(progress,'b',t('Remediation progress','整改进度'))
+  if(d.tracked){
+    printBar(progress,[d.resolved],d.tracked)
+    add(progress,'small',t(`Resolved ${d.resolved} of ${d.tracked} · ${d.tracked-d.resolved} remaining`,`已登记 ${d.tracked} 项，已解决 ${d.resolved} 项，剩余 ${d.tracked-d.resolved} 项`))
+  }else add(progress,'small',t('No saved task updates. Completion cannot be calculated.','暂无任务更新记录，无法计算完成率。'))
+  add(progress,'small',t('Overdue tasks · ','逾期任务 · ')+d.tasks.filter(x=>x.overdue).length)
+}
+
 function portfolioCharts(panel,d,trend){
   const charts=add(panel,'div',null,'portfolioCharts')
   const progress=add(charts,'div')
@@ -1240,7 +1307,7 @@ function portfolioView(root,client){
       doc.title='AI Privacy Auditor · '+d.name
       doc.documentElement.lang=t('en','zh-CN')
       add(doc.head,'style',`
-        @page{size:A4;margin:17mm 16mm 18mm;@bottom-right{content:counter(page) "  /  " counter(pages);font:9pt sans-serif;color:#48605c}}
+        @page{size:A4;margin:16mm;@bottom-left{content:"AI Privacy Auditor";font:8pt sans-serif;color:#48605c}@bottom-right{content:counter(page) "  /  " counter(pages);font:9pt sans-serif;color:#48605c}}
         body{max-width:178mm;margin:22px auto;font:10pt/1.39 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#173834;overflow-wrap:anywhere}
         h1{font-size:24pt;line-height:1.18;margin:8px 0}h2{font-size:15pt;margin:22px 0 6px;border-top:2px solid #176153;padding-top:10px;break-after:avoid}
         p{margin:5px 0}small{display:block;color:#49635e;font-size:9pt}b,a{color:#086956}a{margin-right:16px}
@@ -1282,18 +1349,25 @@ function portfolioView(root,client){
         @media screen and (max-width:600px){body{padding:16px}.stats{grid-template-columns:1fr 1fr}button{float:none;margin-bottom:12px}}
       `)
       add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
-      add(body,'b','AI PRIVACY AUDITOR     /     4.0     ·     '+t('CLIENT REVIEW','客户复核'))
-      add(body,'h1',d.name)
-      add(body,'p',t('Privacy evidence & remediation','隐私审计证据与整改')+'   ·   '+new Date(d.generated).toLocaleString())
+      add(doc.head,'style',el('deliveryStyle').textContent)
+      body.className='delivery'
+      coverBand(body,'4.0',t('CLIENT REVIEW','客户复核'),d.name,
+        t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
+      add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
       const gaps=d.sites.filter(s=>s.status==='failed'||!s.points.length||s.points[0].gap).length
       for(const [title,n] of [[t('Current sites','当前网站'),d.sites.length],[t('Evidence gaps','证据缺口网站'),gaps],[t('Resolved','完成率'),completion],[t('Linked retests','已关联复测'),d.tasks.filter(x=>x.retest).length]]){
         const tile=add(stats,'div');add(tile,'strong',n);add(tile,'small',title)
       }
-      add(body,'h2',t('01   Portfolio trend','01   客户风险趋势'))
-      add(body,'b',trend,'reading').style.display='block'
+      const overdue=d.tasks.filter(x=>x.overdue).length
       const alerts=d.sites.reduce((sum,s)=>sum+(s.points[0]?.alerts||0),0)
-      add(body,'p',t('Latest saved discrepancies · ','最新归档潜在差异 · ')+alerts+'   /   '+t('Overdue tasks · ','逾期任务 · ')+d.tasks.filter(x=>x.overdue).length)
+      const focus=overdue?t('Confirm an owner and a new review date for overdue work.','请先为逾期事项确认负责人和复核日期。'):
+        gaps?t('Complete the missing evidence before drawing conclusions.','请先补齐缺失证据，再作判断。'):
+        alerts?t('Check each apparent conflict against the applicable wording.','逐项核对潜在差异与适用的政策条款。'):
+        t('Check the coverage and confirm which actions still need evidence.','核对审计范围，确认哪些事项仍需补充证据。')
+      const observed=d.sites.some(s=>s.points.length)
+      add(body,'p',t('Latest saved discrepancies · ','最新归档潜在差异 · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
+      clientCharts(body,d,trend)
       add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and identical app versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份同版本且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
       add(body,'small',t('Completion counts manually resolved tasks among all saved tasks, including removed projects. A linked retest does not prove resolution.','完成率为所有已保存任务中人工标记解决的比例，含已移除项目。关联复测不能证明整改完成。'))
       add(body,'h2',t('02   Current sites','02   当前网站'))
@@ -1318,11 +1392,12 @@ function portfolioView(root,client){
       add(body,'small',t('Saved tasks from all visits, followed by untracked items from the latest site reports. R = request, C = cookie, L = policy line. IDs identify archived snapshots.','先列全部归档已保存任务，再列各站最新报告未登记条目。R 为请求，C 为 Cookie，L 为政策行号。编号对应归档快照。'))
       if(!d.tasks.length&&!d.findings.length)add(body,'p',t('No items recorded.','暂无记录。'))
       const ordered=[...d.tasks].sort((a,b)=>Number(b.overdue)-Number(a.overdue)||Number(a.state==='resolved')-Number(b.state==='resolved'))
-      for(const x of [...ordered,...d.findings]){
+      const entries=[...ordered,...d.findings]
+      for(const [i,x] of entries.entries()){
         const a=add(body,'article'), rule=control(x.topic)
         const state={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}[x.state]||t('Untracked','未登记')
         const heading=add(a,'div',null,'entryHeading')
-        add(heading,'strong',x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic)))
+        add(heading,'strong','A'+String(i+1).padStart(2,'0')+'   /   '+x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic)))
         add(heading,'span',x.overdue?state+t(' · Overdue',' · 逾期'):state,'pill'+(x.overdue?' late':x.state==='resolved'?' done':''))
         add(a,'small',[x.url,x.started.slice(0,10),'#'+x.id.slice(0,16),x.key,x.due&&t('Due ','截止 ')+x.due,x.overdue&&t('Overdue','逾期'),x.retest&&t('Retest #','复测 #')+x.retest.slice(0,16)].filter(Boolean).join(' · '))
         add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', ')].filter(Boolean).join(' · '))
@@ -1330,8 +1405,11 @@ function portfolioView(root,client){
         for(const c of x.citations.flatMap(c=>[c,c.exception].filter(Boolean)))add(a,'blockquote','L'+c.line+'  '+c.quote+(c.partial||c.truncated?' …':''))
         add(a,'b',rule.refs)
         const specific=x.status?reviewAction(x):''
+        const owner=x.status?reviewPrompt({...x,cookies:x.topic==='Cookie'})[0]:t('Policy owner','政策负责人')
+        add(a,'div',t('Suggested team · ','建议责任团队 · ')+owner,'taskRole')
         add(a,'p',t('Next step · ','下一步 · ')+[specific,rule.action].filter(Boolean).join(' '),'action')
       }
+      followUpSheet(body,entries)
     }
   }).catch(()=>{summary.textContent=t('Report unavailable. Refresh the workspace.','暂时无法生成报告，请刷新工作台。')})
 }
@@ -2374,18 +2452,17 @@ function clientReport(d,locationOf,actions,anchor){
         t(countText(d.services.hosts.length,'cross-site host')+' · '+countText(d.cookies.length,'cookie')+' · '+countText(tasks.length,'review task'),
           d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
-      const first=tasks[0]
-      if(first)add(root,'p',first.rank===1?
-        t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
-        first.rank===2?t('Resolve the evidence gaps below before deciding which controls need changes.','建议先补齐下列证据，再决定哪些配置或流程需要调整。'):
-        t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),'leadAction')
-      const counts=add(root,'div',null,'rankCounts')
+      const decision=decisionPlan(d,site)
+      add(root,'p',decision.heading+(decision.caution?' · '+decision.caution:''),'leadAction')
+      const distribution=add(root,'div',null,'riskReadout')
+      printBar(distribution,decision.counts,tasks.length)
+      const counts=add(distribution,'div',null,'rankCounts')
       ranks.forEach((name,i)=>{
         const cell=add(counts,'div')
-        add(cell,'strong',String(tasks.filter(x=>x.rank===i+1).length))
+        add(cell,'strong',String(decision.counts[i]))
         add(cell,'span','P'+(i+1)+' · '+name)
       })
-      add(root,'p',legend,'rankLegend')
+      add(distribution,'p',legend,'rankLegend')
     }else{
       add(root,'h2',t('What to request and who to ask','向谁核实、索取什么材料'))
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
@@ -2393,20 +2470,23 @@ function clientReport(d,locationOf,actions,anchor){
     }
     if(!tasks.length)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
     else{
-      if(print)add(root,'h3',t('First actions','建议先做'))
-      for(const [i,x] of print?tasks.slice(0,3).entries():site.highlights){
+      if(print)add(root,'h3',t('First actions and suggested teams','建议先做与责任团队'))
+      for(const [i,x] of site.highlights){
         const line=add(root,'div',null,'firstTask')
-        const promptRow=!print&&taskRow(d,x.key)
+        const promptRow=taskRow(d,x.key)
         let heading=x.title+' · '+x.reason
         if(promptRow?.status==='服务未识别') heading=x.title+' · '+t('Identify the operator','确认地址由谁运营')
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
         add(line,'strong',taskId(i)+'   /   P'+x.rank+'   /   '+heading)
-        const row=x.key.startsWith('row:')?d.comparison.rows[Number(x.key.slice(4))]:null
-        const concise=row&&!row.citations.some(c=>c.exception)?verification(row):''
-        if(promptRow){
+        if(print){
+          const [owner,question]=promptRow?reviewPrompt(promptRow):[t('Policy owner','政策负责人'),x.action]
+          const reading=add(line,'p')
+          add(reading,'span',owner+'   /   ','taskRole')
+          reading.append(question)
+        }else if(promptRow){
           if(promptRow.requests)add(line,'div',promptRow.observed,'promptHost')
           showPrompt(line,promptRow)
-        }else add(line,'p',print&&concise?concise:x.action)
+        }else add(line,'p',x.action)
         if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>openTask(i)
       }
     }
@@ -2416,6 +2496,11 @@ function clientReport(d,locationOf,actions,anchor){
     tasks.forEach((x,i)=>{
       const item=add(root,'div',null,'caseItem')
       add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      if(root.classList.contains('appendix')){
+        const row=taskRow(d,x.key)
+        const [owner,,proof]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),null,t('The applicable clause and the date it took effect.','适用条款及其生效日期。')]
+        add(item,'div',t('Suggested team · ','建议责任团队 · ')+owner+'   /   '+t('Request · ','索取材料 · ')+proof,'taskRole')
+      }
       if(x.ref)add(item,'p',x.ref,'caseRef')
       for(const q of x.quotes)add(item,'blockquote',q)
       add(item,'p',t('Next step · ','下一步 · ')+x.action)
@@ -2442,11 +2527,11 @@ function clientReport(d,locationOf,actions,anchor){
     el('clientPaper')?.remove()
     const paper=add(document.body,'div')
     paper.id='clientPaper'
-    const top=add(paper,'div',null,'paperTop')
-    add(top,'strong','AI PRIVACY AUDITOR   /   '+d.version)
-    add(top,'span',d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测'))
-    add(paper,'h1',t('Privacy review','隐私审计报告'))
-    add(paper,'p',(pdf?t('Local PDF','本地 PDF'):d.final_host)+'   /   '+new Date(d.started_utc).toISOString().slice(0,19).replace('T',' ')+' UTC')
+    paper.className='delivery'
+    const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
+    const badge=d.demo&&d.partial?t('SIMULATED · PARTIAL','模拟示例 · 部分报告'):kind
+    coverBand(paper,d.version,badge,t('Privacy review','隐私审计报告'),
+      (pdf?t('Local PDF','本地 PDF'):d.final_host)+'   /   '+new Date(d.started_utc).toISOString().slice(0,19).replace('T',' ')+' UTC')
     const meta=add(paper,'div',null,'paperMeta')
     for(const [key,name] of Object.entries(names)){
       const value=fields[key]?.trim()
@@ -2472,6 +2557,7 @@ function clientReport(d,locationOf,actions,anchor){
       if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
       add(record,'p',t('Match the digest with the saved JSON. It checks text consistency only.','请与留存 JSON 核对摘要值，仅用于确认正文一致性。'))
       evidence(appendix)
+      followUpSheet(appendix,tasks)
       if(d.pages||include?.checked)pageAppendix(paper,site.pages,include?.checked)
     }
     if(include)include.checked=false

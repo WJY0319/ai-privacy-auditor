@@ -78,6 +78,9 @@ class ClientFlow(unittest.TestCase):
             preview = opened.value
             preview.wait_for_selector(".entryHeading")
             self.assertIn("R1", preview.inner_text("body"))
+            self.assertEqual(preview.locator(".coverBand").count(), 1)
+            self.assertEqual(preview.locator(".chartPair > div").count(), 2)
+            self.assertGreater(preview.locator(".followUp tbody tr").count(), 0)
             self.assertNotIn("Internal-040", preview.inner_text("body"))
             pdf = PdfReader(io.BytesIO(preview.pdf(prefer_css_page_size=True, print_background=True)))
             self.assertGreaterEqual(len(pdf.pages), 2)

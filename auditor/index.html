@@ -79,6 +79,75 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .appendix blockquote{margin:2mm 0;padding:2mm 3mm;background:#f0f5f4;font-size:10pt}
 }
 </style>
+<style id="deliveryStyle">
+/* Used by the in-app print view and the separate client portfolio window. */
+.delivery{font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact;overflow-wrap:anywhere}
+.delivery .coverBand{position:relative;isolation:isolate;overflow:hidden;background:#112f45;color:white;border-radius:3mm;padding:6mm 7mm;border-bottom:1.4mm solid #1b9b88;break-inside:avoid}
+.delivery .coverBand:after{content:"";position:absolute;z-index:-1;width:44mm;height:44mm;right:-11mm;top:-23mm;border-radius:50%;border:6mm solid #205267;box-shadow:0 0 0 6mm #194459,0 0 0 12mm #15394f}
+.delivery .coverLine{display:flex;justify-content:space-between;align-items:center;gap:4mm;font-size:8.5pt;font-weight:650;color:#b0f4e2;letter-spacing:.08em}
+.delivery .coverBand h1,#clientPaper .coverBand h1{font-size:25pt;margin:5mm 0 2mm;letter-spacing:-.025em;line-height:1.18;color:white}
+.delivery .coverBand p,#clientPaper .coverBand p{margin:0;font-size:10pt;color:#e2eff7}
+.delivery .barTrack{height:2.6mm;display:flex;background:#e3ebf0;border-radius:1.4mm;overflow:hidden}
+.delivery .barTrack i{display:block;background:#147d70}
+.delivery .barTrack i[data-rank="1"]{background:#b43e32}
+.delivery .barTrack i[data-rank="2"]{background:#cc8120}
+.delivery .riskReadout{break-inside:avoid;margin:4mm 0}
+.delivery .barRow{display:grid;grid-template-columns:18mm 1fr 11mm;align-items:center;gap:2mm;font-size:9pt;margin:1.2mm 0}
+.delivery .barRow strong{text-align:right}
+.delivery .barRow:first-of-type i{background:#557991}
+.delivery .chartPair{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin:4mm 0;break-inside:avoid}
+.delivery .chartPair>div{padding:3mm 4mm;border:1px solid #d7e3e8;border-radius:2mm}
+.delivery .chartPair>div>b{display:block;margin-bottom:2mm;color:#12364b}
+.delivery .chartPair small{margin-top:2mm}
+.delivery .taskRole,#clientPaper .taskRole{font-size:9pt;font-weight:600;color:#126557;letter-spacing:0}
+.delivery .entryHeading strong{flex:1;min-width:0}
+.delivery .entryHeading .pill{font-weight:650}
+.delivery .followUp{margin-top:6mm;color:#18364a}
+.delivery .followUp h2,#clientPaper .followUp h2{border-top:2pt solid #19766c;margin:0 0 2mm;padding:4mm 0 0;font-size:15pt;break-after:avoid}
+.delivery .followUp p,#clientPaper .followUp p{font-size:9.5pt;margin:2mm 0 3mm;break-after:avoid}
+.delivery .followUp table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9pt}
+.delivery .followUp th,.delivery .followUp td{border:.6pt solid #c8d7df;padding:2mm;text-align:left;height:7mm}
+.delivery .followUp thead th{background:#173e53;color:white;height:auto}
+.delivery .followUp thead th:first-child{width:32%}
+.delivery .followUp thead th:last-child{width:27%}
+.delivery .followUp tbody th{font-weight:550;background:#f2f6f9}
+.delivery .followUp tr{break-inside:avoid}
+.delivery .followUp tr:last-child{break-before:avoid}
+.delivery .followUp small{font-size:8.5pt;display:block;margin-top:3mm;color:#465e70;break-before:avoid}
+.delivery .officeNote{border-left:2pt solid #168674;padding:2.5mm 3mm;background:#edf6f4;font-size:10pt;break-inside:avoid}
+@media print{
+ #clientPaper.delivery{font-size:10pt;color:#18364a;line-height:1.38}
+ #clientPaper .paperMeta{margin:4mm 0;gap:2mm 5mm;font-size:10pt}
+ #clientPaper .paperMeta:empty{display:none}
+ #clientPaper .paperMeta>div{border-bottom:.6pt solid #d3e0e7;padding:0 0 2mm}
+ #clientPaper .paperMeta small{display:block;font-size:8pt;color:#486479;margin-bottom:.5mm}
+ #clientPaper h2{margin:5mm 0 2mm;font-size:16pt;color:#12364b}
+ #clientPaper h3{font-size:12pt;margin:4mm 0 1.5mm}
+ #clientPaper .leadAction{background:#eff6f6;padding:2.5mm 3mm;border-left:2pt solid #188878;margin:2mm 0;font-size:10pt}
+ #clientPaper .rankCounts{margin:2mm 0;gap:2mm}
+ #clientPaper .rankCounts div{background:#f0f4f7;border:0;display:flex;align-items:center;gap:2.5mm;padding:2mm 3mm;border-radius:1.5mm;font-size:9pt}
+ #clientPaper .rankCounts strong{font-size:17pt;line-height:1.18}
+ #clientPaper .rankCounts div:first-child strong{color:#a6382f}
+ #clientPaper .rankCounts div:nth-child(2) strong{color:#955307}
+ #clientPaper .rankCounts div:last-child strong{color:#11695c}
+ #clientPaper .rankLegend,#clientPaper .scopeNote{font-size:8.7pt;color:#465e70}
+ #clientPaper .firstTask{padding:3mm 0;border-color:#c5d5de}
+ #clientPaper .firstTask p{margin:.7mm 0 0;font-size:9.6pt}
+ #clientPaper .scopeNote{margin-top:3mm}
+ #clientPaper .caseItem{padding:4mm 0;border-color:#bcced8}
+ #clientPaper .caseItem strong{font-size:11.5pt;color:#102f45}
+ #clientPaper .caseItem blockquote{padding:2mm 3mm;margin:1.5mm 0;font-size:9.5pt;border-left:2pt solid #6693a7;background:#f1f5f8}
+ #clientPaper .caseItem .caseRef{color:#4c6678;font-size:8.8pt}
+ #clientPaper .caseItem p{margin:1mm 0;font-size:9.7pt}
+ #clientPaper .sourceRecord{background:#edf3f6;border-radius:2mm}
+ #clientPaper .sourceRecord p{font-size:8.5pt}
+ #clientPaper .sourceRecord strong{color:#12364b}
+ #clientPaper .appendix{border-color:#117768}
+ #clientPaper .appendix h2{margin-top:4mm}
+ #clientPaper .paperMeta,#clientPaper .rankCounts{break-inside:avoid}
+}
+@media screen and (max-width:600px){.delivery .chartPair{grid-template-columns:1fr}.delivery .coverLine{flex-wrap:wrap}}
+</style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
 <div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.0</small></div>
