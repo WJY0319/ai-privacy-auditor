@@ -171,6 +171,7 @@ class Interface(unittest.TestCase):
 
                     page.reload()
                     page.locator('#helpStart').click()
+                    self.assertEqual(page.locator('#entryPoints button svg[aria-hidden=true]').count(), 3)
                     self.assertIn('No account or AI setup needed', page.locator('#welcomeText').inner_text())
                     page.wait_for_function("document.getElementById('connection').textContent.includes('Start Ollama and retry.')")
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
@@ -222,6 +223,20 @@ class Interface(unittest.TestCase):
                     self.assertEqual(page.locator('#brief article').count(), 4)
                     self.assertEqual(page.locator('#reviewAll').count(), 0)
                     self.assertEqual(page.locator('.rankCounts strong').all_text_contents(), ['0', '4', '1'])
+                    self.assertEqual(page.inner_text('.priorityRing b'), '5')
+                    self.assertEqual(page.locator('.priorityRing').evaluate(
+                        "e=>['--first','--second'].map(k=>e.style.getPropertyValue(k))"), ['0%', '80%'])
+                    self.assertEqual(page.evaluate('''() => {
+                      const panel=document.createElement('div')
+                      portfolioCharts(panel,{tracked:4,resolved:1,comparable:2,prior:4,current:2},'')
+                      return [panel.querySelector('progress').position,
+                              ...Array.from(panel.querySelectorAll('.compareBar i'),x=>x.style.width)]
+                    }'''), [0.25,'100%','50%'])
+                    self.assertEqual(page.evaluate('''() => {
+                      const panel=document.createElement('div')
+                      portfolioCharts(panel,{tracked:0,comparable:0},'No trend')
+                      return [panel.querySelectorAll('progress,.compareBar').length, panel.innerText.includes('No trend')]
+                    }'''), [0,True])
                     self.assertEqual(page.get_attribute('#decision','data-mode'), 'clarify')
                     self.assertIn('unknown provider', page.inner_text('#decision h2'))
                     self.assertEqual(page.locator('#decision li').count(), 3)

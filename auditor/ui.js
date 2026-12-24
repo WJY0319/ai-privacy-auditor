@@ -1075,6 +1075,7 @@ function dashboard(){
     select.add(new Option(name+' · '+count,key,false,key===dashboardFilter))
     const tile=add(panel,'button',null,'statTile')
     tile.dataset.filter=key
+    tile.dataset.active=String(count>0)
     tile.setAttribute('aria-pressed',String(el('projects').open && dashboardFilter===key))
     add(tile,'span',name)
     add(tile,'strong',count)
@@ -1189,6 +1190,34 @@ function control(topic){
   const [au,eu,action]=rows[topic]||rows['共享']
   return {refs:'APP '+au+'   ·   GDPR Art. '+eu,action}
 }
+function portfolioCharts(panel,d,trend){
+  const charts=add(panel,'div',null,'portfolioCharts')
+  const progress=add(charts,'div')
+  add(progress,'b',t('Remediation progress','整改进度'))
+  if(d.tracked){
+    const bar=add(progress,'progress')
+    bar.max=d.tracked
+    bar.value=d.resolved
+    bar.setAttribute('aria-label',t('Saved tasks resolved','已登记任务完成率'))
+    add(progress,'small',t(`Resolved ${d.resolved} of ${d.tracked} · Remaining ${d.tracked-d.resolved}`,`已解决 ${d.resolved} 项，共 ${d.tracked} 项 · 剩余 ${d.tracked-d.resolved} 项`))
+  }else add(progress,'small',t('Save a task update to start tracking progress.','保存任务更新后即可查看整改进度。'))
+  const comparison=add(charts,'div')
+  add(comparison,'b',t('Potential discrepancies','潜在差异'))
+  if(!d.comparable){
+    add(comparison,'small',trend)
+    return
+  }
+  const max=Math.max(d.prior,d.current,1)
+  for(const [label,n] of [[t('Previous','上次'),d.prior],[t('Latest','最新'),d.current]]){
+    const line=add(comparison,'div',null,'compareBar')
+    add(line,'span',label)
+    const track=add(line,'div')
+    track.setAttribute('aria-hidden','true')
+    add(track,'i').style.width=100*n/max+'%'
+    add(line,'b',n)
+  }
+  add(comparison,'small',t(d.comparable+(d.comparable===1?' comparable site':' comparable sites'),`${d.comparable} 个可比网站`))
+}
 function portfolioView(root,client){
   const panel=add(root,'div',null,'portfolio')
   const summary=add(panel,'strong',t('Loading trend…','正在加载趋势…'))
@@ -1198,9 +1227,9 @@ function portfolioView(root,client){
   projectAPI('/clients/'+client.id+'/report').then(d=>{
     if(!panel.isConnected)return
     const completion=d.tracked?Math.round(100*d.resolved/d.tracked)+'% ('+d.resolved+'/'+d.tracked+')':'—'
-    summary.textContent=t('Saved tasks resolved · ','已登记任务完成率 · ')+completion
+    summary.textContent=d.tracked?t('Saved tasks resolved · ','已登记任务完成率 · ')+completion:t('No saved task updates','暂无已登记的任务更新')
     const trend=d.comparable?t('Potential discrepancies, previous → latest','潜在差异，上次 → 最新')+'  '+d.prior+' → '+d.current+'  ·  '+d.comparable+t(d.comparable===1?' comparable site':' comparable sites',' 个可比网站'):t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
-    add(panel,'small',trend)
+    portfolioCharts(panel,d,trend)
     add(panel,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
     button.disabled=false
     button.onclick=()=>{
@@ -1822,6 +1851,21 @@ function archiveView(){
 
 let welcome = localStorage.getItem('guideClosed') !== '1'
 let browserReady = null
+// The workspace is local-only. Icons use fixed paths and inherit the text colour.
+function entryIcon(button,id){
+  const paths={
+    tryWeb:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z',
+    tryProject:'M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18',
+    tryPdf:'M6 3h8l5 5v13H6ZM14 3v6h5M9 13h7M9 17h5'
+  }
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  const path=document.createElementNS(svg.namespaceURI,'path')
+  path.setAttribute('d',paths[id])
+  svg.append(path)
+  button.prepend(svg)
+}
 function onboarding(hidden){
   el('helpStart').hidden = hidden || welcome
   el('helpStart').textContent = t('Quick start','快速入门')
@@ -1839,9 +1883,9 @@ function onboarding(hidden){
   el('tryDemo').disabled = browserReady === false
   el('tryPdf').textContent = t('Review a PDF','复核政策 PDF')
   const options=[['tryWeb',t('One authorized visit','检查一个获授权的网址')],['tryProject',t('Manage sites and retests','管理网站、授权与复测')],['tryPdf',t('Local text analysis','在本机分析政策文本')]]
-  options.forEach(([id,description],i)=>{
+  options.forEach(([id,description])=>{
     const button=el(id)
-    button.dataset.number='0'+(i+1)
+    entryIcon(button,id)
     add(button,'small',description)
   })
   el('tryAi').textContent = t('Optional local AI','可选本机 AI')
@@ -2220,9 +2264,20 @@ function decisionCard(d,site,anchor,ranks,openTask){
   add(card,'h2',heading)
   add(card,'p',extent,'decisionExtent')
   if(caution)add(card,'p',caution,'decisionCaution')
-  const countsBox=add(card,'div',null,'rankCounts')
+  const breakdown=add(card,'div',null,'priorityChart')
+  const total=counts.reduce((a,b)=>a+b,0)
+  const ring=add(breakdown,'div',null,'priorityRing')
+  ring.setAttribute('aria-hidden','true')
+  if(total){
+    ring.style.setProperty('--first',100*counts[0]/total+'%')
+    ring.style.setProperty('--second',100*(counts[0]+counts[1])/total+'%')
+  }else ring.classList.add('empty')
+  add(ring,'b',total)
+  add(ring,'small',t(total===1?'task':'tasks','项任务'))
+  const countsBox=add(breakdown,'div',null,'rankCounts')
   ranks.forEach((name,i)=>{
     const cell=add(countsBox,'div')
+    cell.dataset.rank=i+1
     add(cell,'strong',counts[i])
     add(cell,'span','P'+(i+1)+' · '+name)
   })
@@ -2722,6 +2777,7 @@ function render() {
   for (const [n,name] of stats) {
     const target=['alert','review','services','cookieSnapshot'][metrics.children.length]
     const cell = add(metrics,'div')
+    if(n&&!notice&&!pdfMode)cell.dataset.metric=target
     if(!notice&&!pdfMode && n){
       const jump=add(cell,'button','↗','metricJump')
       jump.dataset.target=target
