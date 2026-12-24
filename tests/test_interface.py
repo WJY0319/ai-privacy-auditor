@@ -200,6 +200,27 @@ class Interface(unittest.TestCase):
                     self.assertEqual(page.locator('#brief article').count(), 4)
                     self.assertEqual(page.locator('#reviewAll').count(), 0)
                     self.assertEqual(page.locator('.rankCounts strong').all_text_contents(), ['0', '4', '1'])
+                    self.assertEqual(page.get_attribute('#decision','data-mode'), 'clarify')
+                    self.assertIn('unknown provider', page.inner_text('#decision h2'))
+                    self.assertEqual(page.locator('#decision li').count(), 3)
+                    self.assertEqual(page.inner_text('#decision .decisionID'), 'A02 · P2')
+                    page.locator('#decision li button').first.click()
+                    self.assertTrue(page.locator('.caseItem').nth(1).evaluate('e=>e===document.activeElement'))
+                    page.locator('.executive details summary').click()
+                    self.assertEqual(page.evaluate('''() => {
+                      const d={mode:'notice',policy:{text:'policy'},comparison:{coverage:'extracted'}}
+                      const plan=(tasks,pages)=>decisionPlan(d,{tasks,pages,highlights:decisionHighlights(d,tasks)}).mode
+                      const pages=[{report:d}], partial=[...pages,{report:null}]
+                      return [plan([],pages),plan([],partial),plan([{key:'coverage',rank:1}],partial),
+                              plan([{key:'excerpt:0',rank:3}],pages)]
+                    }'''), ['empty','limited','conflict','routine'])
+                    self.assertEqual(page.evaluate('''() => {
+                      const row={status:'服务未识别',topic:'未识别',requests:[0],observed:'same.test'}
+                      const d={comparison:{rows:[row]}}
+                      d.pages=[{report:{comparison:d.comparison}}]
+                      const tasks=['row:0','page:0:row:0','page:0:wording'].map(key=>({key,rank:2}))
+                      return decisionHighlights(d,tasks).map(([i])=>i)
+                    }'''), [2,0])
                     self.assertEqual(page.evaluate('''() => reportPlan({
                         policy:{text:'test'}, comparison:{rows:[
                           {topic:'Cookie',status:'有相关表述',citations:[]},
@@ -372,6 +393,8 @@ class Interface(unittest.TestCase):
                     page.locator('#file').set_input_files(dict(name='private.pdf', mimeType='application/pdf', buffer=pdf))
                     page.locator('#start').click()
                     page.locator('#quotes').wait_for()
+                    self.assertIn('未访问网站', page.inner_text('#decision'))
+                    self.assertNotIn('跨站主机', page.inner_text('#decision'))
                     self.assertIn('第 2 页', page.locator('#quotes').inner_text())
                     self.assertEqual(page.locator('#services').count(), 0)
                     self.assertEqual(page.locator('.termGuide').count(), 1)

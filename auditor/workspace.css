@@ -20,7 +20,6 @@ nav a:before,nav button:before{content:'◇';margin-right:10px;color:#82d9b7}
 #lang button{padding:7px 12px;color:var(--accent);background:white;border:0;border-radius:7px}
 #lang button:hover{background:#edf6f3}
 #lang button[aria-pressed=true]{background:var(--accent);color:white;font-weight:700}
-#report .printGuidance{display:none}
 #report .sectionSummary{font-size:15px;line-height:1.6;color:var(--ink);background:#edf7f3;border-left:3px solid var(--accent);padding:10px 14px;margin:12px 0 16px;overflow-wrap:anywhere}
 header{margin:32px 0 24px}.eyebrow{display:none}h1{font-size:clamp(28px,3vw,38px);margin:0 0 6px;line-height:1.25;letter-spacing:-.04em}h1:focus{outline:0}
 #intro,#status,section>pre,.finding p,.service div,.hint,small{color:var(--muted)}
@@ -397,4 +396,39 @@ main:has(#projects[open]) #vaultBox:not([open]){margin-bottom:16px}
  .termGuide dl{display:block}
  .termGuide dt{padding-bottom:2px}
  .termGuide dd{border-top:0;padding-top:0}
+}
+
+/* The decision brief belongs to the report, above workspace controls. */
+main:has(#projects[open]) #decision{display:none}
+#decision{margin:0 0 18px;padding:22px 26px;background:white;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:14px;box-shadow:0 3px 12px #12304408;overflow-wrap:anywhere;scroll-margin-top:12px}
+#decision[data-mode=limited],#decision[data-mode=conflict]{border-top-color:#b76b19}
+.decisionTop,.decisionFoot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:13px}
+.decisionTop strong{letter-spacing:.06em;color:var(--accent)}
+#decision h2{font-size:clamp(21px,2.2vw,27px);margin:10px 0 4px;line-height:1.32;letter-spacing:-.02em}
+#decision p{margin:3px 0;color:var(--muted);font-size:14px;line-height:1.5}
+#decision .decisionCaution{background:#fff5df;color:#774710;border-radius:7px;padding:8px 12px;margin:10px 0}
+#decision .rankCounts{margin:16px 0}
+#decision .rankCounts div{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f0f5f7}
+#decision[data-mode=conflict] .rankCounts div:first-child,#decision[data-mode=clarify] .rankCounts div:nth-child(2){background:#fff3dc;color:#75430a}
+#decision .rankCounts strong{line-height:1.2}
+#decision h3{font-size:16px;margin:16px 0 6px}
+#decision ol{margin:0;padding:0;list-style:none}
+#decision li{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,20%) auto;align-items:center;gap:16px;border-top:1px solid var(--line);padding:11px 0;font-size:14px}
+#decision .decisionID{display:inline-block;margin-left:10px;font:12px ui-monospace,monospace;color:var(--muted)}
+#decision li span{font-size:13px;color:#315569}
+#decision li button{font-size:13px;padding:8px 4px;border:0;background:transparent}
+#decision li button:hover{text-decoration:underline}
+.decisionFoot{padding-top:12px;border-top:1px solid var(--line)}
+.decisionFoot small{font-size:12px;max-width:64%}
+#decision .decisionFoot button{color:white;background:var(--accent);padding:9px 14px}
+#decision .decisionFoot button:hover{background:#10483f}
+.executive .caseItem:focus{outline:2px solid var(--accent);outline-offset:4px}
+@media(max-width:700px){
+ #decision{padding:16px}
+ #decision .rankCounts div{display:block;padding:9px}
+ #decision .rankCounts strong{margin-bottom:4px}
+ #decision li{grid-template-columns:1fr auto;gap:0 8px;padding:10px 0 4px}
+ #decision li div{grid-column:1/-1}
+ .decisionFoot small{max-width:100%}
+ #decision .decisionFoot button{width:100%}
 }

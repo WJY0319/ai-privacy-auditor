@@ -2148,8 +2148,120 @@ function pageAppendix(paper,pages,include){
   }
 }
 
-function clientReport(d,locationOf,actions){
+// Summarise the original visit, independently of later remediation status.
+function decisionHighlights(d,tasks){
+  // Keep the original task indices for links and saved remediation records.
+  const candidates=tasks.map((x,i)=>{
+    const row=taskRow(d,x.key)
+    const order=x.key.endsWith('coverage')?0:x.key.endsWith('wording')?1:
+      row?.status==='服务未识别'?2:row?.status==='无法验证'?3:4
+    const group=row?JSON.stringify([x.rank,row.topic,row.status,row.requests?row.observed:'']):x.key
+    return {i,x,order,group}
+  }).sort((a,b)=>a.x.rank-b.x.rank||a.order-b.order||a.i-b.i)
+  const seen=new Set(), selected=[]
+  for(const {i,x,group} of candidates){
+    if(seen.has(group))continue
+    selected.push([i,x])
+    seen.add(group)
+    if(selected.length===3)break
+  }
+  return selected
+}
+function decisionPlan(d,site){
+  const {tasks,pages}=site
+  const counts=[1,2,3].map(rank=>tasks.filter(x=>x.rank===rank).length)
+  const documents=d.mode==='notice'||d.mode==='pdf'
+  const gaps=[]
+  const failed=pages.filter(x=>!x.report).length
+  const partial=pages.filter(x=>x.report?.partial).length
+  const limited=pages.filter(({report:p})=>p&&(!p.policy.text||p.policy.truncated||
+    p.policy.empty_pages?.length||p.comparison.coverage!=='extracted')).length
+  if(failed)gaps.push(t(`Pages unavailable: ${failed}. Retry those pages.`,`${failed} 页未能访问，请单独重试。`))
+  if(partial&&!documents)gaps.push(t(`Partial visits: ${partial}. Check which observations are missing.`,`${partial} 页仅取得部分访问记录，请核对缺失的观测。`))
+  if(limited)gaps.push(documents?t('Check the original document for missing or incomplete text.','请对照政策原件，核查是否有缺页或文字缺失。'):
+    t(`Pages with limited policy text: ${limited}. Check the full policy for each.`,`${limited} 页的政策正文缺失或覆盖有限，请核对对应的完整政策。`))
+  const caution=gaps.join(' ')
+  const mode=counts[0]?'conflict':caution?'limited':counts[1]?'clarify':counts[2]?'routine':'empty'
+  const lead=site.highlights[0]?.[1]
+  const provider=lead&&taskRow(d,lead.key)?.status==='服务未识别'
+  const heading={
+    conflict:t('Check possible conflicts with the policy','优先核实政策与页面行为是否冲突'),
+    limited:t('Complete the evidence before deciding','先补齐证据，再判断是否需要整改'),
+    clarify:provider?t('Identify the unknown provider and confirm its purpose','先确认未知服务商的身份和用途'):
+      lead?.key.endsWith('wording')?t('Check why the policy differs across pages','先核对各页面的政策为何不同'):
+      t('Clarify the scope and gather supporting records','先核对适用范围，补充佐证材料'),
+    routine:t('Confirm the remaining details','按常规流程核对细节'),
+    empty:t('Check the scope before closing this review','未生成核查任务，请先确认检查范围')
+  }[mode]
+  const extent=d.mode==='pdf'?t(`Policy PDF · ${d.policy.pages} pages · No website visit`,`政策 PDF · ${d.policy.pages} 页 · 未访问网站`):
+    documents?t('Policy text only · No website activity observed','仅复核政策文字 · 未观测网站行为'):
+    d.pages?site.summary:t(`One visit · Cross-site hosts: ${d.services.hosts.length} · Cookies: ${d.cookies.length}`,`单次访问 · ${d.services.hosts.length} 个跨站主机 · ${d.cookies.length} 项 Cookie`)
+  return {mode,heading,extent,caution,counts}
+}
+
+function resetTaskFilters(list,d){
+  const log=workLogs.get(d)
+  if(log)log.filter=log.rank=log.page=''
+  for(const select of list.querySelectorAll('.taskBar select')){
+    select.value=''
+    select.onchange()
+  }
+}
+function decisionCard(d,site,anchor,ranks,openTask){
+  const {tasks}=site
+  const {mode,heading,extent,caution,counts}=decisionPlan(d,site)
+  const card=add(report,'section',null,'decision transient')
+  el('title').closest('header').after(card)
+  anchor(card,'decision',t('Decision brief','决策摘要'))
+  card.dataset.mode=mode
+  const top=add(card,'div',null,'decisionTop')
+  add(top,'strong',t('ONE-MINUTE BRIEF','一分钟决策摘要'))
+  add(top,'span',(d.demo?t('Simulated · ','模拟数据 · '):'')+new Date(d.started_utc).toLocaleDateString(document.documentElement.lang))
+  add(card,'h2',heading)
+  add(card,'p',extent,'decisionExtent')
+  if(caution)add(card,'p',caution,'decisionCaution')
+  const countsBox=add(card,'div',null,'rankCounts')
+  ranks.forEach((name,i)=>{
+    const cell=add(countsBox,'div')
+    add(cell,'strong',counts[i])
+    add(cell,'span','P'+(i+1)+' · '+name)
+  })
+  if(tasks.length){
+    add(card,'h3',t('Suggested assignments','建议安排'))
+    const rows=add(card,'ol')
+    for(const [i,x] of site.highlights){
+      const row=taskRow(d,x.key)
+      const [owner,question]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),x.action]
+      const item=add(rows,'li')
+      const desc=add(item,'div')
+      const title=row?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
+      add(desc,'strong',title+(row?.requests?' · '+row.observed:''))
+      add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
+      add(desc,'p',question)
+      add(item,'span',owner)
+      const jump=add(item,'button',t('Evidence ↗','查看依据 ↗'))
+      jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
+      jump.onclick=()=>openTask(i)
+    }
+  }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
+  const foot=add(card,'div',null,'decisionFoot')
+  add(foot,'small',t('Priorities at review time. They do not indicate violations or current task status.','按审计时的证据排序，不代表违法或当前整改进度。'))
+  const more=add(foot,'button',tasks.length?t(`All review tasks (${tasks.length})`,`全部核查任务（${tasks.length}）`):t('Review sources','核对来源'))
+  more.onclick=()=>{
+    const target=tasks.length?report.querySelector('.executive details'):el('quotes')
+    if(tasks.length){
+      resetTaskFilters(target,d)
+      target.open=true
+    }
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'start'})
+  }
+}
+
+function clientReport(d,locationOf,actions,anchor){
   const pdf=d.mode==='pdf', site=sitePlan(d,locationOf), tasks=site.tasks
+  site.highlights=decisionHighlights(d,tasks)
   const fields=clientFields.get(d)||{}
   clientFields.set(d,fields)
   const names={client:t('Client','客户名称'),project:t('Project','项目名称'),author:t('Prepared by','编制人或机构'),reference:t('Reference','报告编号')}
@@ -2200,34 +2312,33 @@ function clientReport(d,locationOf,actions){
   const taskId=i=>'A'+String(i+1).padStart(2,'0')
   const countText=(n,word)=>n+' '+word+(n===1?'':'s')
   function executive(root,print){
-    add(root,'h2',d.pages?t('Site review priorities','所选页面核查优先级'):t('Executive summary','管理层摘要'))
-    add(root,'p',d.mode==='notice'?t('Review tasks · ','文字核查任务 · ')+tasks.length:d.pages?site.summary:pdf?t(countText(d.policy.pages,'source page')+' · '+countText(tasks.length,'review task'),'原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
-      t(countText(d.services.hosts.length,'cross-site host')+' · '+countText(d.cookies.length,'cookie')+' · '+countText(tasks.length,'review task'),
-        d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
-    add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
-    const first=tasks[0]
-    if(first&&!print){
-      const n=tasks.filter(task=>task.rank===first.rank).length
-      explain(root,first.rank===1?
-        t(`Check possible contradictions first (${n}). Start with “${first.title}” and confirm that the wording covers the observed activity.`,`优先核实 ${n} 项可能冲突的证据。从「${first.title}」开始，确认政策表述是否适用于观测到的行为。`):
-        first.rank===2?t(`Further evidence or context is needed for ${n} tasks. Start with “${first.title}” and check the supporting evidence below.`,`有 ${n} 项任务需要补充证据或核对适用范围。建议从「${first.title}」开始，查看下方依据。`):
-        t(`All ${n} tasks are routine checks. Start with “${first.title}” and confirm the scope of the wording.`,`本次 ${n} 项任务均为常规复核。可从「${first.title}」开始，确认条款适用范围。`))
+    if(print){
+      add(root,'h2',d.pages?t('Site review priorities','所选页面核查优先级'):t('Executive summary','管理层摘要'))
+      add(root,'p',d.mode==='notice'?t('Review tasks · ','文字核查任务 · ')+tasks.length:d.pages?site.summary:pdf?t(countText(d.policy.pages,'source page')+' · '+countText(tasks.length,'review task'),'原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
+        t(countText(d.services.hosts.length,'cross-site host')+' · '+countText(d.cookies.length,'cookie')+' · '+countText(tasks.length,'review task'),
+          d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
+      add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
+      const first=tasks[0]
+      if(first)add(root,'p',first.rank===1?
+        t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
+        first.rank===2?t('Resolve the evidence gaps below before deciding which controls need changes.','建议先补齐下列证据，再决定哪些配置或流程需要调整。'):
+        t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),'leadAction')
+      const counts=add(root,'div',null,'rankCounts')
+      ranks.forEach((name,i)=>{
+        const cell=add(counts,'div')
+        add(cell,'strong',String(tasks.filter(x=>x.rank===i+1).length))
+        add(cell,'span','P'+(i+1)+' · '+name)
+      })
+      add(root,'p',legend,'rankLegend')
+    }else{
+      add(root,'h2',t('Review instructions and evidence','核查步骤与证据'))
+      add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
+      add(root,'p',legend,'rankLegend')
     }
-    if(first)add(root,'p',first.rank===1?
-      t('Compare direct denials with the recorded activity before changing the notice or controls.','先核实直接否定条款与观测行为是否属于同一范围，再决定是否调整政策或配置。'):
-      first.rank===2?t('Resolve the evidence gaps below before deciding which controls need changes.','建议先补齐下列证据，再决定哪些配置或流程需要调整。'):
-      t('Confirm that each matched clause covers the relevant service and purpose.','建议例行确认匹配条款是否涵盖相应服务及用途。'),print?'leadAction':'leadAction printGuidance')
-    const counts=add(root,'div',null,'rankCounts')
-    ranks.forEach((name,i)=>{
-      const cell=add(counts,'div')
-      add(cell,'strong',String(tasks.filter(x=>x.rank===i+1).length))
-      add(cell,'span','P'+(i+1)+' · '+name)
-    })
-    add(root,'p',legend,'rankLegend')
     if(!tasks.length)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
     else{
       add(root,'h3',t('First actions','建议先做'))
-      for(const [i,x] of tasks.slice(0,3).entries()){
+      for(const [i,x] of print?tasks.slice(0,3).entries():site.highlights){
         const line=add(root,'div',null,'firstTask')
         const promptRow=!print&&taskRow(d,x.key)
         let heading=x.title+' · '+x.reason
@@ -2240,17 +2351,7 @@ function clientReport(d,locationOf,actions){
           if(promptRow.requests)add(line,'div',promptRow.observed,'promptHost')
           showPrompt(line,promptRow)
         }else add(line,'p',print&&concise?concise:x.action)
-        if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>{
-          list.open=true
-          const target=list.querySelectorAll('.caseItem')[i]
-          if(target.hidden){
-            for(const select of list.querySelectorAll('.taskBar select')){
-              select.value=''
-              select.onchange()
-            }
-          }
-          target.scrollIntoView({block:'center'})
-        }
+        if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>openTask(i)
       }
     }
     add(root,'p',scope+' '+limit,'scopeNote')
@@ -2272,6 +2373,15 @@ function clientReport(d,locationOf,actions){
   add(list,'summary',t('Remediation & retests','整改任务与复测')+' ('+tasks.length+')')
   evidence(list)
   remediation(list,d,tasks)
+  function openTask(i){
+    const target=list.querySelectorAll('.caseItem')[i]
+    if(target.hidden||!list.querySelector('#taskRank'))resetTaskFilters(list,d)
+    list.open=true
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
+  }
+  decisionCard(d,site,anchor,ranks,openTask)
   function printClient(){
     el('clientPaper')?.remove()
     const paper=add(document.body,'div')
@@ -2468,6 +2578,7 @@ function render() {
       part.append(body)
     }
   }
+  el('decision')?.remove()
   report.replaceChildren()
   const status = el('status')
   status.className=busy?'busy':error?'error':''
@@ -2549,7 +2660,7 @@ function render() {
       nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a===link))
     }
   }
-  clientReport(d,locationOf,actions)
+  clientReport(d,locationOf,actions,anchor)
   renderPages(d,anchor)
   siteBrief(d,anchor)
   brief(d,locationOf,anchor)
