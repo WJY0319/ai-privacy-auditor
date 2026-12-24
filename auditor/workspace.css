@@ -377,3 +377,24 @@ main:has(#projects[open]) #vaultBox:not([open]){margin-bottom:16px}
  .governForm form>label{flex-basis:100%}
  #welcome #learning>*{padding:6px 0}
 }
+
+/* Contextual help stays beside the evidence, including on narrow screens. */
+#report .termGuide{margin:10px 0 16px;background:#f5f9f8;border:1px solid var(--line);border-radius:10px;padding:0 16px}
+#report>.termGuide{background:white;margin-top:-10px}
+.termGuide summary{padding:12px 0;color:var(--accent);font-weight:600;cursor:pointer;font-size:14px}
+.termGuide summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.termGuide dl{display:grid;grid-template-columns:minmax(112px,22%) 1fr;margin:0 0 8px;font-size:14px}
+.termGuide dt,.termGuide dd{border-top:1px solid var(--line);padding:10px 0;margin:0;overflow-wrap:anywhere}
+.termGuide dt{font-weight:650;padding-right:12px}
+.termGuide dd,.promptHost{color:var(--muted)}
+.promptHost{font-size:13px;overflow-wrap:anywhere}
+#report .reviewPrompt{margin:9px 0;padding:9px 14px;background:#f3f8f7;border-radius:8px;overflow-wrap:anywhere}
+#report .reviewPrompt strong{font-size:13px;color:var(--accent)}
+#report .reviewPrompt p{margin:3px 0;color:var(--ink);font-size:15px;line-height:1.55}
+#report .reviewPrompt small{display:block;font-size:13px;line-height:1.55}
+#report .plainStatus{color:var(--ink)}
+@media(max-width:600px){
+ .termGuide dl{display:block}
+ .termGuide dt{padding-bottom:2px}
+ .termGuide dd{border-top:0;padding-top:0}
+}

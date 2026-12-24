@@ -8,6 +8,8 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 Choose **English** or **中文** at the top of the workspace. Your browser remembers the choice when local storage is available. Switching languages preserves the original evidence and does not repeat the visit. Section summaries explain the observations and suggest what to check next. A host may receive multiple request attempts, and a cookie snapshot only describes the moment it was taken.
 
+Open **How to read the numbers and priorities** below the counters. The first actions identify whom to ask and which records to request for each browser observation. Select **Evidence** to check the original references and record follow-up work. Expand the questions beside the service, request and cookie sections for definitions. These reading aids stay in the workspace and do not change exported evidence.
+
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](demo.png)
 
 ## Start without installing Python
@@ -170,6 +172,8 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 [反馈问题或改进建议](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose)，请使用虚构示例。
 
 自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](validation-v0.9.md)。
+
+展开数字下方的 **如何理解上面的数字和核查优先级**。管理层摘要会针对观测结果提示可以询问谁、索取哪些材料。点击 **查看依据** 核对原始记录并跟进任务。在服务、请求和 Cookie 板块展开相应问题即可查看术语解释。阅读提示仅在工作台显示，不改写导出证据。
 
 在页面顶部选择 **English** 或 **中文**，即可切换界面与打印报告的语言。浏览器允许本地存储时会记住选择。各板块开头的说明会概括本次发现和复核建议。同一主机可能对应多次请求，Cookie 快照仅反映采集时的状态。切换语言不会再次访问网站，也不会翻译或改写证据原文。重新运行内置示例时，模拟政策会使用当前界面语言。
 

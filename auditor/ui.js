@@ -54,6 +54,69 @@ function explain(section,text) {
   const note=add(section,'p',text,'sectionSummary transient')
   section.querySelector('h2').after(note)
 }
+// Reading aids are local UI state. Keep the report and its original quotations intact.
+const openGuides=new Set()
+function termGuide(parent,key,title,entries) {
+  const guide=add(parent,'details',null,'termGuide transient')
+  guide.dataset.guide=key
+  add(guide,'summary',title)
+  const list=add(guide,'dl')
+  for(const [name,meaning] of entries){
+    add(list,'dt',name)
+    add(list,'dd',meaning)
+  }
+  guide.open=openGuides.has(key)
+  guide.ontoggle=()=>{
+    if(!guide.isConnected)return
+    if(guide.open)openGuides.add(key)
+    else openGuides.delete(key)
+  }
+  parent.querySelector('.sectionSummary')?.after(guide)
+}
+function reportGuide(web) {
+  const entries=[
+    [t('Review order','核查顺序'),t('P1 means check a possible conflict first. P2 means gather more evidence. P3 means confirm the details. These are work priorities, not fines or risk scores.','P1 优先核对可能的冲突，P2 补充证据，P3 例行确认。数字表示处理顺序，不能用来推算处罚或风险程度。')],
+    [t('Tasks and evidence','任务和证据'),t('A01 is a task number. Open Evidence to see its source, record an owner and note what would resolve the question.','A01 是任务编号。点击「查看依据」找到对应记录，注明由谁负责、还需要什么材料。')],
+    [t('Source coverage','原文覆盖范围'),t('The tool can only check text it recovered. If text is missing or short, check the full official policy for this region and date.','工具只能核对成功读取的文字。正文缺失或过短时，先找到适用地区和日期对应的完整政策。')]
+  ]
+  if(web)entries.unshift(
+    [t('Potential discrepancies','潜在差异'),t('The policy appears to rule out something the browser may have observed. Check the same feature, region and consent choice before drawing a conclusion.','政策似乎说不会做某件事，而页面上出现了相关迹象。先核对是否为同一功能、地区和同意状态。')],
+    [t('Needs review vs. tasks','待核实与任务数'),t('The counter covers one group of comparisons. Tasks also cover other groups, unclear policy wording and missing material. Do not add the totals together.','「待核实」只统计一类对照结果。任务还包括其他对照结果、含糊的条款和缺失的材料，两者不能相加。')],
+    [t('Cross-site host','跨站主机'),t('An address outside the site, such as an image server. Several addresses may belong to one supplier. This count does not tell you how many companies tracked visitors.','页面尝试连接的其他站点地址，例如存放图片的服务器。同一供应商可以使用多个地址，不能据此计算有多少家公司追踪了访客。')],
+    ['Cookie',t('A small record the browser stores, for example to remember a language choice. Its name alone cannot tell you whether it tracks a person.','浏览器保存的小段记录，例如记住语言选择。只看名称无法判断它是否用于追踪个人。')])
+  termGuide(report,'overview',t('How to read the numbers and priorities','如何理解上面的数字和核查优先级'),entries)
+}
+function reviewPrompt(item) {
+  if(item.status==='无可用正文'||item.status==='原文覆盖不足'||(item.coverage&&item.coverage!=='extracted'))
+    return [t('Policy owner','政策负责人'),t('Which complete policy applied here on the visit date?', '访问当天，这个页面适用哪一版完整政策？'),t('The official link, effective date and relevant clause.','官方链接、生效日期和对应条款。')]
+  if(item.topic==='数据保留')
+    return [t('Data owner','数据负责人'),t('When does the retention period start, and when are copies deleted?', '保存期限从哪一天算起？备份何时删除？'),t('A deletion schedule and a redacted record of a completed deletion.','删除计划和一份已完成删除的脱敏记录。')]
+  if(item.citations?.some(c=>c.exception))
+    return [t('Policy owner','政策负责人'),t('When does the exception apply to this feature?','这项功能在什么情况下适用例外条款？'),t('The full clause and results for cases inside and outside the exception.','完整条款，以及符合和不符合例外条件时的复测记录。')]
+  if(item.cookies)
+    return [t('Web team','网站团队'),t('Which cookies are needed for the site to work, and which depend on a choice?', '哪些 Cookie 是运行网站所必需的，哪些要等用户选择后才写入？'),t('Names, purposes and lifetimes before a choice, after rejection and after acceptance. Omit cookie values.','选择前、拒绝后、同意后的名称、用途和有效期。无需提供 Cookie 值。')]
+  if(item.status==='服务未识别')
+    return [t('Site owner','站点负责人'),t('Who operates this address and which feature uses it?', '这个地址由谁运营？网站的哪个功能会用到它？'),t('A vendor record linking the address to a feature and purpose.','能对应到该地址、功能和用途的供应商记录。')]
+  if(item.status?.startsWith('潜在'))
+    return [t('Policy and web teams','政策负责人和网站团队'),t('Does the policy rule out this activity under the same conditions?', '在相同条件下，政策是否明确说不会进行这项活动？'),t('The full clause and a repeat visit with the same consent choice.','完整条款和相同同意状态下的复测记录。')]
+  if(item.topic==='访问分析'||item.topic==='广告与衡量')
+    return [t('Web team','网站团队'),t('Did the page only load a tool, or did it also send a record of visitor activity?', '页面只是加载了工具，还是也发送了访客行为记录？'),t('A comparison of what the tool sends before a choice, after rejection and after acceptance, without personal data.','选择前、拒绝后、同意后三种状态下的发送内容对照，移除个人信息。')]
+  return [t('Web team','网站团队'),t('What does this address provide, and which policy clause covers that use?', '这个地址提供什么功能？政策中的哪一条说明了这种用途？'),t('The supplier, actual purpose and corresponding policy wording.','供应商名称、实际用途和对应的政策原文。')]
+}
+function showPrompt(parent,item){
+  const [owner,question,proof]=reviewPrompt(item)
+  const prompt=add(parent,'div',null,'reviewPrompt transient')
+  add(prompt,'strong',t('Ask the ','请询问')+(en?owner.toLowerCase():owner))
+  add(prompt,'p',question)
+  add(prompt,'small',t('Evidence to request · ','建议索取 · ')+proof)
+}
+function taskRow(d,key){
+  const match=/^(?:page:(\d+):)?row:(\d+)$/.exec(key)
+  if(!match)return null
+  const page=match[1]===undefined?d:d.pages?.[Number(match[1])]?.report
+  return page?.comparison.rows[Number(match[2])]
+}
+
 function comparisonSummary(d) {
   const rows=d.comparison.rows
   const alerts=rows.filter(row=>priority(row)==='alert').length
@@ -1614,6 +1677,7 @@ function installReport(raw,token,id='',images={}){
   evidenceImages=images
   const data=JSON.parse(raw)
   el('clientPaper')?.remove()
+  openGuides.clear()
   current=data
   rawReport=raw
   signature=token
@@ -2165,10 +2229,17 @@ function clientReport(d,locationOf,actions){
       add(root,'h3',t('First actions','建议先做'))
       for(const [i,x] of tasks.slice(0,3).entries()){
         const line=add(root,'div',null,'firstTask')
-        add(line,'strong',taskId(i)+'   /   P'+x.rank+'   /   '+x.title+' · '+x.reason)
+        const promptRow=!print&&taskRow(d,x.key)
+        let heading=x.title+' · '+x.reason
+        if(promptRow?.status==='服务未识别') heading=x.title+' · '+t('Identify the operator','确认地址由谁运营')
+        if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
+        add(line,'strong',taskId(i)+'   /   P'+x.rank+'   /   '+heading)
         const row=x.key.startsWith('row:')?d.comparison.rows[Number(x.key.slice(4))]:null
         const concise=row&&!row.citations.some(c=>c.exception)?verification(row):''
-        add(line,'p',print&&concise?concise:x.action)
+        if(promptRow){
+          if(promptRow.requests)add(line,'div',promptRow.observed,'promptHost')
+          showPrompt(line,promptRow)
+        }else add(line,'p',print&&concise?concise:x.action)
         if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>{
           list.open=true
           const target=list.querySelectorAll('.caseItem')[i]
@@ -2468,6 +2539,7 @@ function render() {
     add(cell,'strong',n)
     cell.append(name)
   }
+  reportGuide(!notice&&!pdfMode)
   const nav = el('jump')
   function anchor(section,id,name) {
     section.id=id
@@ -2486,6 +2558,12 @@ function render() {
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
   explain(detail,pdfMode?t(`Extracted ${p.text.length} characters from a ${p.pages}-page PDF. Check for missing text and tables against the original.`,`从 ${p.pages} 页 PDF 中提取了 ${p.text.length} 个字符。请对照原件检查缺失的文字和表格。`):comparisonSummary(d))
+  if(!pdfMode&&!notice)termGuide(detail,'comparison',t('What do the evidence labels mean?','证据标签是什么意思？'),[
+    [t('Related wording','相关表述'),t('A clause mentions this topic. It may describe a different service or only apply after consent.','条款提到了这一主题，但可能说的是其他服务，或仅适用于用户同意之后。')],
+    [t('Category only','仅通用类别'),t('For example, the policy mentions analytics but does not name the particular provider in this passage.','例如，这段政策只写了「访问分析」，没有点明具体的服务商。')],
+    [t('Cannot verify','无法验证'),t('Some facts require internal records. A browser cannot show whether a company deleted old backups.','有些事实要靠内部记录核实。例如浏览器无法显示企业是否删除了过期备份。')],
+    [t('R1 and C1','R1 与 C1'),t('R1 refers to the first group of requests. C1 refers to the first cookie in the snapshot. Numbers are references, not scores.','R1 指第一组请求，C1 指快照里的第一项 Cookie。编号用于查找记录，不表示严重程度。')]
+  ])
   anchor(detail,'evidence',t('Overview','概览'))
   if (!pdfMode && !p.text) add(detail,'p',t('Check the policy URL before interpreting these counts.','请先核对政策网址再解读统计。'),'alert')
   if (pdfMode) {
@@ -2525,10 +2603,13 @@ function render() {
       item.requests ? item.observed+' · '+item.requests.map(i=>'R'+(i+1)).join(', ') :
       t('Browser evidence cannot verify server-side retention.',item.observed)
     add(box,'p',observed)
+    if (item.status==='所分析文本未匹配') add(box,'p',t('The search did not find matching wording. The policy may describe the same thing in other words.','搜索时没有找到对应说法，政策可能使用了其他措辞。'),'plainStatus transient')
+    if (item.status==='服务未识别') add(box,'p',t('The address did not match a known service in the local directory. Its purpose is still unknown.','本地服务目录未匹配到这个地址，目前还不知道它的用途。'),'plainStatus transient')
     if(evidenceBasis(item))add(box,'small',evidenceBasis(item),'basis')
     add(box,'p',guidance(item),'why')
     const toggle=add(box,'button',null,'toggle')
     const extra=add(box,'div',null,'extra')
+    showPrompt(extra,item)
     extra.id='proof-'+index
     toggle.setAttribute('aria-controls',extra.id)
     function setOpen(open) {
@@ -2570,6 +2651,11 @@ function render() {
     t('Exact host matches suggest typical uses. They do not establish delivery, tracking, data contents or destination country.',d.services.limits))
   const named=hosts.filter(h=>h.service).length
   explain(panel,hosts.length?t(`Provider clues were found for ${named} of ${hosts.length} cross-site hosts. Check each host against the site's vendor list.`,`本页尝试访问 ${hosts.length} 个跨站主机，其中 ${named} 个匹配到服务商线索。请对照网站供应商清单逐一核实。`):t('No cross-site hosts were observed on this visit. Other pages or choices may load different services.','本次访问未观测到跨站主机。其他页面或不同同意状态下可能加载不同服务。'))
+  termGuide(panel,'services',t('What can an external service do?','外部服务可能做什么？'),[
+    [t('Content delivery','内容分发'),t('A nearby server can supply images, fonts or code so a page opens faster. Loading a file alone does not prove tracking.','用离访客较近的服务器提供图片、字体或程序，让页面打开得更快。加载文件本身无法证明存在追踪。')],
+    [t('Analytics','访问分析'),t('A tool may count visits or button clicks. Ask which events it records and when recording starts.','工具可能统计访问次数或按钮点击。请核实具体记录什么、何时开始记录。')],
+    [t('SDK and API','SDK 与 API'),t('An SDK is a set of tools added to a website. An API is a way for programs to exchange information. Loading a tool and sending activity records are separate steps.','SDK 是网站接入的一套工具，API 是程序交换信息的通道。加载工具和发送访客行为记录是两个不同步骤。')]
+  ])
   anchor(panel,'services',t('Services','第三方服务'))
   for (const h of hosts) {
     const row = add(panel,'div',null,'service')
@@ -2583,10 +2669,20 @@ function render() {
   const requests=block(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count).join('\n'))
   const attempts=d.third_party_attempts.reduce((sum,x)=>sum+x.count,0)
   explain(requests,t(`This page attempted ${attempts} cross-site requests, grouped below by host and resource type. An attempt does not prove data was received.`,`本页共尝试发起 ${attempts} 次跨站请求，下面按主机和资源类型合并显示。发起请求不代表对方已收到数据。`))
+  termGuide(requests,'requests',t('How to read a request record','如何读懂一条请求记录'),[
+    ['image / script',t('The page asked for an image or code. A line ending in × 3 groups three attempts of that type at the same address.','网页尝试获取图片或程序代码。行尾的 × 3 表示向同一地址发起了三次同类请求。')],
+    ['fetch / xhr',t('The page tried to exchange information with a server. These labels alone do not reveal the contents or destination country.','网页尝试与服务器交换信息。仅凭这些标签无法确定内容或接收方所在国家。')]
+  ])
   const cookiePanel=block(t('Cookie snapshot · name-based hints only','Cookie 快照 · 仅按名称推测用途'),d.cookies.map(x=>x.name+' @ '+x.domain+' · '+
     purposeLabel(x.purpose_hint)+' · '+(x.cross_site?t('cross-site','跨站'):t('same-site','同站'))+' · Secure='+x.secure+' · HttpOnly='+x.httpOnly+' · SameSite='+x.sameSite).join('\n'))
   const cross=d.cookies.filter(c=>c.cross_site).length
   explain(cookiePanel,d.cookies.length?t(`The browser held ${d.cookies.length} cookies at capture time, including ${cross} cross-site. Verify their purpose with the site owner.`,`采集时浏览器中有 ${d.cookies.length} 项 Cookie，其中 ${cross} 项属于跨站域名。请向网站负责人核实实际用途。`):t('The snapshot was empty. Cookies may appear after interaction or expire before capture.','采集时未发现 Cookie。它们可能在交互后才写入，也可能在采集前已过期。'))
+  termGuide(cookiePanel,'cookies',t('What do the cookie settings mean?','Cookie 后面的设置是什么意思？'),[
+    ['true / false',t('Enabled or disabled for this setting. Neither is a verdict on the cookie.','分别表示这项设置已开启或关闭，不能单凭开关判断 Cookie 是否合规。')],
+    ['Secure',t('When enabled, the browser normally sends the cookie only over an encrypted connection.','开启后，浏览器通常只通过加密连接发送这项 Cookie。')],
+    ['HttpOnly',t('When enabled, page scripts cannot read the cookie directly. The browser can still send it with requests.','开启后，网页程序无法直接读取这项 Cookie，浏览器仍可能随请求发送它。')],
+    ['SameSite',t('Controls when a cookie can accompany requests from another site. Strict is most restrictive, Lax allows some visits via links, and None allows cross-site use subject to browser rules.','控制从其他网站发起请求时是否携带 Cookie。Strict 最严格，Lax 允许部分链接跳转，None 允许跨站使用，但仍受浏览器规则限制。')]
+  ])
   anchor(cookiePanel,'cookieSnapshot',t('Cookies','Cookie 快照'))
   }
   if (p.text) {
@@ -2607,7 +2703,7 @@ function render() {
   anchor(report.lastElementChild,'quotes',t('Excerpts','政策摘录'))
   if (p.sha256) block(t('Text digest · SHA-256','证据索引 · SHA-256'),p.sha256+'\n'+
     t('Rules / Services / Comparison: ','规则 / 服务目录 / 对照：')+[p.rules_version,d.services.version,d.comparison.version].join(' / '))
-  if(p.sha256) explain(report.lastElementChild,t('Compare this fingerprint across visits to see whether the extracted text changed. Even formatting can affect it.','用这个指纹比对历次提取的正文是否相同。排版变化也可能改变指纹。'))
+  if(p.sha256) explain(report.lastElementChild,t('SHA-256 gives the extracted text a fingerprint. If it changes, compare the wording and formatting. It cannot verify who published the policy.','SHA-256 是为提取的文字生成的指纹。指纹变化时，请对比原文和排版。它无法证明政策由谁发布。'))
   block(t('Manual review','人工复核'),notice?scopeText(d):pdfMode?t('Document text only. No website activity was observed.',d.limits):t('Check the provider and purpose against the original wording. One visit cannot establish absence. Requests may fail or be blocked. No legal conclusion is drawn.',[...d.review,d.limits].join('\n')))
   explain(report.lastElementChild,t('Use these limits to decide which evidence to collect before closing the review.','结案前，请根据以下观测限制确认还需要补充哪些证据。'))
   const legal = d.legal_review
