@@ -24,7 +24,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media print{
- aside,#welcome,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ aside,#welcome,#entryPoints,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
  .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
@@ -163,13 +163,17 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <div id="welcome" hidden>
 <strong id="welcomeTitle"></strong>
 <p id="welcomeText" role="status"></p>
-<div id="entryPoints"><button id="tryWeb" type="button"></button><button id="tryProject" type="button"></button><button id="tryPdf" type="button"></button></div>
+<div id="guideModes"><button id="tryWeb" type="button"></button><button id="tryPdf" type="button"></button></div>
 <div id="learning"><a id="tryTour" href="/demo" target="_blank" rel="noopener noreferrer"></a><button id="tryDemo" type="button"></button><button id="tryAi" type="button"></button><button id="dismiss" type="button"></button></div>
-</div>
+<div class="hint" id="guide"></div></div>
 <form id="form">
 <div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
 <div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
 <div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+</div>
+<button id="start"></button>
+<details id="advanced"><summary><strong id="advancedTitle"></strong><span id="scopePreview"></span></summary>
+<div id="webOptions">
 <div id="accessModes"><label><input type="checkbox" id="assisted" autocomplete="off"> <span id="assistLabel"></span></label>
 <p id="assistHint" hidden></p>
 <details id="noticeMode"><summary id="noticeTitle"></summary>
@@ -193,8 +197,14 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <label><input type="checkbox" checked value="AU"><span id="AU"></span></label>
 <label><input type="checkbox" checked value="EU"><span id="EU"></span></label>
 <label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
-<button id="start"></button><button type="button" id="demo"></button> <button type="button" id="revision"></button></form>
-<details id="vaultBox"></details>
+<button type="button" id="revision"></button></details></form>
+<div id="auditProgress" hidden></div><p id="status" role="status"></p>
+<div id="entryPoints">
+<button id="tryProject" type="button" aria-controls="projects"></button>
+<button id="tryHistory" type="button" aria-controls="archive"></button>
+<button id="demo" type="button"></button>
+</div>
+
 <div id="overview" hidden></div>
 <details id="projects"><summary id="projectTitle"></summary>
 <button id="projectBack"></button><p id="projectHelp"></p><div id="clientDesk"></div><form id="projectForm">
@@ -204,6 +214,8 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <div id="choiceHistory"></div></details>
 <details id="archive"><summary id="archiveTitle"></summary>
 <p id="storage"></p><fieldset id="savedList"></fieldset><p id="notice" role="status"></p><div id="difference"></div></details>
+<details id="localSettings"><summary id="settingsTitle"></summary>
+<details id="vaultBox"></details>
 <details id="aiSettings"><summary id="aiTitle"></summary>
 <div class="aiSetup"><p id="setupNext"></p><label><input type="checkbox" id="rememberModel"> <span id="rememberLabel"></span></label>
   <div class="setupRow"><strong id="runtimeTitle"></strong><span role="status" id="connection"></span>
@@ -224,7 +236,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
   <p id="testMessage" role="status"></p>
   <p id="aiInfo"></p>
 </div></details>
-<div id="auditProgress" hidden></div><p id="status" role="status"></p><div id="report"></div>
+</details><div id="report"></div>
 <section id="reportFeedback" class="transient" hidden></section>
-<div class="hint" id="guide"></div></main>
+</main>
 <script src="/ai_setup.js"></script><script src="/ui.js"></script></html>

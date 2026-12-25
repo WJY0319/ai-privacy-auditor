@@ -50,7 +50,7 @@ Extract the entire [portable archive](https://github.com/WJY0319/ai-privacy-audi
 Builds are unsigned. Check [security prompts and compatibility](docs/portable.md) and follow your device policy.
 
 1. Select **Run demo** → **Save locally**. The simulated visit shows three cross-site hosts and one cookie.
-2. Choose **New review** → **Run changed demo** → **Save locally**.
+2. Choose **New review** → **Advanced options** → **Run changed demo** → **Save locally**.
 3. In **Local history & changes**, reopen the **earlier** report. Expand **Remediation & retests** and select the later record on the **Retention** task.
 
 The notice now says **90 days** instead of **180 days**. Check deletion logs and backup schedules before closing the task. The browser cannot verify server-side deletion.
@@ -87,7 +87,7 @@ AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie �
 ### 用内置示例试一次复测
 
 1. 点击 **运行内置示例 → 保存到本机**。模拟页面会产生三个跨站主机和一个 Cookie，无需访问真实网站。
-2. 点击 **新建审计 → 运行变更版示例 → 保存到本机**。
+2. 点击 **新建审计 → 高级选项 → 运行变更版示例 → 保存到本机**。
 3. 在 **本地历史与变化对比** 中重新打开**较早的报告**，展开 **整改任务与复测**，在 **数据保留** 任务中选择较新的记录。
 
 政策里的保留期限从 **180 天改成了 90 天**。确认后台删除日志和备份清理周期后，再决定是否关闭任务。

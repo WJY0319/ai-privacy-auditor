@@ -4,6 +4,10 @@
 
 Compare a website’s privacy notice with cross-site request attempts and cookie metadata from one isolated browser visit. Follow each finding back to its source line and request ID. Review prompts cover selected Australian, EU and Chinese privacy provisions. Switch between English and Chinese without revisiting the site or changing the original quotes.
 
+Paste an authorized public URL and choose **Review website**, or choose **Local PDF** for a document. **Advanced options** contains assisted browsing, extra pages, screenshots, Cookie comparisons, a policy URL and regional checklists. The collapsed row shows your selections. Open **Local settings** for AI, storage and backups.
+
+Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. **Quick start** opens the walkthrough.
+
 [Preview the start screen](start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
 
 Choose **English** or **中文** at the top of the workspace. Your browser remembers the choice when local storage is available. Switching languages preserves the original evidence and does not repeat the visit. Section summaries explain the observations and suggest what to check next. A host may receive multiple request attempts, and a cookie snapshot only describes the moment it was taken.
@@ -78,7 +82,7 @@ Optional local AI now shows wording cues and explains why an excerpt needs human
 
 Rules are free and work without a model or API key. For an optional second reading, [install and start Ollama](https://ollama.com/download) on a trusted computer.
 
-1. The app checks memory and disk space only when you expand **Local AI**. Use **Check connection** to refresh the installed models and their sizes.
+1. The app checks memory and disk space only when you expand **Local settings → Local AI**. Use **Check connection** to refresh the installed models and their sizes.
 2. Use an installed model or choose one of the two downloads below. Ollama contacts the registry only after you confirm the download. Progress is per layer and can restart at zero for the next layer. Stopping the request can leave cached files. The app skips existing tags and leaves new models off.
 3. Select a model and click **Run self-test**. The model analyses “We retain logs for 30 days.” The app checks the interpretation and exact quote. This test sends no report data. Passing one example does not establish accuracy on other policies.
 
@@ -151,7 +155,7 @@ Replay checks internal consistency. It cannot authenticate the original visit. J
 
 ### Compare saved reviews
 
-Run **Run demo** → **Save locally** → **New review** → **Run changed demo** → **Save locally**. Select the earlier review under **Local history & changes** and press **Compare**. The simulated retention period changes from 180 to 90 days. Reopening does not visit the site or run AI.
+Run **Run demo** → **Save locally** → **New review** → **Advanced options** → **Run changed demo** → **Save locally**. Select the earlier review under **Local history & changes** and press **Compare**. The simulated retention period changes from 180 to 90 days. Reopening does not visit the site or run AI.
 
 Compare two visits to the same final host, or choose two versions of the same PDF yourself. Check the source, language and extraction scope. The view shows up to 200 changed lines, distinct cross-site hosts and Cookie metadata. A missing observation does not prove removal. PDFs have no browser observations.
 
@@ -169,6 +173,10 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 ## 中文说明
 
+粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
+
+首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击右上角 **快速入门** 可查看操作说明。
+
 **免装 Python 和 Chrome**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。内置 Chromium，无需安装 Chrome。请更新整个便携包以获取浏览器安全修复。详见[兼容性、安全提示与历史记录](portable.md#中文)。
 
 [跨平台本地部署](deployment.md#中文操作) · 在解压目录执行 `docker compose up -d --build --wait`，打开[本机工作台](http://127.0.0.1:8769/)。另提供 macOS、Windows 和 Linux 启动脚本。
@@ -177,7 +185,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 [查看工作台](start.png) · 可按类别筛选、展开证据并定位原文。新建审计时可返回上一份报告，直到新审计成功或页面刷新。离开前可选「保存到本机」或下载 JSON。
 
-**体验历史对比**　运行内置示例并保存到本机。新建审计，运行变更版示例并保存。在「本地历史与变化对比」勾选较早记录，点击「对比」。示例保存期限从 180 天变为 90 天。重新打开记录不会再次访问目标网站或调用 AI。
+**体验历史对比**　运行内置示例并保存到本机。新建审计，展开 **高级选项**，运行变更版示例并保存。在「本地历史与变化对比」勾选较早记录，点击「对比」。示例保存期限从 180 天变为 90 天。重新打开记录不会再次访问目标网站或调用 AI。
 
 同一最终主机的两次访问可比较跨站主机、Cookie 元数据和政策文本行。PDF 请自行选择同一文档的两个版本。最多展示前 200 行变化，请核对语言、来源和提取范围。本次未观测到不代表已经移除。
 
@@ -205,7 +213,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 默认使用免费规则，无需模型或 API 密钥。想用模型辅助复核时，可在可信电脑上[安装并启动 Ollama](https://ollama.com/download)。
 
-1. 展开 **本机 AI** 时才会检查内存和磁盘空间。点击 **检测连接** 可刷新已安装模型及其大小。
+1. 展开 **本机设置 → 本机 AI** 时才会检查内存和磁盘空间。点击 **检测连接** 可刷新已安装模型及其大小。
 2. 可以直接使用已安装的模型。应用内仅支持下载下表中的两款模型，确认后 Ollama 才会联网下载。进度按层显示，进入下一层时可能从零开始。停止请求后可能留下缓存。应用会跳过已有标签，下载完成也不会自动启用新模型。
 3. 选择模型后，点击 **一键自检**。模型会分析固定例句 “We retain logs for 30 days.”，应用核对判断结果和引文，不发送报告内容。通过这一项自检无法保证其他条款的分析准确率。
 
@@ -333,16 +341,16 @@ Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，
 
 Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
 
-展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
+展开 **高级选项 → Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
 
 Read the first column as two separate visits in reject / accept order. Rows group requests by host and resource type, cookies by name and domain. A changed count cannot establish causation. Check blocked methods and baseline changes first. A different final host prevents merging. Changing the URL or refreshing clears the comparison. Export before leaving and review domain and cookie names before sharing.
 
 首次访问一栏按拒绝轮 / 同意轮列出两次读数。请求按主机和资源类型归组，Cookie 按名称和域名归组。请先核查被拦截的方法与基线波动，数量变化无法证明因果关系。最终主机不同不会合并。更换网址或刷新前请导出，分享前检查域名及 Cookie 名称。
 
 
-Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
+Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Advanced options → Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 
-在本机桌面版输入获授权网址，展开 **Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
+在本机桌面版输入获授权网址，展开 **高级选项 → Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
 
 Each run compares its own first visit with a repeat load through two seconds after DOM readiness. Click-time traffic is excluded. POST and other non-GET/HEAD requests are blocked, which can prevent consent persistence. Manual labels cannot verify consent or prove compliance. Only the latest pair per choice stays in the tab. Comparison JSON is separate from audit history and replay. Requires a graphical desktop, unavailable in headless Docker.
 

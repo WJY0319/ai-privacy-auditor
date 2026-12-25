@@ -248,7 +248,7 @@ function mountAISetup(){
   }
   function openAISettings(){
     el('projects').open=false
-    el('aiSettings').open=true
+    el('localSettings').open=el('aiSettings').open=true
     el('aiTitle').focus()
     el('aiSettings').scrollIntoView({block:'start'})
   }

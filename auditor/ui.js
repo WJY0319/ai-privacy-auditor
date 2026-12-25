@@ -393,10 +393,11 @@ function combinedReport(box,runs){
 
 function drawChoice(){
   const active=Boolean(choiceToken)
+  auditScope()
   el('beginChoice').disabled=active || busy
   el('cancelChoice').hidden=!active
   el('confirmChoice').hidden=choiceState!=='ready'
-  for(const id of ['start','demo','revision','doc','url']) el(id).disabled=active || busy || (id==='url' && pdfMode)
+  for(const id of ['start','demo','revision','doc','url']) el(id).disabled=active || busy || (id==='url' && pdfMode) || (id==='demo' && browserReady===false)
   el('choiceStatus').textContent=({
     loading:t('Opening the browser. Wait here before interacting.','正在启动浏览器，请先不要操作新窗口。'),
     ready:t('Choose on the website now. Return here within 3 minutes to confirm what you clicked. Cancel if no banner appears.','现在请在新窗口操作网站弹窗，3 分钟内回到这里确认刚才的选择。没有弹窗请取消。'),
@@ -496,11 +497,11 @@ let pdfMode = false, reportPdf = false
 function switchMode(value) {
   pdfMode = value
   error = 0
-  el('site').hidden = value
+  el('site').hidden = el('webOptions').hidden = value
   el('upload').hidden = !value
   el('url').required = !value
   el('file').required = value
-  el('revision').hidden = el('demo').hidden = value
+  el('revision').hidden = value
   el('url').disabled = el('policyUrl').disabled = value
   el('file').disabled = !value
   render()
@@ -1132,6 +1133,7 @@ el('historyNav').onclick=()=>{
   el('projects').open=false
   el('archive').open=true
   el('archiveTitle').focus()
+  el('archiveTitle').scrollIntoView({block:'start'})
 }
 el('projectBack').onclick=()=>{el('projects').open=false;goTop()}
 
@@ -1940,14 +1942,14 @@ function archiveView(){
   out.scrollIntoView({block:'nearest'})
 }
 
-let welcome = localStorage.getItem('guideClosed') !== '1'
+let welcome = false
 let browserReady = null
 // The workspace is local-only. Icons use fixed paths and inherit the text colour.
 function entryIcon(button,id){
   const paths={
-    tryWeb:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z',
+    tryHistory:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
     tryProject:'M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18',
-    tryPdf:'M6 3h8l5 5v13H6ZM14 3v6h5M9 13h7M9 17h5'
+    demo:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 8l6 4-6 4Z'
   }
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','0 0 24 24')
@@ -1957,7 +1959,40 @@ function entryIcon(button,id){
   svg.append(path)
   button.prepend(svg)
 }
+function quickActions(){
+  const options=[
+    ['tryProject',t('Client workspace','客户工作台'),t('Sites, permissions and retests','管理网站、授权和复测')],
+    ['tryHistory',t('Saved reports','历史报告'),t('Reopen or compare reviews','查看报告或对比变化')],
+    ['demo',t('Run demo','运行内置示例'),t('Try a fictional store offline','离线体验模拟商店')]
+  ]
+  for(const [id,label,description] of options){
+    const button=el(id)
+    button.replaceChildren()
+    entryIcon(button,id)
+    add(button,'strong',label)
+    add(button,'small',description)
+  }
+}
+function auditScope(){
+  const flags=[]
+  if(!pdfMode){
+    if(el('assisted').checked)flags.push(t('Visible browser','可见浏览器'))
+    else if(el('multi').checked)flags.push(t('Multiple pages','多页面'))
+    if(el('capture').checked)flags.push(t('Screenshots','截图'))
+    if(el('policyUrl').value.trim())flags.push(t('Custom policy','指定政策'))
+  }
+  const names={AU:t('Australia','澳大利亚'),EU:t('EU','欧盟'),CN:t('China','中国')}
+  const regions=Array.from(document.querySelectorAll('#form fieldset input:checked'),x=>names[x.value])
+  flags.push(regions.length?regions.join(' / '):t('No checklists','未选法域'))
+  if(choiceToken)flags.unshift(t('Cookie comparison in progress','Cookie 对比进行中'))
+  el('scopePreview').textContent=flags.join(' · ')
+}
+el('form').addEventListener('input',auditScope)
+el('form').addEventListener('change',auditScope)
 function onboarding(hidden){
+  el('entryPoints').hidden=hidden
+  el('demo').disabled=hidden||!!choiceToken||browserReady===false
+
   el('helpStart').hidden = hidden || welcome
   el('helpStart').textContent = t('Quick start','快速入门')
   el('welcome').hidden = hidden || !welcome
@@ -1970,27 +2005,20 @@ function onboarding(hidden){
     : browserReady ? t('Browser ready.','浏览器就绪。') : t('Run the browser sample to check Chromium.','可运行本机浏览器示例验证 Chromium。')
   el('welcomeText').textContent=t('Enter an authorized public URL or explore a fictional store. No account or AI setup needed. ', '输入获授权的公开网址，或先体验虚构商店示例。无需账号或 AI 配置。')+webStatus
   el('tryDemo').textContent = t('Run offline browser sample','运行本机浏览器示例')
-  el('tryProject').textContent=t('Client workspace','客户工作台')
-  el('tryDemo').disabled = browserReady === false
+  el('tryDemo').disabled = el('demo').disabled
   el('tryPdf').textContent = t('Review a PDF','复核政策 PDF')
-  const options=[['tryWeb',t('One authorized visit','检查一个获授权的网址')],['tryProject',t('Manage sites and retests','管理网站、授权与复测')],['tryPdf',t('Local text analysis','在本机分析政策文本')]]
-  options.forEach(([id,description])=>{
-    const button=el(id)
-    entryIcon(button,id)
-    add(button,'small',description)
-  })
   el('tryAi').textContent = t('Optional local AI','可选本机 AI')
-  el('dismiss').textContent = t('Skip guide','跳过引导')
+  el('dismiss').textContent = t('Close guide','关闭引导')
 }
 function dismissGuide(){
   welcome=false
-  localStorage.setItem('guideClosed','1')
   onboarding(false)
 }
 el('tryWeb').onclick=()=>{dismissGuide();switchMode(false);el('url').focus()}
 el('dismiss').onclick=dismissGuide
-el('helpStart').onclick=()=>{welcome=true;onboarding(false)}
-el('tryDemo').onclick=()=>{dismissGuide();switchMode(false);el('demo').click()}
+el('helpStart').onclick=()=>{welcome=true;onboarding(false);el('tryWeb').focus()}
+el('tryDemo').onclick=()=>el('demo').click()
+el('tryHistory').onclick=()=>{dismissGuide();el('historyNav').click()}
 el('tryProject').onclick=()=>{dismissGuide();openProjects()}
 el('tryPdf').onclick=()=>{dismissGuide();switchMode(true);el('file').focus()}
 el('tryAi').onclick=()=>{dismissGuide();openAISettings()}
@@ -2820,6 +2848,7 @@ function render() {
   feedbackPanel(!!resultMode)
   onboarding(busy || !!resultMode)
   el('form').hidden = !!resultMode
+  el('sideTitle').hidden = !resultMode
   el('edit').disabled = busy
   el('guide').hidden = !!resultMode || busy
   el('guide').replaceChildren()
@@ -2830,9 +2859,11 @@ function render() {
   const labels = {
     edit:resultMode?t('+  New review','＋  新建审计'):current?t('← Back to report','← 返回报告'):t('+  New review','＋  新建审计'),
     where:resultMode?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计'),
-    sideTitle:resultMode?t('Report sections','报告目录'):t('Review source','审计来源'),
+    sideTitle:t('Report sections','报告目录'),
     local:t('Running locally','本机运行'),
-    web:t('Website','网站观测'), doc:t('Local PDF','本地 PDF'),
+    advancedTitle:t('Advanced options','高级选项'),
+    settingsTitle:t('Local settings · AI, storage and backup','本机设置 · AI、存储与备份'),
+    web:t('Website','网站审计'), doc:t('Local PDF','本地 PDF'),
     feedback:t('Report a problem on GitHub · Remove private data first ↗','在 GitHub 反馈问题 · 请先移除个人信息 ↗'),
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
@@ -2859,17 +2890,13 @@ function render() {
     address:t('Public URL you have permission to review','获授权的公开网址'),
     legend:t('Review checklists (optional)','复核法域（可选）'),
     AU:t('Australia · APPs','澳大利亚 APPs'), EU:t('EU · GDPR','欧盟 GDPR'),
-    CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始观测'), demo:t('Run demo','运行内置示例'), revision:t('Run changed demo','运行变更版示例')
+    CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始审计'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
   projectView()
   drawChoice()
+  quickActions()
   if (!resultMode) {
-    for (const id of ['web','doc']) {
-      const b=add(el('jump'),'button',labels[id],(id==='doc')===pdfMode?'active':'')
-      b.disabled=busy
-      b.onclick=()=>el(id).click()
-    }
     const tips=pdfMode?[
       [t('01  Choose a PDF','01  选择文档'),t('Use a searchable file without a password.','选择未加密、有文字层的 PDF。')],
       [t('02  Check page numbers','02  核对页码'),t('Check multi-column text against the original.','多栏排版请对照原始页面核实。')],
@@ -3245,6 +3272,12 @@ function scopeText(d){
     accessMessage(d.policy.error)].filter(Boolean).join(' ')
 }
 
+el('multi').onchange=()=>{
+  if(el('multi').checked){
+    el('assisted').checked=false
+    el('assistHint').hidden=true
+  }
+}
 el('assisted').onchange=()=>{
   el('assistHint').hidden=!el('assisted').checked
   if(el('assisted').checked)el('multi').checked=false
@@ -3315,7 +3348,7 @@ async function run(demo,revised=false,notice=false) {
   data.paths=!notice&&!data.assisted&&!pdfMode&&el('multi').checked?(demo?['/about','/pricing','/support']:el('paths').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)):[]
   if(!notice&&!data.assisted&&!pdfMode&&!demo&&el('multi').checked&&(!data.paths.length||data.paths.length>3||new Set(data.paths).size!==data.paths.length)){
     busy=false
-    el('batchOptions').open=true
+    el('advanced').open=el('batchOptions').open=true
     el('paths').setCustomValidity(t('Enter 1–3 distinct paths.','请填写 1 至 3 个不同的路径。'))
     el('paths').reportValidity()
     el('paths').setCustomValidity('')
@@ -3335,7 +3368,7 @@ async function run(demo,revised=false,notice=false) {
       const detail=(await r.json().catch(()=>({}))).detail
       error=(pdfMode&&r.status===422||accessMessage(detail))?detail:r.status
       if(!pdfMode&&!demo){
-        el('noticeMode').open=true
+        el('advanced').open=el('noticeMode').open=true
         if(!notice&&data.policy_url)el('noticeUrl').value=data.policy_url
       }
     }
@@ -3361,6 +3394,7 @@ el('url').addEventListener('input',()=>{
     el('suggested').replaceChildren()
     el('paths').value=''
     el('multi').checked=false
+    auditScope()
   }
 })
 el('discoverPages').onclick=async()=>{
@@ -3400,6 +3434,7 @@ el('discoverPages').onclick=async()=>{
         if(paths.size>3){check.checked=false;return}
         el('paths').value=[...paths].join('\n')
         el('multi').checked=!!paths.size
+        el('multi').onchange()
       }
     }
   }catch{if(url===el('url').value.trim())box.textContent=t('Check the final URL or enter paths manually.','请检查跳转后的网址，或手动填写路径。')}
@@ -3407,11 +3442,15 @@ el('discoverPages').onclick=async()=>{
 }
 el('paths').oninput=()=>{
   el('multi').checked=!!el('paths').value.trim()
+  el('multi').onchange()
   for(const c of el('suggested').querySelectorAll('input'))c.checked=el('paths').value.split('\n').map(x=>x.trim()).includes(c.value)
 }
-el('policyUrl').oninvalid = () => {el('policyUrl').closest('details').open=true}
+el('form').addEventListener('invalid',event=>{
+  for(let node=event.target.parentElement;node!==el('form');node=node.parentElement)
+    if(node.tagName==='DETAILS')node.open=true
+},true)
 el('form').onsubmit = event => { event.preventDefault(); run(false) }
-el('demo').onclick = () => run(true)
+el('demo').onclick = () => {dismissGuide();if(pdfMode)switchMode(false);run(true)}
 el('revision').onclick = () => run(true,true)
 async function vaultView(){
   const root=el('vaultBox')
@@ -3429,6 +3468,7 @@ async function vaultView(){
   const state=info.locked?t('Locked','已锁定'):info.encrypted?t('Encrypted · unlocked','已加密 · 已解锁'):t('Unencrypted','未加密')
   add(root,'summary',t('Local storage & backup  /  ','本地存储与备份  /  ')+state)
   root.open=info.locked
+  if(info.locked)el('localSettings').open=true
   add(root,'p',t('All clients and history share one vault. Unlocking applies to the local server until you lock it or stop the service. Close other tabs. Scheduled checks pause while locked.','所有客户和历史共用一个加密库。解锁对本地服务生效，直到锁定或停止服务。请关闭其他标签页，锁定期间暂停定时检查。'))
   const form=add(root,'form')
   const mode=add(form,'select')
