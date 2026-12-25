@@ -20,23 +20,29 @@ Open **How to read the numbers and priorities** below the counters. The first ac
 
 [Download a portable build](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) for Apple silicon, Windows x64 or Ubuntu x64. Extract the whole archive and open **Open.command**, **Open.bat** or **bash Open.sh**. Keep the runtime folder alongside it. Python and sandboxed Chromium are included. Update the full package for browser security fixes. PDF review works without Chrome or a model. [Compatibility, security prompts and storage](portable.md)
 
+## First client visit / 首次客户审计
+
+Create a client and paste the approved URL. The site name defaults to the domain. Adding the site leaves it paused. Record the authorization reference and dates, enable checks, save, then start the first review.
+
+新建客户后，粘贴获授权的网址即可，网站名称默认使用域名。添加网站后仍处于暂停状态。填入授权依据和有效期，启用检查并保存，再手动发起首次审计。
+
 ## Remediation & retests / 整改任务与复测
 
 1. Save a review locally. Open **Remediation & retests** under the executive summary. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
-2. After making changes, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
+2. For an archived client visit, choose **Retest & compare** on the task. The app checks authorization again, visits the approved URL and saves a new report. Check the comparison before saving the task. For other reviews, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
 3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
 
 Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted by default. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
 
 1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
-2. 整改后重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
+2. 客户归档报告可在任务内点击 **复测并比对**。系统重新检查授权，访问获授权的网址并保存新报告。核对证据后，点击 **保存整改** 才会关联复测。其他报告可重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
 3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
 
 每项任务保留当前状态、备注和一条复测关联，修改后需单独保存。数据库在本机默认明文存储，请勿填写敏感信息。删除原报告会清除其整改记录，删除复测报告只解除对应关联。备注不进入证据 JSON、客户 PDF 或模型请求。此功能免费，无需云服务或模型。
 
 ## Client PDF reports / 客户 PDF 报告
 
-Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
 
 The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
 
@@ -46,7 +52,7 @@ The separate client portfolio compares potential discrepancies only across eligi
 
 **Executive summary only** omits the evidence appendix and worksheet. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
 
-在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
 
 管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
 

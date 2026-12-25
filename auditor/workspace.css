@@ -227,7 +227,12 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .taskBar span{margin:0 12px}
 .taskControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .taskControls :is(select,textarea),.taskBar select{padding:9px;border:1px solid #b7d0c9;border-radius:8px;font:inherit;background:white;color:var(--ink);max-width:100%;min-width:0}
-.taskControls textarea{flex:1 1 230px;resize:vertical}
+.taskControls label{flex:1 1 150px}
+.taskControls :is(.taskNote,.retestChoice){flex-basis:100%}
+.taskControls :is(textarea,select){width:100%;box-sizing:border-box}
+.taskControls textarea{resize:vertical}
+.taskControls small:empty{display:none}
+.taskControls .runResult{overflow-wrap:anywhere;color:var(--ink)}
 .taskControls button,.taskBar button{font-size:13px;padding:8px 10px}
 .taskControls small{flex-basis:100%}
 .retestProof p{white-space:pre-wrap;overflow-wrap:anywhere}

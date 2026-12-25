@@ -1059,7 +1059,9 @@ function filterSites(){
     }
   })
   batchView()
-  el('noSites').hidden=visible>0
+  const hasSites=projectData.sites.some(inClient)
+  el('projectSearch').parentElement.hidden=!hasSites
+  el('noSites').hidden=visible>0||(!hasSites&&!!activeClient)
   el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
 }
 function dashboard(){
@@ -1456,7 +1458,7 @@ function clientPath(desk,sites,archive){
   if(target)add(path,'small',target.name+' · '+target.url)
   else if(stage===3)add(path,'small',[due.a.name,due.task.owner,due.task.due].filter(Boolean).join(' · '))
   action.onclick=()=>{
-    if(!stage){el('projectName').focus();return}
+    if(!stage){el('projectUrl').focus();return}
     if(target){focusProject(target.id,stage===1?'grant':'run');return}
     if(due){openVisit(due.a,due.task.task);return}
     const log=desk.querySelector('.archiveLog')
@@ -1494,7 +1496,7 @@ function clientDesk(){
           {name:name.value,contact:contact.value,notes:notes.value})
         selectClient(saved.id)
       }).then(()=>{
-        if(!c&&!el('projectNotice').textContent)el('projectName').focus()
+        if(!c&&!el('projectNotice').textContent)el('projectUrl').focus()
       })
     }
   }
@@ -1512,6 +1514,13 @@ function clientDesk(){
   }
   if(client.contact||client.notes)add(desk,'p',[client.contact,client.notes].filter(Boolean).join(' · '))
   clientPath(desk,sites,archive)
+  el('projectAdd').textContent=t('Add site','添加网站')
+  if(!archive.length && !sites.some(s=>s.last)){
+    add(desk,'small',sites.length?
+      t('Save the authorization and enable checks before the first visit. You choose when to run it.','请先保存授权并启用检查，再手动开始首次审计。'):
+      t('Paste the approved website URL below. You can name it or use the domain. Adding a site does not start a visit.','在下方粘贴获授权的网址即可，网站名称可留空。添加后不会自动访问。'))
+    return
+  }
   const metrics=add(desk,'div',null,'deskMetrics')
   for(const [label,n] of [
     [t('Sites','网站'),sites.length],
@@ -1547,7 +1556,6 @@ function clientDesk(){
     add(entry,'span',new Date(a.started).toLocaleString()+' · '+a.url)
     add(entry,'small',a.tracked+t(' tracked · ',' 项已跟进 · ')+a.overdue+t(' overdue · ',' 项逾期 · ')+a.linked+t(' linked retests',' 项关联复测'))
   }
-  el('projectAdd').textContent=t('Add site','添加网站')
   add(desk,'small',t('New sites start paused. Record authorization for each entry URL below.','新增网站默认暂停。请在下方逐一登记入口网址授权。'))
 }
 function renderGrant(card,site){
@@ -1582,7 +1590,7 @@ function projectView(){
   dashboard()
   el('projectTitle').textContent=el('projects').open?t('Clients & projects','客户与项目'):t('Projects & Cookie history','网站项目与 Cookie 历史')
   el('projectHelp').textContent=t('Only add authorized public URLs. Paths and full reports are saved locally. Checks never click banners. Schedules run while the local server is on. One catch-up per overdue project.','仅添加获授权的公开网址。网址、路径及完整报告保存在本机。检查不点击弹窗。定期任务仅在本地服务运行时执行，逾期项目各补查一次。')
-  el('projectName').placeholder=t('Project name','项目名称')
+  el('projectName').placeholder=t('Name (defaults to domain)','名称（选填，默认使用域名）')
   el('projectName').setAttribute('aria-label',el('projectName').placeholder)
   el('projectUrl').setAttribute('aria-label',t('Project URL','项目网址'))
   el('projectAdd').textContent=t('Add project','添加项目')
@@ -1698,7 +1706,12 @@ setInterval(async()=>{
 el('projectForm').onsubmit=e=>{
   e.preventDefault()
   projectsAction(async()=>{
-    const saved=await projectAPI('','POST',{name:el('projectName').value,url:el('projectUrl').value,client:activeClient||null})
+    const url=el('projectUrl').value.trim()
+    let name=el('projectName').value.trim()
+    if(!name){
+      try{name=new URL(url).hostname.slice(0,80)}catch{throw Error('422')}
+    }
+    const saved=await projectAPI('','POST',{name,url,client:activeClient||null})
     dashboardFilter='all'
     el('projectSearch').value=''
     el('projectForm').reset()
@@ -2015,7 +2028,12 @@ function remediation(list,d,tasks){
     try{
       const data=await (await archiveRequest(path)).json()
       if(!area.isConnected)return
-      message.textContent=t('Stored locally. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','请核对本机存储保护状态，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
+      const grant=d.engagement
+      const clientVisit=grant&&projectData.clients?.find(c=>c.id===grant.client)?.archive
+        .some(a=>a.id===baseline&&a.project===grant.project&&a.url===grant.url)
+      const canRetest=clientVisit&&/^[a-f0-9]{32}$/.test(grant.project)
+      const selectors=[]
+      message.textContent=canRetest?t('Retest the approved URL and compare the new report here. Save the task to keep the link. You decide when to close it.','可在任务下直接复测授权网址并比对。保存任务后才会关联新报告，是否关闭由你决定。'):t('Stored locally. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','请核对本机存储保护状态，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
       const filter=add(area,'select')
       filter.setAttribute('aria-label',t('Filter tasks','筛选整改任务'))
       const rank=add(area,'select')
@@ -2062,24 +2080,25 @@ function remediation(list,d,tasks){
         }
         const saved=data.records[x.key]||{state:'pending',note:'',revision:0,retest:null}
         const edit=log.drafts.get(x.key)||{...saved}
-        const state=add(controls,'select')
+        const state=add(add(controls,'label',t('Task status','整改状态')),'select')
         state.setAttribute('aria-label',t('Task status','整改状态'))
         for(const [v,name] of Object.entries(states))state.add(new Option(name,v))
         state.value=edit.state
-        const note=add(controls,'textarea')
+        const owner=deskField(controls,t('Owner','整改责任人'),edit.owner,100)
+        const due=deskField(controls,t('Due date','截止日期'),edit.due_date,0)
+        owner.required=due.required=false
+        const note=add(add(controls,'label',t('Remediation notes','整改备注'),'taskNote'),'textarea')
         note.maxLength=1000
         note.rows=2
         note.placeholder=t('What changed? Avoid sensitive data.','整改备注，请勿填写敏感信息。')
         note.setAttribute('aria-label',t('Remediation notes','整改备注'))
         note.value=edit.note
-        const owner=deskField(controls,t('Owner','整改责任人'),edit.owner,100)
-        const due=deskField(controls,t('Due date','截止日期'),edit.due_date,0)
-        owner.required=due.required=false
-        const later=add(controls,'select')
+        const later=add(add(controls,'label',t('Retest report','复测报告'),'retestChoice'),'select')
         later.setAttribute('aria-label',t('Retest report','复测报告'))
         later.add(new Option(data.candidates.length?t('No linked retest','未关联复测'):t('No later saved review','暂无后续已保存报告'),''))
         for(const c of data.candidates)later.add(new Option(new Date(c.started).toLocaleString()+' · #'+c.id.slice(0,7),c.id))
         later.value=edit.retest||''
+        selectors.push(later)
         const save=add(controls,'button',t('Save task','保存整改'))
         const status=add(controls,'small')
         status.setAttribute('role','status')
@@ -2127,6 +2146,51 @@ function remediation(list,d,tasks){
         verify.disabled=!later.value
         verify.onclick=compare
         later.onchange=()=>{dirty();verify.disabled=!later.value;compare()}
+        if(canRetest){
+          const run=add(controls,'button',t('Retest & compare','复测并比对'),'retestNow')
+          run.title=grant.url
+          const result=add(controls,'small',null,'runResult')
+          result.setAttribute('role','status')
+          run.onclick=async()=>{
+            if(log.running||save.disabled)return
+            log.running=true
+            list.querySelectorAll('.retestNow').forEach(b=>b.disabled=true)
+            save.disabled=later.disabled=verify.disabled=true
+            ++serial
+            proof.replaceChildren()
+            result.textContent=t('Checking authorization and revisiting ','核对授权并复测 ')+grant.url
+            let savedVisit=false
+            try{
+              const {id}=await projectAPI('/'+grant.project+'/run','POST')
+              savedVisit=true
+              const next=await (await archiveRequest(path)).json()
+              if(!area.isConnected)return
+              const candidate=next.candidates.find(c=>c.id===id)
+              if(!candidate){
+                result.textContent=t('Report saved, but it cannot be compared with this visit. Check the final host and date.','报告已保存，暂不能与本次访问比对。请检查最终主机和访问时间。')
+                return
+              }
+              for(const field of selectors){
+                field.options[0].text=t('No linked retest','未关联复测')
+                if(!Array.from(field.options).some(o=>o.value===id))
+                  field.add(new Option(new Date(candidate.started).toLocaleString()+' · #'+id.slice(0,7),id),1)
+              }
+              later.value=id
+              dirty()
+              result.textContent=t('New report saved. Review the evidence below, then save this task to link it.','新报告已保存。请核对下方证据，再点击「保存整改」关联复测。')
+              await compare()
+            }catch(e){
+              result.textContent=savedVisit?t('Report saved. Refresh the task list to load it.','报告已保存，请刷新任务列表载入。'):projectError(e)
+            }finally{
+              log.running=false
+              if(current===d)report.querySelectorAll('.retestNow').forEach(b=>b.disabled=false)
+              save.disabled=later.disabled=false
+              verify.disabled=!later.value
+            }
+          }
+          run.disabled=!!log.running
+        }
+        controls.append(status)
         save.onclick=async()=>{
           dirty()
           const {state:stage,note:text,revision,retest}=edit
@@ -2138,6 +2202,8 @@ function remediation(list,d,tasks){
             data.records[x.key]=record
             Object.assign(edit,record)
             log.drafts.delete(x.key)
+            const result=controls.querySelector('.runResult')
+            if(result)result.textContent=''
             stamp()
             update()
             if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
@@ -2409,12 +2475,24 @@ function clientReport(d,locationOf,actions,anchor){
     const labelNode=add(form,'label',name)
     const input=add(labelNode,'input')
     input.id='client-'+key
-    input.maxLength=64
+    input.maxLength=key==='client'?100:key==='project'?80:64
     input.autocomplete='off'
     input.spellcheck=false
     input.value=fields[key]||''
     input.oninput=()=>{fields[key]=input.value}
     inputs.push(input)
+  }
+  const profile=storedId&&d.engagement?projectData.clients?.find(c=>c.id===d.engagement.client):null
+  const visit=profile?.archive.find(a=>a.id===storedId&&a.project===d.engagement.project)
+  if(visit){
+    const fill=add(panel,'button',t('Use client and site names','填入客户和网站名称'),'fillProfile')
+    fill.onclick=()=>{
+      for(const [key,value] of [['client',profile.name],['project',visit.name]]){
+        const input=el('client-'+key)
+        if(!input.value.trim()&&value.length<=input.maxLength){input.value=value;input.oninput()}
+      }
+      inputs.find(input=>!input.value.trim())?.focus()
+    }
   }
   let include
   if(Object.keys(evidenceImages).length){
