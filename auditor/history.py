@@ -57,7 +57,7 @@ async def save(request: Request):
     key = sha256(raw).hexdigest()
     kind = "notice" if data.get("mode") == "notice" else "assisted" if data.get("assisted") else "pdf" if data.get("mode") == "pdf" else "demo" if data["demo"] else "web"
     with database() as db:
-        if data.get("engagement"):
+        if data.get("engagement") or data.get("supplement"):
             read(db, key)
             return {"id": key}
         db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?)",
@@ -78,6 +78,16 @@ def listing():
                               GROUP BY s.id ORDER BY s.started DESC,s.id""")]
 
 
+@router.get("/{key}/versions")
+def versions(key: str):
+    with database() as db:
+        read(db, key)
+        return [dict(id=k, updated=t, verified=bool(v)) for k, t, v in db.execute(
+            """SELECT id, started, json_extract(CAST(body AS TEXT),'$.supplement.verified')
+               FROM snapshots WHERE kind='revision'
+               AND json_extract(CAST(body AS TEXT),'$.supplement.original')=? ORDER BY started DESC""", (key,))]
+
+
 def read(db, key):
     row = db.execute("SELECT body FROM snapshots WHERE id=?", (key,)).fetchone()
     if not row:
@@ -96,6 +106,9 @@ def reopen(key: str):
 @router.delete("/{key}")
 def remove(key: str):
     with database() as db:
+        if db.execute("""SELECT 1 FROM snapshots WHERE kind='revision'
+                       AND json_extract(CAST(body AS TEXT),'$.supplement.original')=? LIMIT 1""", (key,)).fetchone():
+            raise HTTPException(409, "linked")
         if not db.execute("DELETE FROM snapshots WHERE id=?", (key,)).rowcount:
             raise HTTPException(404)
     return {"deleted": True}
@@ -141,6 +154,8 @@ def compare_saved(first: str, second: str):
         raise HTTPException(422)
     with database() as db:
         pair = [read(db, key) for key in (first, second)]
+        if any(item.get("supplement") for item in pair):
+            raise HTTPException(422, "Not a new visit")
         if pair[0].get("engagement", {}).get("project") != pair[1].get("engagement", {}).get("project"):
             raise HTTPException(422, "Choose the same client project")
     return changes(*sorted(pair, key=lambda d: d["started_utc"]))
@@ -194,6 +209,8 @@ def matching_page(before, after, task):
 
 
 def candidates(db, key):
+    if db.execute("SELECT 1 FROM snapshots WHERE id=? AND kind='revision'", (key,)).fetchone():
+        return []
     # Two tracked URLs can share a host. Keep a project baseline scoped to
     # its own visits while the project exists, including scheduled visits.
     project = None

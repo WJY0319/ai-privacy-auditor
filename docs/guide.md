@@ -8,6 +8,15 @@ Paste an authorized public URL and choose **Review website**, or choose **Local 
 
 Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Start guided review**.
 
+## Supplement a website report
+
+1. Open a 4.x website report and choose **Supplement policy** in the decision brief. Save the original locally if prompted. This action is unavailable for simulated visits and policy-only reviews.
+2. Enter an authorized public policy URL without credentials, query or fragment, or select a searchable PDF up to 10 MiB and 100 pages. **Preview text** opens the requested policy page and its resources, or reads the PDF locally. The original website is not automatically revisited.
+3. Check the final source, publisher, scope and dates against the visit. If unsure, leave the checkbox clear and save as pending. **Check applicability** later creates a confirmed version from that same text. Confirmation is a manual record. It does not resolve tasks or establish compliance.
+4. Use **Open original** or **Related versions** to move between reports. Each version stores the extracted text locally, including the PDF digest and page mapping when applicable. Keep the original PDF separately. Deleting an original is blocked while linked versions remain.
+
+The update compares the new main-page policy with the saved requests and cookies, uses the original regional checklists and recalculates consistency with other pages. Those pages keep their own policies. Review incomplete text even after confirming scope. Revisions have their own work logs. Replies, remediation history and project visit counts remain with the original. A revision does not count as a retest or replace the latest visit in a client portfolio.
+
 ## When a visit is incomplete
 
 If the visit fails, check the address or choose **Use a policy URL** or **Use a local PDF**. Choose a searchable copy. If the website limits requests (429), pause visits until the restriction lifts. Ask the client for a copy in the meantime.
@@ -227,6 +236,15 @@ Rules select one example per matched topic and flag wording about recipients, pu
 Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
 
 ## 中文说明
+
+### 补充网站报告
+
+1. 打开 4.x 的网站报告，在决策摘要选择 **补充政策**。按提示将原报告保存到本机。模拟示例和单独的政策报告没有此入口。
+2. 输入获授权的公开政策网址，去掉登录信息、问号参数和井号片段。也可以选择不超过 10 MiB、100 页的可搜索 PDF。点击 **预览正文**。网址模式会访问指定的政策页及其资源，PDF 在本机读取，系统不会自动重访原网站。
+3. 核对最终来源、发布方、适用范围和生效日期。无法确认时，保持未勾选并选择 **重新分析 · 保存为待核实**。日后点击 **核实适用范围** 即可用同一份正文生成已核实版本。人工确认不代表合规，也不会自动关闭整改任务。
+4. 通过 **查看原报告** 或 **关联版本** 切换。正文、PDF 摘要值和页码信息保存在本机，PDF 原件请另行留存。存在关联版本时，原报告受到删除保护。
+
+系统沿用原请求、Cookie 和地区清单，重新核查主页面政策，并与其他页面的原政策对照。即使适用范围已确认，仍需检查正文是否完整。每个版本的跟进记录独立，原有回复和整改进度保留在原报告。补充版不计为复测，也不会替换客户综合报告中的最近一次网站访问。
 
 ### 检查未完成时
 

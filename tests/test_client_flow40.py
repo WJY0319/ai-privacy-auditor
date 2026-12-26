@@ -15,6 +15,7 @@ from auditor import history, projects
 from auditor.app import app
 from auditor.access import AccessError
 from auditor.services import classify
+from auditor.policy import analyze
 from auditor.scan import scan as scan_demo
 from tests.test_history import sample
 
@@ -621,4 +622,72 @@ class ClientFlow(unittest.TestCase):
             p.keyboard.press("Escape")
             self.assertEqual(p.input_value("#url"), "https://example.org/old")
             self.assertEqual(visit.await_count, 1)
+            self.assertFalse(self.errors)
+
+    def test_policy_supplement_and_confirmation(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 812})
+        base = dict(sample(""), services=classify([]), review=[], limits="")
+        base["policy"] = dict(status="未发现候选链接")
+        with patch("auditor.app.scan", AsyncMock(return_value=base)) as visit:
+            p.fill("#url", "https://example.org/")
+            p.click("#start")
+            p.once("dialog", lambda dialog: dialog.accept())
+            p.click("#supplementPolicy")
+            p.locator("#policyDialog").get_by_role("button", name="Local PDF", exact=True).click()
+            fixture = p.context.browser.new_page()
+            fixture.set_content("<p>We retain account information for 30 days.</p>")
+            content = fixture.pdf()
+            fixture.close()
+            p.set_input_files("#policySource", dict(name="notice.pdf", mimeType="application/pdf", buffer=content))
+            p.click("#readPolicy")
+            p.wait_for_selector("#applyPolicy")
+            self.assertIn("30 days", p.inner_text("#policyDialog pre"))
+            self.assertTrue(p.locator("#policyDialog").evaluate("e=>e.scrollWidth<=e.clientWidth"))
+            p.click("#applyPolicy")
+            p.wait_for_selector("#verifyPolicy")
+            self.assertIn("Applicability pending", p.inner_text(".supplementBox"))
+            p.click("#verifyPolicy")
+            self.assertTrue(p.is_disabled("#applyPolicy"))
+            p.check("#policyChecked")
+            p.click("#applyPolicy")
+            p.locator(".supplementBox strong").filter(has_text="confirmed manually").wait_for()
+            p.click("#openOriginal")
+            p.wait_for_selector(".supplementBox details summary")
+            p.click(".supplementBox details summary")
+            p.locator(".supplementBox details button").nth(1).wait_for()
+            self.assertEqual(visit.await_count, 1)
+            self.assertFalse(self.errors)
+
+    def test_supplement_url_and_delivery(self):
+        p = self.page
+        base = dict(sample("Original text"), services=classify([]), review=[], limits="")
+        base["policy"]["status"] = "候选正文待核对"
+        source = dict(sample("We retain customer details for 30 days."), mode="notice",
+                      services=classify([]), review=[], limits="", observations_available=False)
+        source["policy"].update(source="https://example.org/policy", selection="manual", status="正文较短，可能仅为简介")
+        for record in (base, source):
+            record["policy"].update(analyze(record["policy"]["text"]))
+        with patch("auditor.app.scan", AsyncMock(side_effect=[base, source])) as visit:
+            p.fill("#url", "https://example.org/")
+            p.click("#start")
+            p.once("dialog", lambda dialog: dialog.accept())
+            p.click("#supplementPolicy")
+            p.fill("#policySource", "https://example.org/policy?private=1")
+            p.click("#readPolicy")
+            self.assertEqual(visit.await_count, 1)
+            p.fill("#policySource", "example.org/policy")
+            p.click("#readPolicy")
+            p.wait_for_selector("#applyPolicy")
+            self.assertTrue(visit.await_args.kwargs["policy_only"])
+            self.assertEqual(visit.await_args.args[0], "https://example.org/policy")
+            p.click("#applyPolicy")
+            p.wait_for_selector("#verifyPolicy")
+            p.click("#clientPrint")
+            p.fill("#reviewerName", "Example")
+            p.click("#previewDelivery")
+            p.wait_for_selector(".draftPaper")
+            self.assertIn("Applicability pending", p.inner_text(".draftPaper"))
+            self.assertTrue(p.is_disabled("#printDelivery"))
+            self.assertEqual(visit.await_count, 2)
             self.assertFalse(self.errors)

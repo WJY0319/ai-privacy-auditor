@@ -35,7 +35,7 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.6 development build, save incomplete website observations and review a policy URL or local PDF separately. [Website checks and limitations](benchmarks/validation46.md)
+In the 4.7 development build, choose **Supplement policy** in a website report to add a policy URL or searchable PDF. Save a new analysis and keep the original visit. [How to check applicability](docs/guide.md#supplement-a-website-report) · [Website checks and limitations](benchmarks/validation46.md)
 
 Choose **Review client PDF** to check findings, summarize client replies and review material verification and saved remediation progress. Confirm the preview before printing. [Client report guide](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 
@@ -88,7 +88,7 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.6 开发版可在政策读取失败时保存已取得的网站观测，再单独复核政策网址或本地 PDF。[实测结果与局限](benchmarks/validation46.md)
+4.7 开发版可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
 
 选择 **交付复核 / PDF**。核对审计发现，填写脱敏的客户回复摘要，检查材料核实结果和已保存的整改进度，再确认导出。[客户报告说明](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 

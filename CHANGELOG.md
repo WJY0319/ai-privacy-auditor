@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.7.0 (unreleased)
+
+- Supplement a saved 4.x website review with a manually selected policy URL or local searchable PDF. Preview the extracted evidence before saving.
+- Reanalyse original observations using the saved checklists, update cross-page consistency and retain linked versions in local history. Protect the original from deletion while versions exist.
+- Distinguish pending and manually confirmed policy applicability in the decision brief and client report. Keep updates separate from fresh visits, trends and retests.
+
 ## 4.6.0 (unreleased)
 
 - Wait for delayed policy text, filter specialist links and flag error pages served as successful responses.

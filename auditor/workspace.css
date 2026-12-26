@@ -777,3 +777,18 @@ header #helpStart:hover{background:#064e45}
 #recovery:not([hidden]), .evidenceRecovery {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
 .evidenceRecovery p {margin:0;flex:1 1 300px}
 main:has(#projects[open]) #recovery:not([hidden]) {display:none}
+
+.supplementBox {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.supplementBox :is(strong,p) {flex-basis:100%;margin:0;overflow-wrap:anywhere}
+.supplementBox details {max-width:100%}
+.supplementBox details button {display:block;margin-top:6px}
+.supplementBox summary {cursor:pointer;font-size:14px;padding:8px}
+#policyDialog {width:min(590px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,4vw,28px);color:var(--ink);overflow-wrap:anywhere}
+#policyDialog::backdrop {background:rgba(15,34,44,.48)}
+#policyDialog .walkHead {justify-content:space-between}
+#policyDialog :is(h2,p) {margin:0 0 12px}
+#policyDialog :is(label,small,strong) {display:block;margin:12px 0;line-height:1.55}
+#policyDialog input:not([type=checkbox]) {width:100%;display:block;margin-top:8px;min-width:0}
+#policyDialog pre {white-space:pre-wrap;overflow:auto;max-height:24vh;font:inherit;background:#f1f6f8;padding:12px}
+#policyDialog :is(#readPolicy,#applyPolicy) {background:var(--accent);color:white;border-color:var(--accent);margin-bottom:8px}
+#policyDialog [role=status]:not(:empty) {color:#8b4715;margin-top:12px}
