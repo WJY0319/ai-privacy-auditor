@@ -564,9 +564,12 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
     ['materials',t('What to request','所需材料'),materials],
     ['plan',t('Priorities','整改顺序'),plan]
   ]
+  const heading=card.querySelector('h2'), original=heading.textContent
   let data=null,failed=false
   function show(which){
     briefViews.set(d,which)
+    heading.textContent=which==='materials'?t('Check what you have before asking for more','先核对已有材料，再请客户补充'):
+      which==='plan'?t('Review open tasks in priority order','按优先顺序核对未解决的任务'):original
     for(const [id,,panel] of views){
       panel.hidden=id!==which
       el('view-'+id).setAttribute('aria-pressed',String(!panel.hidden))

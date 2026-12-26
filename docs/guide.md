@@ -19,6 +19,14 @@ In the decision brief, start with **Key issues**. For an unknown provider, use *
 
 The counts cover this version's recorded work only. They do not measure compliance. A short or missing policy remains a gap. A received document still needs verification. The home **To-do list** leads to saved follow-ups, client tasks and authorization reminders.
 
+## Find a saved report
+
+Open **Saved reports** and enter a client name, site, local date (YYYY-MM-DD) or report ID. Combine terms with spaces. Client names come from archived assignments. A manual check without a client can still be found by site. The search runs locally and excludes private notes and policy text.
+
+Choose **Open tracked tasks** to see reports with unresolved recorded tasks. Untracked findings are excluded. Filtering keeps your comparison selections. Use **Clear selection** to start a different comparison. A policy update reuses earlier observations and cannot be compared as a new visit.
+
+In the full client PDF, use the A-number from the summary to find evidence and the matching checklist row. The checklist shows open items first by review priority and omits resolved items. Confirm the evidence before assigning corrective work.
+
 ## Supplement a website report
 
 1. Open a 4.x website report and choose **Supplement policy** in the decision brief. Save the original locally if prompted. This action is unavailable for simulated visits and policy-only reviews.
@@ -258,6 +266,14 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
 
 进度只统计本版报告的工作记录，不代表合规程度。正文过短或缺失仍需补查，收到客户材料后还需核实。首页 **处理待办** 可定位到已保存的客户跟进、整改任务和授权提醒。
+
+### 找回历史报告
+
+打开 **历史报告**，输入客户名、网站、本地日期（YYYY-MM-DD）或报告编号。多个关键词用空格分隔。客户名来自审计归档时的关联记录。未关联客户的手动审计可按网站查找。搜索仅在本机进行，不检索私人备注和政策正文。
+
+选择 **有未解决的已登记任务**，可找到需要继续跟进的报告。尚未登记的发现不计入此筛选。切换筛选时会保留对比勾选，点击 **取消勾选** 可重新选择。政策补充版沿用原访问记录，不能当作新访问进行对比。
+
+完整客户 PDF 中，按摘要里的 A 编号可找到证据和整改清单中的对应行。清单按核查优先级排列，已解决的任务不再列出。核实证据后再决定是否安排整改。
 
 ### 补充网站报告
 

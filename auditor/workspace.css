@@ -889,3 +889,26 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
  #decision .actionViews button{font-size:13px;min-height:44px;padding:5px 2px}
  #decision .actionRows button{min-height:40px}
 }
+
+/* Keep the address and primary action ahead of secondary workspace links. */
+@media(min-width:1100px){
+ #entryPoints{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0}
+ #entryPoints button,#entryPoints :is(#demo,#tryHistory){display:flex;align-items:center;justify-content:center;padding:12px 4px;gap:7px;box-shadow:none;background:white;border:1px solid var(--line)}
+ #entryPoints button strong{font-size:14px}
+ #entryPoints button small{display:none}
+ #entryPoints button svg{width:24px;height:24px;padding:3px}
+}
+#auditProgress small{display:block;margin-top:6px;color:#38576e}
+.historySearch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:8px;margin:12px 0;align-items:center}
+.historySearch :is(input,select,button){margin:0;min-width:0;min-height:42px;font-size:14px;padding:8px 10px}
+.historySearch select{border:1px solid #a2b8cc;background:white;color:#243f54;border-radius:8px}
+#historyMatches{display:block;color:#435d72;margin-bottom:8px}
+#savedList .archiveBar{flex-wrap:wrap}
+#savedList .savedRow span{overflow-wrap:anywhere}
+@media(max-width:680px){
+ .historySearch{grid-template-columns:minmax(0,1fr) auto}
+ .historySearch input{grid-column:1/-1;width:100%}
+ #savedList .savedRow{display:grid;grid-template-columns:1fr 1fr}
+ #savedList .savedRow label{grid-column:1/-1}
+ #savedList .archiveBar button{margin:0;font-size:13px;padding:8px}
+}

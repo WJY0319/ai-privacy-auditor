@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.9.0 (unreleased)
+
+- Start from a compact website form, check the default scope and see why a visit or document review is taking time.
+- Read consistent priority labels across the decision brief and client PDF. The first action includes suggested evidence. The printable follow-up checklist keeps the original references and puts open items in review order.
+- Search local history by archived client, site, date and report ID. Filter by report type or unfinished tracked tasks. Hidden selections remain visible as a count and can be cleared.
+
 ## 4.8.0 (unreleased)
 
 - Switch between key issues, client evidence requests and remediation priorities in the decision brief. Keep original task references and separate resolved items.
