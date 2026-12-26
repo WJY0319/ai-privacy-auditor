@@ -93,6 +93,7 @@ class Governance(unittest.TestCase):
         self.assertEqual(archive[-1]["overdue"], 1)
         self.assertEqual(archive[-1]["linked"], 1)
         self.assertEqual(archive[-1]["tasks"][0]["owner"], "Alex")
+        self.assertEqual(archive[-1]["tasks"][0]["topic"], "coverage")
         self.assertEqual([x["id"] for x in self.c.get(path+"/tasks").json()["candidates"]], [later])
         self.c.delete("/history/"+later)
         self.assertIsNone(self.c.get(path+"/tasks").json()["records"]["coverage"]["retest"])

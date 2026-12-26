@@ -6,7 +6,15 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 Paste an authorized public URL and choose **Review website**, or choose **Local PDF** for a document. **Advanced options** contains assisted browsing, extra pages, screenshots, Cookie comparisons, a policy URL and regional checklists. The collapsed row shows your selections. Open **Local settings** for AI, storage and backups.
 
-Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Guided review**.
+Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Start guided review**.
+
+## Daily work
+
+Start a client review with **Start guided review**. For one authorized URL, use the quick form. Open **Run demo** to practice offline. In the decision brief, follow **Next step** to review the evidence or prepare questions. **Workspace** returns you home. Save changes before opening another report.
+
+Home shows up to three actions initially. Expand the list for the rest. Overdue client tasks come first, then authorization issues, linked retests and other open client tasks. Failed visits and initial setup also appear. Opening a row only brings up the relevant form, saved report or task. Confirm the scope before starting a visit.
+
+Only saved client tasks appear here. Mark a task resolved and save it to remove it. Independent reviews remain accessible in **Saved reports**. When the queue is empty, home offers the latest saved review for each project with visits. Names, owners and dates may be visible when sharing your screen.
 
 ## Client questions
 
@@ -197,7 +205,15 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 
-首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击 **分步审计** 可按提示设置检查范围。
+首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击 **开始分步审计** 可按提示设置检查范围。
+
+### 日常工作
+
+客户项目用 **开始分步审计**，单页检查可直接输入获授权的网址。首次体验可先 **运行内置示例**。打开报告后，按决策摘要中的 **下一步** 核对证据或整理客户问题。点击 **返回工作台** 可处理其他事项。换报告前请先保存修改。
+
+首页先列出三项待办，可展开查看全部。逾期整改优先，其次是授权异常、已关联复测和其他未完成的客户任务。检查失败、待首次审计和待添加网站也会显示。点击只会定位至对应表单、报告或任务，确认范围后再手动检查。
+
+整改待办来自客户归档报告中已保存的任务。选择“已解决”并保存后，该项会移出待办。独立保存的报告请从 **历史报告** 打开。没有待办时，首页列出各项目最近一次报告。共享屏幕时请留意首页可能显示客户名、负责人和日期。
 
 ### 客户核查清单
 

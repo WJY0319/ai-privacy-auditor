@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.3.0 (unreleased)
+
+- Put guided review and the quick form together on the bilingual home screen.
+- Resume saved client tasks, authorization checks and linked retests directly from a prioritized local queue. Show recent project reports when no action is pending.
+- Present one recommended action near the top of each decision brief. Keep findings separate from live task status.
+
 ## 4.2.0 (unreleased)
 
 - Generate bilingual client questions and requests for supporting materials from local review tasks. Combine related findings while retaining report references.

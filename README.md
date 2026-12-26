@@ -35,11 +35,13 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.2 development build, open **Client questions** in a report to select questions and requested materials. Preview or copy the draft, or download a text file. Your team's suggested actions stay separate. [Guide](docs/guide.md#client-questions)
+In the 4.3 development build, **Needs your attention** brings overdue client tasks, authorization issues and retests to the home screen. Choose a row to resume work. Opening a row never starts a website visit. [Daily workflow](docs/guide.md#daily-work)
 
-To start a review, select **Guided review**. Choose a website, client or policy, then confirm the source and optional checklists. Domain hints run locally. You can change or clear them before the visit. [Walkthrough](docs/guide.md#guided-review)
+Open **Client questions** in a report to select questions and requested materials. Preview or copy the draft, or download a text file. Your team's suggested actions stay separate. [Guide](docs/guide.md#client-questions)
 
-[Explore three fictional sites in your browser](https://wjy0319.github.io/ai-privacy-auditor/). Select a scenario, compare cookie choices and decide whether a change in wording closes a task. The static demo does not scan sites, save decisions or call a model. GitHub Pages serves the page. For an offline copy, open **Guided review → Take a tour** in the app, or open [demo.html](auditor/demo.html) from a local checkout.
+To start a review, select **Start guided review**. Choose a website, client or policy, then confirm the source and optional checklists. Domain hints run locally. You can change or clear them before the visit. [Walkthrough](docs/guide.md#guided-review)
+
+[Explore three fictional sites in your browser](https://wjy0319.github.io/ai-privacy-auditor/). Select a scenario, compare cookie choices and decide whether a change in wording closes a task. The static demo does not scan sites, save decisions or call a model. GitHub Pages serves the page. For an offline copy, open **Start guided review → Take a tour** in the app, or open [demo.html](auditor/demo.html) from a local checkout.
 
 ## Try a retest in the desktop app
 
@@ -80,15 +82,17 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.2 开发版可在报告中打开 **客户核查清单**，选择要问的问题和所需材料，预览后复制或下载。内部整改建议单独显示。[操作说明](docs/guide.md#客户核查清单)
+4.3 开发版首页的 **需要你跟进** 汇总逾期整改、客户授权和复测事项。点击即可回到对应位置，不会自动访问客户网站。[日常工作](docs/guide.md#日常工作)
 
-点击 **分步审计**，选择网站、客户或政策，核对来源与地区清单后开始。域名提示由本机生成，可修改或清空。[操作说明](docs/guide.md#分步审计)
+在报告中打开 **客户核查清单**，选择要问的问题和所需材料，预览后复制或下载。内部整改建议单独显示。[操作说明](docs/guide.md#客户核查清单)
+
+点击 **开始分步审计**，选择网站、客户或政策，核对来源与地区清单后开始。域名提示由本机生成，可修改或清空。[操作说明](docs/guide.md#分步审计)
 
 AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie 元数据，方便你追踪整改、复测并导出报告。无需注册、购买 API 或安装模型。可选的本地 Ollama 分析默认关闭。
 
 **[免安装交互示例](https://wjy0319.github.io/ai-privacy-auditor/)** · **[下载桌面包](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [安装说明](docs/portable.md#中文) · [完整指南](docs/guide.md#中文说明) · [Docker 部署](docs/deployment.md#中文操作)
 
-在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **分步审计 → 查看演示** 离线体验。下方步骤适用于桌面端。
+在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **开始分步审计 → 查看演示** 离线体验。下方步骤适用于桌面端。
 
 完整解压后保留启动器旁的 runtime 目录。Apple 芯片 Mac 打开 `Open.command`，Windows x64 打开 `Open.bat`，Ubuntu x64 运行 `bash Open.sh`。安装包内含 Python 和 Chromium，未签名，请遵守设备安全策略。
 

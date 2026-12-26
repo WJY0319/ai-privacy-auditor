@@ -363,3 +363,74 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("[A01, A02]", draft)
         self.assertNotIn("secret-927", draft)
         self.assertFalse(self.errors)
+
+    def test_home_follows_authorization_task_and_resolution(self):
+        p = self.page
+        self.assertTrue(p.is_hidden("#dailyWork"))
+        async def fixture(url, **kwargs):
+            return await scan_demo("", demo=True, demo_language="en")
+
+        visit = self.enterContext(patch.object(projects, "scan", AsyncMock(side_effect=fixture)))
+        self.authorize("https://shop.example.com/", "Storefront")
+        p.click("#projectBack")
+        p.click(".dailyRow button")
+        p.wait_for_selector(".projectTools button:focus")
+        visit.assert_not_called()
+        p.click(".projectTools button:focus")
+        p.wait_for_selector(".latestReport:focus", timeout=35000)
+        p.click(".latestReport")
+        self.assertEqual(p.get_attribute("#decision .nextPrimary", "id"), "clientQuestions")
+        p.click("#decision .nextPrimary")
+        p.click("#internalPlan")
+        p.locator(".taskRefs button").filter(has_text="A04").click()
+        task = p.locator(".executive .caseItem").filter(has_text="180 days").first
+        task.locator(".taskControls").wait_for()
+        task.locator("input[type=date]").fill("2000-01-01")
+        task.locator("textarea").fill("Secret-777")
+        task.locator(".taskControls button").first.click()
+        task.locator("small").filter(has_text=re.compile("^Saved ·")).wait_for()
+        p.click("#edit")
+        p.wait_for_selector(".dailyRow.late")
+        self.assertIn("Retention", p.inner_text("#dailyWork"))
+        self.assertNotIn("Secret-777", p.inner_text("#dailyWork"))
+        p.set_viewport_size({"width": 375, "height": 812})
+        p.click("#lang button[aria-pressed=false]")
+        self.assertIn("已逾期", p.inner_text("#dailyWork"))
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        p.click(".dailyRow button")
+        p.wait_for_selector(".taskControls select:focus")
+        self.assertEqual(task.locator("textarea").input_value(), "Secret-777")
+        task.locator("select").first.select_option("resolved")
+        with p.expect_response("**/projects"):
+            task.locator(".taskControls button").first.click()
+        p.click("#edit")
+        p.locator("#dailyWork").filter(has_text="最近的项目报告").wait_for()
+        self.assertFalse(p.is_visible(".dailyRow.late"))
+        with projects.database() as db:
+            db.execute("UPDATE grants SET enabled=0")
+        p.reload()
+        p.locator(".dailyRow").filter(has_text="授权已暂停").locator("button").click()
+        p.wait_for_selector(".projectCard .governForm[open] input:focus")
+        self.assertTrue(p.is_disabled(".projectTools button:first-child"))
+        visit.assert_awaited_once()
+        self.assertFalse(self.errors)
+
+    def test_home_queue_orders_and_limits_actions(self):
+        p = self.page
+        p.evaluate("""() => {
+          const tasks=[{topic:'收集',due:'2099-01-01'},{linked:true},{overdue:true,due:'2000-01-01'}]
+          projectData={clients:[{name:'A',id:'1',archive:[{id:'a',name:'Store',tasks}]}],
+            sites:[{name:'Old site',visits:[],grant:{client:'1',state:'expired'}},
+                   {name:'New site',visits:[],grant:{client:'1',state:'active'}}]}
+          homeView()
+        }""")
+        rows = p.locator(".dailyRow")
+        self.assertEqual(rows.count(), 3)
+        self.assertIn("Overdue", rows.nth(0).inner_text())
+        self.assertIn("Authorization expired", rows.nth(1).inner_text())
+        self.assertIn("Verify retest", rows.nth(2).inner_text())
+        p.click(".dailyHeading button")
+        self.assertEqual(rows.count(), 5)
+        p.click(".dailyHeading button")
+        self.assertEqual(rows.count(), 3)
+        self.assertFalse(self.errors)

@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.2.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.3.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -425,6 +425,7 @@ function combinedReport(box,runs){
 
 function drawChoice(){
   const active=Boolean(choiceToken)
+  if(active||el('dailyWork').hidden)homeView()
   auditScope()
   el('helpStart').disabled=active||busy||batchActive
   el('beginChoice').disabled=active || busy
@@ -524,7 +525,10 @@ el('edit').onclick = () => {
   editing = !!current && (onDashboard || !editing)
   switchMode(current && !editing ? reportPdf : pdfMode)
   goTop()
-  if (!current || editing) el(pdfMode?'file':'url').focus()
+  if (!current || editing){
+    refreshWorkspace()
+    if(el('dailyWork').hidden)el(pdfMode?'file':'url').focus({preventScroll:true})
+  }
 }
 let pdfMode = false, reportPdf = false
 function switchMode(value) {
@@ -1098,7 +1102,112 @@ function filterSites(){
   el('noSites').hidden=visible>0||(!hasSites&&!!activeClient)
   el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
 }
+// Use saved work, never the number of observations, to decide what needs follow-up.
+function workspaceSteps(data,clients){
+  const steps=[]
+  for(const client of clients.values()){
+    for(const visit of client.archive){
+      for(const task of visit.tasks){
+        const reason=task.overdue?t('Overdue','已逾期'):task.linked?t('Retest linked','已关联复测'):t('Open task','整改未完成')
+        const topic=task.topic==='coverage'?t('Policy coverage','政策完整性'):
+          task.topic==='wording'?t('Policy versions','政策版本'):task.topic?label(task.topic):''
+        const caption=task.linked?t('Verify retest','核对复测结果'):t('Continue task','继续整改')
+        steps.push({rank:task.overdue?0:task.linked?2:3,client,visit,task,label:caption,
+          name:visit.name,reason,detail:[topic,task.owner,task.due].filter(Boolean).join(' · ')})
+      }
+    }
+    if(!client.archive.length&&!data.sites.some(s=>s.grant?.client===client.id))
+      steps.push({rank:6,client,reason:t('No website yet','尚未添加网站'),label:t('Add website','添加网站')})
+  }
+  for(const site of data.sites){
+    const client=clients.get(site.grant?.client)
+    const item={client,site,name:site.name}
+    if(!allowed(site)){
+      const reason={paused:t('Authorization paused','授权已暂停'),expired:t('Authorization expired','授权已过期'),
+        future:t('Authorization starts on ','授权开始日期 ')+site.grant.start}[site.grant.state]
+      steps.push({...item,rank:1,step:'grant',reason,label:t('Review authorization','核对授权')})
+    }
+    else if(site.status==='failed')steps.push({...item,rank:4,step:'run',reason:t('Last check failed','上次检查失败'),label:t('Review site settings','检查网站设置')})
+    else if(!site.visits.length)steps.push({...item,rank:5,step:'run',reason:t('Ready for first review','尚未开展首次审计'),label:t('Prepare review','准备审计')})
+  }
+  return steps.sort((a,b)=>a.rank-b.rank||(a.task?.due||'9999-99-99').localeCompare(b.task?.due||'9999-99-99'))
+}
+
+let homeExpanded=false
+function homeView(){
+  const panel=el('dailyWork')
+  panel.hidden=true
+  panel.replaceChildren()
+  if(busy||choiceToken||batchActive||current&&!editing||el('projects').open)return
+  const clients=new Map((projectData.clients||[]).map(c=>[c.id,c]))
+  const steps=workspaceSteps(projectData,clients)
+  const recent=steps.length?[]:projectData.sites.filter(s=>s.visits.length)
+    .map(s=>({client:clients.get(s.grant?.client),name:s.name,visit:s.visits[0]}))
+    .sort((a,b)=>Date.parse(b.visit.started)-Date.parse(a.visit.started))
+  const items=steps.length?steps:recent
+  if(!items.length)return
+  panel.hidden=false
+  const head=add(panel,'div',null,'dailyHeading')
+  add(head,'h2',steps.length?t('Needs your attention','需要你跟进'):t('Recent project reports','最近的项目报告'))
+  if(items.length>3){
+    const more=add(head,'button',homeExpanded?t('Show less','收起'):t('View all ('+items.length+')','查看全部（'+items.length+'）'))
+    more.setAttribute('aria-expanded',String(homeExpanded))
+    more.onclick=()=>{homeExpanded=!homeExpanded;homeView();panel.querySelector('button')?.focus()}
+  }
+  for(const item of items.slice(0,homeExpanded?items.length:3)){
+    const row=add(panel,'div',null,'dailyRow')
+    const info=add(row,'div')
+    add(info,'strong',[item.client?.name,item.name].filter(Boolean).join(' · '))
+    const date=item.visit?new Date(item.visit.started).toLocaleDateString(document.documentElement.lang):''
+    add(info,'small',[item.reason,item.detail,date&&!item.task?date:''].filter(Boolean).join(' · '))
+    if(item.task?.overdue)row.classList.add('late')
+    const action=add(row,'button',item.label||t('Open report','打开报告'))
+    action.setAttribute('aria-label',[action.textContent,...Array.from(info.children,n=>n.textContent)].join(' · '))
+    action.onclick=async()=>{
+      if(busy||choiceToken||batchActive||projectLoading||loadingHistory)return
+      if(item.visit){
+        if(storedId===item.visit.id&&current&&editing){
+          el('edit').click()
+          if(item.task){
+            const list=report.querySelector('.executive details')
+            resetTaskFilters(list,current)
+            list.dataset.focusTask=item.task.task
+            list.open=true
+            list.scrollIntoView()
+          }
+        }else{
+          if(current&&workLogs.get(current)?.drafts.size&&!confirm(t('Discard unsaved task edits and open another report?','放弃未保存的整改修改，打开另一份报告？')))return
+          await openVisit(item.visit,item.task?.task)
+          if(el('notice').textContent){
+            const alert=add(panel,'p',el('notice').textContent)
+            alert.setAttribute('role','alert')
+          }
+        }
+        return
+      }
+      selectClient(item.client?.id||'')
+      homeTarget=item
+      openProjects()
+    }
+  }
+}
+
+let homeTarget=null
+function continueFromHome(){
+  const item=homeTarget
+  homeTarget=null
+  if(!item||!el('projects').open||el('projectNotice').textContent)return
+  if(!item.site){
+    if(el('clientSelect').value===item.client.id)el('projectUrl').focus()
+    return
+  }
+  const site=projectData.sites.find(s=>s.id===item.site.id&&inClient(s))
+  if(site)focusProject(site.id,allowed(site)?item.step:'grant')
+  else el('projectNotice').textContent=t('This site changed. Check the current project list.','网站记录已变更，请查看最新的项目列表。')
+}
+
 function dashboard(){
+  homeView()
   const sites=el("projects").open?projectData.sites.filter(inClient):projectData.sites
   const panel=el('overview')
   panel.replaceChildren()
@@ -1121,10 +1230,11 @@ function dashboard(){
   el('projectSearch').placeholder=t('Find by name or URL','搜索名称或网址')
   el('projectSearch').setAttribute('aria-label',el('projectSearch').placeholder)
   select.setAttribute('aria-label',t('Filter projects','筛选项目'))
+  el('edit').hidden=!current&&!el('projects').open
   if(el('projects').open)el('edit').textContent=t('+  New review','＋  新建审计')
-  else if(current&&editing)el('edit').textContent=t('← Back to report','← 返回报告')
+  else if(current)el('edit').textContent=editing?t('← Back to report','← 返回报告'):t('← Workspace','← 返回工作台')
   if(el('projects').open)el('where').textContent=t('Workspace  /  Clients & projects','工作台  /  客户与项目')
-  else el('where').textContent=current&&!editing?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计')
+  else el('where').textContent=current&&!editing?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  Home','工作台  /  首页')
   el('dashboardNav').textContent=t('Clients & projects','客户与项目')
   el('dashboardNav').setAttribute('aria-expanded',String(el('projects').open))
   el('historyNav').textContent=t('Review history','历史报告')
@@ -1388,7 +1498,7 @@ function portfolioView(root,client){
       add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.2',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.3',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -1729,13 +1839,14 @@ function projectView(){
 el('projects').ontoggle=()=>{
   dashboard()
   if(!el('projects').open){
+    homeTarget=null
     guidedReview.leave()
     el('projectTitle').textContent=t('Projects & Cookie history','网站项目与 Cookie 历史')
   }
   if(el('projects').open){
     window.scrollTo(0,0)
     el('projectTitle').textContent=t('Clients & projects','客户与项目')
-    projectsAction().then(guidedReview.focusClient)
+    projectsAction().then(()=>{guidedReview.focusClient();continueFromHome()})
   }
 }
 el('projectRefresh').onclick=()=>projectsAction()
@@ -2042,7 +2153,7 @@ function onboarding(hidden){
 
   el('helpStart').hidden=hidden
   el('helpStart').disabled=!!choiceToken||batchActive
-  el('helpStart').textContent=t('Guided review','分步审计')
+  el('helpStart').textContent=t('Start guided review →','开始分步审计 →')
 }
 el('helpStart').onclick=()=>guidedReview.start()
 el('tryHistory').onclick=()=>el('historyNav').click()
@@ -2255,6 +2366,7 @@ function remediation(list,d,tasks){
             data.records[x.key]=record
             Object.assign(edit,record)
             log.drafts.delete(x.key)
+            if(grant)refreshWorkspace()
             const result=controls.querySelector('.runResult')
             if(result)result.textContent=''
             stamp()
@@ -2506,7 +2618,21 @@ function decisionCard(d,site,anchor,ranks,openTask){
     card.append(breakdown)
   }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
   const foot=add(card,'div',null,'decisionFoot')
-  add(foot,'small',t('Priorities at review time. They do not indicate violations or current task status.','按审计时的证据排序，不代表违法或当前整改进度。'))
+  const context=card.querySelector('.decisionCaution')||card.querySelector('.decisionExtent')
+  context.after(foot)
+  add(card,'small',t('Priorities at review time. They do not indicate violations or current task status.','按审计时的证据排序，不代表违法或当前整改进度。'))
+  const hint=add(foot,'div',null,'nextHint')
+  add(hint,'strong',t('Next step','下一步'))
+  add(hint,'span',!tasks.length?t('Check source coverage before closing this review.','核对原文和覆盖范围后再结束审计。'):
+    mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
+    mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
+    d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
+    t('Select the questions you still need the client to answer.','勾选仍需客户确认的问题，整理材料清单。'))
+  if(mode==='conflict'&&site.highlights.length){
+    const first=add(foot,'button',t('Check first finding','核对首项发现'))
+    first.className='nextPrimary'
+    first.onclick=()=>openTask(site.highlights[0][0])
+  }
   const more=add(foot,'button',tasks.length?t(`All review tasks (${tasks.length})`,`全部核查任务（${tasks.length}）`):t('Review sources','核对来源'))
   more.onclick=()=>{
     if(!tasks.length)showTechnical(true)
@@ -2665,6 +2791,10 @@ function clientReport(d,locationOf,actions,anchor){
   }
   decisionCard(d,site,anchor,ranks,openTask)
   setupFollowup(d,tasks,openTask,summary)
+  const foot=el('decision').querySelector('.decisionFoot')
+  const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
+  primary.classList.add('nextPrimary')
+  foot.querySelector('.nextHint').after(primary)
   function printClient(){
     el('clientPaper')?.remove()
     const paper=add(document.body,'div')
@@ -2912,19 +3042,18 @@ function render() {
   el('jump').removeAttribute('aria-label')
   el('jump').removeAttribute('tabindex')
   const labels = {
-    edit:resultMode?t('+  New review','＋  新建审计'):current?t('← Back to report','← 返回报告'):t('+  New review','＋  新建审计'),
-    where:resultMode?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  New review','工作台  /  新建审计'),
+    edit:resultMode?t('← Workspace','← 返回工作台'):current?t('← Back to report','← 返回报告'):t('+  New review','＋  新建审计'),
+    where:resultMode?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  Home','工作台  /  首页'),
     sideTitle:t('Report sections','报告目录'),
     local:t('Running locally','本机运行'),
     advancedTitle:t('Advanced options','高级选项'),
     settingsTitle:t('Local settings · AI, storage and backup','本机设置 · AI、存储与备份'),
-    web:t('Website','网站审计'), doc:t('Local PDF','本地 PDF'),
+    web:t('Quick website check','快速检查网站'), doc:t('Local PDF','本地 PDF'),
     feedback:t('Report a problem on GitHub · Remove private data first ↗','在 GitHub 反馈问题 · 请先移除个人信息 ↗'),
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
-    title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Website privacy review','网站隐私审计'),
-    intro:(pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Isolated visits · No consent clicks · Local analysis','独立访问 · 不点击同意 · 本地分析')) +
-      (enabled ? t(' · AI on request',' · AI 按需启用') : t(' · AI off',' · AI 关闭')),
+    title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Privacy workspace','隐私审计工作台'),
+    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Use the guide for a client review, or check a single page below.','客户审计请使用分步引导。只查一个网页，可直接在下方输入网址。'),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     assistLabel:t('Assisted visit · one public page in a visible browser','人工辅助 · 在可见浏览器中检查一个公开页面'),
     assistHint:t('Desktop only. No forms or automated verification. Some challenges require blocked requests. This replaces multi-page mode.','仅桌面环境，单页模式。不提交表单或自动验证。部分验证依赖被阻止的请求，可能无法完成。'),
@@ -3592,7 +3721,21 @@ document.querySelectorAll('#lang button').forEach(button=>{
 })
 vaultView()
 render()
-projectAPI().then(data=>{
-  if(!projectLoading && !el('projects').open){projectData=data;dashboard()}
-}).catch(()=>{})
+let homeRefresh=0
+async function refreshWorkspace(){
+  const seq=++homeRefresh, previous=projectData
+  try{
+    const data=await projectAPI()
+    if(seq===homeRefresh&&previous===projectData&&!projectLoading&&!el('projects').open){
+      projectData=data
+      dashboard()
+    }
+  }catch{
+    if(seq===homeRefresh&&!el('projects').open&&!el('form').hidden){
+      el('dailyWork').hidden=false
+      el('dailyWork').textContent=t('Could not refresh local work. Open the client workspace to retry.','暂时无法刷新待办，请打开客户工作台重试。')
+    }
+  }
+}
+refreshWorkspace()
 detect(true)

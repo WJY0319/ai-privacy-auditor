@@ -76,6 +76,18 @@ def authorization(db, key):
     return dict(client=client, reference=reference, start=start, end=end, enabled=bool(enabled), state=state)
 
 
+def task_topic(report, key):
+    """Expose only the topic for the work list, keeping quotes and notes in the report."""
+    if key.startswith("page:"):
+        _, index, key = key.split(":", 2)
+        report = report["pages"][int(index)]["report"]
+    if key in ("coverage", "wording"):
+        return key
+    source, index = key.split(":")
+    rows = report["overview"] if source == "excerpt" else report["comparison"]["rows"]
+    return rows[int(index)].get("topic", "未识别")
+
+
 def profiles(db):
     result = []
     today = date.today().isoformat()
@@ -95,6 +107,14 @@ def profiles(db):
             FROM evidence_scope e JOIN snapshots s ON s.id=e.snapshot
             LEFT JOIN remediation r ON r.baseline=e.snapshot WHERE e.client=?
             GROUP BY e.snapshot ORDER BY s.started DESC""", (today, key)):
+            if sid in work:
+                try:
+                    report = history.read(db, sid)
+                    for task in work[sid]:
+                        task["topic"] = task_topic(report, task["task"])
+                except (HTTPException, KeyError, IndexError, ValueError, TypeError):
+                    # A damaged or older snapshot must not hide unrelated client records.
+                    pass
             archive.append(dict(id=sid, project=project, name=title, url=url, started=started,
                                 tasks=work.get(sid, []), tracked=count, overdue=overdue, linked=verified))
         result.append(dict(id=key, name=name, contact=contact, notes=notes, archive=archive))

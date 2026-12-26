@@ -407,7 +407,6 @@ main:has(#projects[open]) #decision{display:none}
 #decision li button{font-size:13px;padding:8px 4px;border:0;background:transparent}
 #decision li button:hover{text-decoration:underline}
 .decisionFoot{padding-top:12px;border-top:1px solid var(--line)}
-.decisionFoot small{font-size:12px;max-width:64%}
 #decision .decisionFoot button{color:white;background:var(--accent);padding:9px 14px}
 #decision .decisionFoot button:hover{background:#10483f}
 .executive .caseItem:focus{outline:2px solid var(--accent);outline-offset:4px}
@@ -425,7 +424,6 @@ main:has(#projects[open]) #decision{display:none}
  #decision{padding:16px}
  #decision li{grid-template-columns:1fr auto;gap:0 8px;padding:10px 0 4px}
  #decision li div{grid-column:1/-1}
- .decisionFoot small{max-width:100%}
  #decision .decisionFoot button{width:100%}
 }
 
@@ -640,9 +638,8 @@ main:not(:has(#projects[open])) #overview{display:none}
 }
 
 /* Client questions and internal guidance are separate views. */
-#decision .decisionFoot:has(#clientQuestions) small{flex:1 1 260px}
-#decision #clientQuestions,.requestShortcut{background:white;color:var(--accent);border:1px solid #95beb7}
-#decision #clientQuestions:hover,.requestShortcut:hover{background:#e6f5f0}
+.requestShortcut{background:white;color:var(--accent);border:1px solid #95beb7}
+.requestShortcut:hover{background:#e6f5f0}
 .requestShortcut{margin:6px 0;font-size:14px}
 #followup{width:min(680px,95vw);max-width:95vw;max-height:90dvh;padding:0;color:var(--ink);background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 64px #09273947;overflow:hidden}
 #followup[open]{display:flex;flex-direction:column}
@@ -676,4 +673,40 @@ main:not(:has(#projects[open])) #overview{display:none}
  .followupBody article,.requestItem{padding:12px}
  .followupRow{gap:5px}
  .requestIds,.followupBody h3 small{display:block;margin:0}
+}
+
+/* Guided start and saved work share one landing page. */
+main:not(:has(#projects[open])) header:has(#helpStart:not([hidden])){
+ display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:20px
+}
+header #helpStart{grid-area:1/2/3/3;margin:0;background:var(--accent);border-color:var(--accent);color:white;padding:13px 19px;font-size:16px}
+header #helpStart:hover{background:#064e45}
+#dailyWork{background:white;border:1px solid var(--line);border-radius:14px;padding:16px 24px 6px;margin-bottom:18px;box-shadow:var(--shadow)}
+.dailyHeading,.dailyRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dailyHeading{padding-bottom:12px}
+.dailyHeading h2{margin:0;font-size:19px}
+.dailyHeading button{border:0;padding:5px;font-size:14px}
+.dailyRow{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.dailyRow small{display:block;margin-top:2px;font-size:14px}
+.dailyRow.late small{color:#944017}
+.dailyRow button{flex:none;font-size:14px;padding:8px 13px}
+#decision .decisionFoot{justify-content:flex-start}
+#decision .nextHint{display:grid;gap:3px;flex:1 1 260px;font-size:14px}
+#decision .nextHint strong{color:var(--ink);font-size:16px}
+#decision .decisionFoot button:not(.nextPrimary){background:white;color:var(--accent);border:1px solid var(--line);order:2}
+#decision .decisionFoot button:not(.nextPrimary):hover{background:#edf8f4}
+@media(max-width:700px){
+ main:not(:has(#projects[open])) header:has(#helpStart:not([hidden])){display:block}
+ header #helpStart{margin:12px 0 0;width:100%}
+ #dailyWork{padding:14px 16px 4px}
+ .dailyRow button{padding:8px;max-width:43%}
+ .dailyHeading h2{font-size:17px}
+ #decision .nextHint{flex-basis:100%}
+}
+#decision .decisionFoot{margin:14px 0 20px;padding:14px 0;border-bottom:1px solid var(--line)}
+#decision .decisionFoot button.nextPrimary{background:var(--accent);color:white;border-color:var(--accent)}
+#decision .decisionFoot button.nextPrimary:hover{background:#064e45}
+#decision>small{display:block;margin-top:14px}
+@media(max-width:980px){
+ body:has(#edit[hidden]) aside{display:flex;align-items:center;justify-content:space-between}
 }
