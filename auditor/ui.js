@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.7.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.8.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1151,6 +1151,26 @@ function homeView(){
   if(busy||choiceToken||batchActive||current&&!editing||el('projects').open)return
   const clients=new Map((projectData.clients||[]).map(c=>[c.id,c]))
   const steps=workspaceSteps(projectData,clients)
+  const inbox=el('tryTasks')
+  inbox.replaceChildren()
+  entryIcon(inbox,'tryTasks')
+  add(inbox,'strong',t('To-do list','处理待办')+' · '+steps.length)
+  add(inbox,'small',steps.length?t('Review outstanding work','查看待跟进事项'):t('No outstanding items','暂无待办'))
+  inbox.onclick=()=>{
+    if(!steps.length){
+      panel.hidden=false
+      panel.replaceChildren()
+      add(panel,'h2',t('No outstanding items','暂无待办'))
+      add(panel,'p',t('Client replies, overdue tasks and authorization reminders will appear here.','客户回复、逾期任务和授权提醒将在这里显示。'))
+      add(panel,'button',t('Back','返回')).onclick=()=>{homeView();inbox.focus()}
+    }else{
+      homeExpanded=true
+      homeView()
+    }
+    panel.tabIndex=-1
+    panel.focus({preventScroll:true})
+    panel.scrollIntoView({block:'center'})
+  }
   const recent=steps.length?[]:projectData.sites.filter(s=>s.visits.length)
     .map(s=>({client:clients.get(s.grant?.client),name:s.name,visit:s.visits[0]}))
     .sort((a,b)=>Date.parse(b.visit.started)-Date.parse(a.visit.started))
@@ -1520,7 +1540,7 @@ function portfolioView(root,client){
       `)
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.7',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.8',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -2137,6 +2157,7 @@ let browserReady = null
 // The workspace is local-only. Icons use fixed paths and inherit the text colour.
 function entryIcon(button,id){
   const paths={
+    tryTasks:'M9 5h12M9 12h12M9 19h12M2 5l1.5 1.5L6 3M2 12l1.5 1.5L6 10M2 19l1.5 1.5L6 17',
     tryHistory:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
     tryProject:'M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18',
     demo:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 8l6 4-6 4Z'
@@ -2151,7 +2172,7 @@ function entryIcon(button,id){
 }
 function quickActions(){
   const options=[
-    ['tryProject',t('Client workspace','客户工作台'),t('Sites, permissions and retests','管理网站、授权和复测')],
+    ['tryProject',t('Manage clients','管理客户'),t('Sites, permissions and retests','网站、授权和复测')],
     ['tryHistory',t('Saved reports','历史报告'),t('Reopen or compare reviews','查看报告或对比变化')],
     ['demo',t('Run demo','运行内置示例'),t('Try a fictional store offline','离线体验模拟商店')]
   ]
@@ -2185,11 +2206,17 @@ function onboarding(hidden){
 
   el('helpStart').hidden=hidden
   el('helpStart').disabled=!!choiceToken||batchActive
-  el('helpStart').textContent=t('Start guided review →','开始分步审计 →')
+  el('helpStart').textContent=t('Guide me','带我操作')
 }
 el('helpStart').onclick=()=>guidedReview.start()
 el('tryHistory').onclick=()=>el('historyNav').click()
 el('tryProject').onclick=()=>openProjects()
+el('url').addEventListener('blur',normalizeAddress)
+el('url').addEventListener('keydown',event=>{if(event.key==='Enter')normalizeAddress()})
+function normalizeAddress(){
+  const field=el('url'),value=field.value.trim()
+  if(/^[^\s/:?#@]+\.[^\s/:?#@]+(?:[/?#]|$)/u.test(value)&&!value.includes('@'))field.value='https://'+value
+}
 fetch('/setup').then(r=>r.json()).then(data=>{
   browserReady=data.browser
   onboarding(busy || !!(current && !editing))
@@ -2396,6 +2423,7 @@ function remediation(list,d,tasks){
               body:JSON.stringify({state:stage,note:text,revision,retest,owner:edit.owner,due_date:edit.due_date})})
             const record=await r.json()
             data.records[x.key]=record
+            el('workChecklist')?.refresh()
             Object.assign(edit,record)
             log.drafts.delete(x.key)
             if(grant)refreshWorkspace()
@@ -2658,7 +2686,7 @@ function policyDialog(d,root,verify){
   const close=add(head,'button',t('Close','关闭'))
   close.onclick=()=>modal.close()
   add(modal,'p',d.final_host+' · '+new Date(d.started_utc).toLocaleString())
-  add(modal,'p',t('A new local version uses the original main-page observations and checklists. Other pages and the original report stay unchanged.','新版本沿用主页面的原始观测和核查清单。原报告与其他页面的证据保持不变。'))
+  add(modal,'p',t('This creates a new local version using the original visit. Replies and task progress stay with the original report.','将沿用原访问创建本地新版本。已有回复与整改进度保留在原报告中。'))
   const source=add(modal,'div'),preview=add(modal,'div'),message=add(modal,'p')
   message.setAttribute('role','status')
   const lock=value=>{
@@ -2761,11 +2789,139 @@ function policyDialog(d,root,verify){
   modal.showModal()
 }
 
+// The four phases describe work, not an assessment of compliance.
+function auditSteps(container,phase,documentOnly=false){
+  container.replaceChildren()
+  container.className='auditSteps transient'
+  container.setAttribute('role','list')
+  container.setAttribute('aria-label',t('Review steps','审计流程'))
+  const names=[documentOnly?t('Choose policy','选择政策'):t('Enter site','输入网站'),
+    documentOnly?t('Read text','读取正文'):t('Check site','自动检查'),t('Review findings','核实发现'),t('Prepare report','准备报告')]
+  names.forEach((name,i)=>{
+    const item=add(container,'span')
+    item.setAttribute('role','listitem')
+    if(i+1===phase)item.setAttribute('aria-current','step')
+    add(item,'b',i+1)
+    item.append(name)
+  })
+}
+
+// Read only aggregate counts for this saved version. Never infer manual sign-off.
+const reviewedExports=new WeakMap()
+function workChecklist(d,tasks,card){
+  const key=storedId, link=d.supplement
+  const panel=add(card,'details',null,'workChecklist transient')
+  panel.id='workChecklist'
+  const title=add(panel,'summary')
+  const body=add(panel,'div')
+  const documentOnly=['notice','pdf'].includes(d.mode)
+  const focus=id=>{
+    const node=el(id)
+    if(!node)return
+    node.tabIndex=-1
+    node.focus({preventScroll:true})
+    node.scrollIntoView({block:'start'})
+  }
+  function draw(records,unavailable=false){
+    if(!panel.isConnected||current!==d||storedId!==key)return
+    body.replaceChildren()
+    const rows=[]
+    const row=(name,state,done,action)=>rows.push({name,state,done,action})
+    const missing=(d.pages||[]).filter(page=>!page.report).length
+    if(!documentOnly)row(d.demo?t('Simulated visit','模拟访问'):t('Page observations','页面观测'),
+      missing?t(missing+' unavailable',missing+' 页未取得'):t('Collected','已取得'),!missing,()=>focus('evidence'))
+    const coverage=d.comparison.coverage
+    const full=coverage==='extracted'&&!d.pages?.some(x=>x.report&&x.report.comparison.coverage!=='extracted')
+    row(t('Policy text','政策正文'),full?t('Extracted','已提取'):coverage==='missing'?t('Missing','未取得'):t('Check completeness','需检查完整性'),full,
+      ()=>{
+        if(coverage!=='extracted'&&el('supplementPolicy'))el('supplementPolicy').click()
+        else if(d.policy.text){showTechnical(true);focus('original')}
+        else focus('evidence')
+      })
+    if(!documentOnly&&!d.demo)row(t('Policy applicability','政策适用范围'),
+      link?.verified?t('Confirmed manually','人工已确认'):link?t('Check the source','核实来源'):t('Check scope and date','核对范围和日期'),
+      !!link?.verified,async()=>{
+        if(el('verifyPolicy'))el('verifyPolicy').click()
+        else if(!link&&d.policy.text&&d.policy.source&&d.version?.startsWith('4.')){
+          if(!key)await saveCurrent(true)
+          if(storedId&&current===d)policyDialog(d,storedId,true)
+        }else if(!d.policy.text&&el('supplementPolicy'))el('supplementPolicy').click()
+        else{showTechnical(true);focus(d.policy.text?'original':'evidence')}
+      })
+    const topics=records?.topics||[]
+    const pending=topics.find(x=>x.counts.missing+x.counts.pending+x.counts.more)
+    const materials=topics.reduce((n,x)=>n+Object.values(x.counts).reduce((a,b)=>a+b,0),0)
+    const verified=topics.reduce((n,x)=>n+x.counts.verified,0)
+    const resolved=tasks.filter(x=>records?.tasks[x.key]?.state==='resolved').length
+    const unknown=unavailable?t('Refresh to retry','刷新重试'):!key?t('Save to track','保存后跟进'):!records?t('Loading…','正在读取…'):''
+    if(el('clientQuestions'))row(t('Client materials','客户材料'),unknown||(materials?t(verified+' of '+materials+' verified','已核实 '+verified+' / '+materials):t('None recorded','暂无登记')),
+      !!materials&&verified===materials,()=>openCorrespondence(pending?.topic||topics[0]?.topic||''))
+    if(tasks.length)row(t('Review tasks','核查任务'),unknown||t(resolved+' of '+tasks.length+' resolved','已解决 '+resolved+' / '+tasks.length),
+      resolved===tasks.length,()=>{const list=el('taskList');list.open=true;resetTaskFilters(list,d);focus('taskList')})
+    const reviewed=reviewedExports.has(d)&&!unavailable&&(!key||records)&&
+      reviewedExports.get(d)===JSON.stringify(records||{topics:[],tasks:{}})
+    row(t('Client report','客户报告'),reviewed?t('Last export reviewed here','本次已复核导出稿'):t('Review before export','导出前复核'),reviewed,()=>el('clientPrint').click())
+    title.textContent=t('Work checklist','审计工作清单')+' · '+t(rows.filter(x=>x.done).length+' of '+rows.length+' complete','已完成 '+rows.filter(x=>x.done).length+' / '+rows.length)
+    if(d.demo)title.textContent=t('Example · ','示例 · ')+title.textContent
+    add(body,'small',t('Work progress only. Missing records do not establish risk. Approval applies to one export.','仅反映工作进度。未登记不代表存在风险，交付确认仅对当次导出有效。'))
+    for(const entry of rows){
+      const button=add(body,'button')
+      button.dataset.done=String(entry.done)
+      add(button,'span',(entry.done?'✓  ':'○  ')+entry.name)
+      add(button,'strong',entry.state+'  ›')
+      button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
+    }
+    if(pending&&coverage==='extracted'&&card.dataset.mode!=='conflict'&&(!link||link.verified)){
+      hint.textContent=t('Review the outstanding client materials before preparing the report.','请先核对待处理的客户材料，再准备报告。')
+      guide(t('Review materials','核对材料'),()=>openCorrespondence(pending.topic))
+    }else if(link&&!link.verified){
+      hint.textContent=t('Check who published this policy and when it applied.','请核对政策发布方和生效日期。')
+      promote(el('verifyPolicy'))
+    }else if(!documentOnly&&!d.demo&&coverage!=='extracted'&&!link&&el('supplementPolicy')){
+      hint.textContent=t('Add the complete policy before relying on these findings.','先补充完整政策，再判断这些发现。')
+      promote(el('supplementPolicy'))
+    }else if(reviewed){
+      hint.textContent=t('You reviewed the last export in this tab. Confirm delivery separately.','你已在本页核对上次导出稿，是否交付请另行确认。')
+    }else if(records&&!pending&&tasks.length&&resolved===tasks.length&&full&&!missing){
+      hint.textContent=t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
+      guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
+    }
+  }
+  function promote(button){
+    originalPrimary.classList.remove('nextPrimary')
+    button.classList.add('nextPrimary')
+    originalPrimary.before(button)
+  }
+  function guide(label,action){
+    const button=add(originalPrimary.parentNode,'button',label,'nextPrimary')
+    button.id='workNext'
+    button.onclick=action
+    promote(button)
+  }
+  const hint=card.querySelector('.nextHint span'),originalHint=hint.textContent
+  const originalPrimary=card.querySelector('.nextPrimary')
+  let sequence=0
+  async function refresh(){
+    const request=++sequence
+    let records=null,failed=false
+    if(key)try{records=await (await archiveRequest('/'+key+'/delivery')).json()}catch{failed=true}
+    if(request!==sequence||!panel.isConnected)return
+    card.querySelector('#workNext')?.remove()
+    originalPrimary.classList.add('nextPrimary')
+    hint.textContent=originalHint
+    draw(records,failed)
+  }
+  panel.refresh=refresh
+  panel.ontoggle=()=>{if(panel.open)refresh()}
+  if(key)draw(null)
+  refresh()
+}
+
 function decisionCard(d,site,anchor,ranks,openTask){
   const {tasks}=site
   const {mode,heading,extent,caution,counts}=decisionPlan(d,site)
   const card=add(report,'section',null,'decision transient')
-  el('title').closest('header').after(card)
+  el('reviewSteps').after(card)
   anchor(card,'decision',t('Decision brief','决策摘要'))
   card.dataset.mode=mode
   const top=add(card,'div',null,'decisionTop')
@@ -2806,6 +2962,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
   if(tasks.length){
     add(card,'h3',t('Where to start','建议先核查'))
     const rows=add(card,'ol')
+    const questions=followupGroups(d,tasks)
     for(const [i,x] of site.highlights){
       const row=taskRow(d,x.key)
       const [owner,question]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),x.action]
@@ -2815,18 +2972,28 @@ function decisionCard(d,site,anchor,ranks,openTask){
       const first=rows.children.length===1
       add(desc,'strong',title+(!first&&row?.requests?' · '+row.observed:''))
       add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
-      if(first){
-        const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
+      const explanation=first?desc:add(desc,'details',null,'findingDetails')
+      if(!first)add(explanation,'summary',t('Why this matters and what to ask','查看原因与核查问题'))
+      const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
           x.key.endsWith('wording')?t('Different pages may apply different terms.','不同页面可能适用不同条款。'):
           t('A clause may only apply to certain data or features.','这项条款可能只适用于特定数据或功能。')
-        showSummary(desc,row?findingSummary(row):[x.reason,impact,owner+' · '+question])
-      }else{
-        add(desc,'p',question)
-        add(item,'span',owner)
-      }
+      showSummary(explanation,row?findingSummary(row):[x.reason,impact,owner+' · '+question])
       const jump=add(item,'button',t('Evidence ↗','查看依据 ↗'))
       jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
       jump.onclick=()=>openTask(i)
+      const related=questions.filter(group=>group.indices.includes(i))
+      if(related.length){
+        const ask=add(explanation,'button',t('View client question','查看客户问题'),'askFinding')
+        ask.onclick=()=>{
+          el('clientQuestions').click()
+          const input=Array.from(document.querySelectorAll('#followup .requestItem input')).find(x=>x.value===related[0].key)
+          if(input){
+            input.closest('label').classList.add('linkedQuestion')
+            input.focus({preventScroll:true})
+            input.scrollIntoView({block:'center'})
+          }
+        }
+      }
     }
     card.append(breakdown)
   }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
@@ -3062,7 +3229,9 @@ function clientReport(d,locationOf,actions,anchor){
       drafts:!!workLogs.get(d)?.drafts.size,
       load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
       build:buildPaper,
-      send:paper=>{
+      send:(paper,_window,records)=>{
+        reviewedExports.set(d,JSON.stringify(records))
+        el('workChecklist')?.refresh()
         if(include)include.checked=false
         paper.id='clientPaper'
         document.body.append(paper)
@@ -3073,6 +3242,8 @@ function clientReport(d,locationOf,actions,anchor){
   }
   const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Review client PDF','交付复核 / PDF'))
   btn.id='clientPrint'
+  workChecklist(d,tasks,el('decision'))
+  foot.after(el('workChecklist'))
   btn.onclick=printClient
   add(panel,'button',t('Review client report','复核客户报告')).onclick=printClient
   if(tasks.length)anchor(list,'taskList',t('Tasks and retests','任务与复测'))
@@ -3266,6 +3437,8 @@ function render() {
   feedbackPanel(!!resultMode)
   onboarding(busy || !!resultMode)
   el('form').hidden = !!resultMode
+  auditSteps(el('reviewSteps'),busy?2:resultMode?3:1,resultMode?!!current.mode:pdfMode||busy&&noticeInProgress)
+
   el('sideTitle').hidden = !resultMode
   el('edit').disabled = busy
   readingStops=[]
@@ -3284,7 +3457,7 @@ function render() {
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
     title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Privacy workspace','隐私审计工作台'),
-    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Use the guide for a client review, or check a single page below.','客户审计请使用分步引导。只查一个网页，可直接在下方输入网址。'),
+    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter a page you have permission to check. For a client audit, choose Guide me.','输入获授权的网址即可检查。为客户审计时，选择「带我操作」。'),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     assistLabel:t('Assisted visit · one public page in a visible browser','人工辅助 · 在可见浏览器中检查一个公开页面'),
     assistHint:t('Desktop only. No forms or automated verification. Some challenges require blocked requests. This replaces multi-page mode.','仅桌面环境，单页模式。不提交表单或自动验证。部分验证依赖被阻止的请求，可能无法完成。'),
@@ -3302,7 +3475,7 @@ function render() {
     acceptChoice:t('I accepted on the site','我已在网站同意'),rejectChoice:t('I rejected on the site','我已在网站拒绝'),
     manual:t('Specify a policy URL (optional)','指定隐私政策网址（可选）'),
     policyHint:t('Only use an authorised official page. This replaces automatic discovery.','仅填写获授权的官方页面，将替代自动查找。'),
-    address:t('Public URL you have permission to review','获授权的公开网址'),
+    address:t('Authorized website address','获授权的网站地址'),
     legend:t('Review checklists (optional)','复核法域（可选）'),
     AU:t('Australia · APPs','澳大利亚 APPs'), EU:t('EU · GDPR','欧盟 GDPR'),
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始审计'), revision:t('Run changed demo','运行变更版示例')
@@ -3753,10 +3926,12 @@ function watchAudit(token,total){
   return ()=>{active=false;clearInterval(timer);panel.hidden=true;panel.replaceChildren()}
 }
 
+let noticeInProgress=false
 async function run(demo,revised=false,notice=false,guide=null) {
   if(batchActive){openProjects();return}
   if (busy || choiceToken) return
   editing=!!current
+  noticeInProgress=notice
   busy = true
   error = 0
   const data = {demo,revised,demo_language:t('en','zh'),url:demo?'':el('url').value,policy_url:demo?'':el('policyUrl').value.trim(),
@@ -3983,6 +4158,9 @@ async function refreshWorkspace(){
     }
   }catch{
     if(seq===homeRefresh&&!el('projects').open&&!el('form').hidden){
+      el('tryTasks').replaceChildren()
+      add(el('tryTasks'),'strong',t('Reload to-do list','重新读取待办'))
+      el('tryTasks').onclick=refreshWorkspace
       el('dailyWork').hidden=false
       el('dailyWork').textContent=t('Could not refresh local work. Open the client workspace to retry.','暂时无法刷新待办，请打开客户工作台重试。')
     }

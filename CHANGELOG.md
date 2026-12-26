@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.8.0 (unreleased)
+
+- Put website review, client management and a counted to-do list on the home screen. Show the current phase from source selection through report preparation.
+- Expand highlighted findings in plain language and jump to related client questions without changing draft selections.
+- Show evidence, material verification, saved tasks and per-export review status in an actionable checklist. Confirm an existing website policy in a linked version without revisiting the site.
+
 ## 4.7.0 (unreleased)
 
 - Supplement a saved 4.x website review with a manually selected policy URL or local searchable PDF. Preview the extracted evidence before saving.

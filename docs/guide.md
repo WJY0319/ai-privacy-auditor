@@ -6,7 +6,16 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 Paste an authorized public URL and choose **Review website**, or choose **Local PDF** for a document. **Advanced options** contains assisted browsing, extra pages, screenshots, Cookie comparisons, a policy URL and regional checklists. The collapsed row shows your selections. Open **Local settings** for AI, storage and backups.
 
-Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Start guided review**.
+Use **Manage clients** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Guide me**.
+
+## Four steps
+
+1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. Use **Guide me** for client authorization or **Run demo** to practice offline.
+2. **Check site**. Wait for the browser to load the page and read the policy. If access fails, check the address or request a copy. A document review alone provides no website observations.
+3. **Review findings**. Read the first card. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
+4. **Prepare report**. Open **Review client PDF**, enter the reviewer, preview and approve the individual export. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
+
+The counts cover this version's recorded work only. They do not measure compliance. A short or missing policy remains a gap. A received document still needs verification. The home **To-do list** leads to saved follow-ups, client tasks and authorization reminders.
 
 ## Supplement a website report
 
@@ -25,7 +34,7 @@ If the website loaded but policy evidence is missing or short, choose **Save thi
 
 ## Daily work
 
-Start a client review with **Start guided review**. For one authorized URL, use the quick form. Open **Run demo** to practice offline. In the decision brief, follow **Next step** to review the evidence or prepare questions. **Workspace** returns you home. Save changes before opening another report.
+Start a client review with **Guide me**. For one authorized URL, use the quick form. Open **Run demo** to practice offline. In the decision brief, follow **Next step** to review the evidence or prepare questions. **Workspace** returns you home. Save changes before opening another report.
 
 Home shows up to three actions initially. Expand the list for the rest. Overdue client tasks come first, then authorization issues, linked retests and other open client tasks. Failed visits and initial setup also appear. Opening a row only brings up the relevant form, saved report or task. Confirm the scope before starting a visit.
 
@@ -237,6 +246,15 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 ## 中文说明
 
+### 四步操作
+
+1. **输入网站**。填写获授权的网址，也可以只输入域名，系统默认补上 HTTPS。客户项目可选 **带我操作**。首次体验可选 **运行内置示例**，无需访问真实网站。
+2. **自动检查**。等待系统读取页面和政策。遇到访问限制时先核对地址，或请客户提供政策副本。单独复核文档无法判断网站实际行为。
+3. **核实发现**。先读第一张卡片，再按需展开其他发现。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
+4. **准备报告**。选择 **交付复核 / PDF**，填写复核人，预览并确认本次导出。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
+
+进度只统计本版报告的工作记录，不代表合规程度。正文过短或缺失仍需补查，收到客户材料后还需核实。首页 **处理待办** 可定位到已保存的客户跟进、整改任务和授权提醒。
+
 ### 补充网站报告
 
 1. 打开 4.x 的网站报告，在决策摘要选择 **补充政策**。按提示将原报告保存到本机。模拟示例和单独的政策报告没有此入口。
@@ -254,11 +272,11 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 
-首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击 **开始分步审计** 可按提示设置检查范围。
+首页可直接进入 **管理客户**、打开 **历史报告** 或 **运行内置示例**。点击 **带我操作** 可按提示设置检查范围。
 
 ### 日常工作
 
-客户项目用 **开始分步审计**，单页检查可直接输入获授权的网址。首次体验可先 **运行内置示例**。打开报告后，按决策摘要中的 **下一步** 核对证据或整理客户问题。点击 **返回工作台** 可处理其他事项。换报告前请先保存修改。
+客户项目用 **带我操作**，单页检查可直接输入获授权的网址。首次体验可先 **运行内置示例**。打开报告后，按决策摘要中的 **下一步** 核对证据或整理客户问题。点击 **返回工作台** 可处理其他事项。换报告前请先保存修改。
 
 首页先列出三项待办，可展开查看全部。逾期整改优先，其次是授权异常、已关联复测和其他未完成的客户任务。检查失败、待首次审计和待添加网站也会显示。点击只会定位至对应表单、报告或任务，确认范围后再手动检查。
 

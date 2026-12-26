@@ -180,7 +180,7 @@ class Interface(unittest.TestCase):
                             page.request.delete(page.url+'history/'+entry['id'],headers={'X-History':'1'})
 
                     page.reload()
-                    self.assertEqual(page.locator('#entryPoints button svg[aria-hidden=true]').count(), 3)
+                    self.assertEqual(page.locator('#entryPoints button svg[aria-hidden=true]').count(), 4)
                     page.wait_for_function("document.getElementById('connection').textContent.includes('Start Ollama and retry.')")
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
                         page.screenshot(path='docs/start.png')
@@ -197,7 +197,7 @@ class Interface(unittest.TestCase):
                     page.click('#jump a[href="#findings"]')
                     page.locator('#jump a[href="#findings"][aria-current=location]').wait_for()
                     finding=page.locator('.finding').first
-                    self.assertEqual(page.locator('#decision .findingSummary dt').all_text_contents(),
+                    self.assertEqual(page.locator('#decision li:first-child .findingSummary dt').all_text_contents(),
                                      ['What we found','Why it matters','Next step'])
                     self.assertEqual(finding.locator('.findingSummary dd').count(),3)
                     self.assertFalse(finding.locator('.extra').is_visible())
@@ -264,7 +264,7 @@ class Interface(unittest.TestCase):
                     self.assertIn('unknown provider', page.inner_text('#decision h2'))
                     self.assertEqual(page.locator('#decision li').count(), 3)
                     self.assertEqual(page.inner_text('#decision .decisionID'), 'A02 · P2')
-                    page.locator('#decision li button').first.click()
+                    page.locator('#decision li > button').first.click()
                     self.assertTrue(page.locator('.caseItem').nth(1).evaluate('e=>e===document.activeElement'))
                     page.locator('.executive details summary').click()
                     self.assertEqual(page.evaluate('''() => {
@@ -362,7 +362,7 @@ class Interface(unittest.TestCase):
                         page.get_by_text('Download JSON').click()
                     data = json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
                     self.assertNotIn('TEST-927', str(data))
-                    self.assertEqual(data['version'], '4.7.0')
+                    self.assertEqual(data['version'], '4.8.0')
                     panel = page.locator('#reportFeedback')
                     self.assertTrue(panel.is_visible())
                     repo = 'https://github.com/WJY0319/ai-privacy-auditor'

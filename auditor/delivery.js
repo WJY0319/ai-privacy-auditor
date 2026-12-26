@@ -59,6 +59,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',sh
   title.id='deliveryTitle'
   const close=add(top,'button',t('Cancel','取消'))
   const content=add(dialog,'div',null,'deliveryScroll')
+  if(!portfolio)auditSteps(add(content,'div'),4,!!current?.mode)
   const editor=add(content,'div',null,'deliveryEditor')
   const foot=add(dialog,'div',null,'deliveryControls')
   const status=add(foot,'small',t('Loading saved records…','正在读取已保存的记录…'))
@@ -191,7 +192,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',sh
       paper.classList.remove('draftPaper')
       for(const link of paper.querySelectorAll('a'))link.inert=false
       dialog.close()
-      send(paper,w)
+      send(paper,w,fresh)
     }catch(e){
       w?.close()
       confirm.checked=false

@@ -792,3 +792,57 @@ main:has(#projects[open]) #recovery:not([hidden]) {display:none}
 #policyDialog pre {white-space:pre-wrap;overflow:auto;max-height:24vh;font:inherit;background:#f1f6f8;padding:12px}
 #policyDialog :is(#readPolicy,#applyPolicy) {background:var(--accent);color:white;border-color:var(--accent);margin-bottom:8px}
 #policyDialog [role=status]:not(:empty) {color:#8b4715;margin-top:12px}
+
+/* Keep the current phase visible without implying an audit score. */
+.auditSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 20px}
+.auditSteps span{display:flex;gap:8px;align-items:center;padding:9px 6px;border-bottom:2px solid #d7e1e8;font-size:14px;color:#536879;font-weight:550}
+.auditSteps b{border-radius:50%;background:#e7eef3;min-width:24px;text-align:center;line-height:24px;font-size:13px}
+.auditSteps [aria-current]{color:#006858;border-color:currentColor;font-weight:700}
+.auditSteps [aria-current] b{color:white;background:#006858}
+main:has(#projects[open]) #reviewSteps{display:none}
+header #helpStart{background:#fff;color:#006858;border:1px solid #accfc6;padding:10px 16px}
+header #helpStart:hover{background:#edf8f4;color:#07594c}
+#entryPoints{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#tryTasks svg{background:#fef3d9;color:#865400}
+#entryPoints :is(#demo,#tryHistory){padding:8px 14px;display:flex;background:transparent;box-shadow:none;border-color:transparent;font-size:14px}
+#entryPoints :is(#demo,#tryHistory) small{display:none}
+#entryPoints :is(#demo,#tryHistory) svg{width:24px;height:24px;padding:3px}
+#entryPoints :is(#demo,#tryHistory):hover{background:#edf5f7}
+#decision .workChecklist{background:#f5f8fb;border-radius:9px;padding:0 15px;margin:0 0 16px}
+.workChecklist summary{padding:12px 0;font-size:14px;font-weight:650;color:#26445b;cursor:pointer}
+.workChecklist small{display:block;margin-bottom:10px}
+#decision .workChecklist button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:none;border-top:1px solid #dbe5ec;background:transparent;color:#354e62;font-size:14px;padding:11px 0;margin:0;border-radius:0}
+#decision .workChecklist button strong{color:#875317;text-align:right;font-weight:600}
+#decision .workChecklist button[data-done=true] strong{color:#006858}
+#decision .workChecklist button:hover{background:#e7f1f4}
+#decision li{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+#decision li>div{grid-area:1/1;min-width:0}
+#decision .findingDetails{margin:6px 0 0;border:none;padding:0;background:transparent}
+.findingDetails summary{cursor:pointer;color:#096353;font-size:14px}
+#decision .askFinding{margin-top:8px;padding:6px 10px;color:#006858;background:white;border:1px solid #bbd8d2}
+#followup .linkedQuestion{outline:2px solid #11836c;outline-offset:-2px;background:#eefaf6}
+@media(max-width:680px){
+ .auditSteps{gap:4px;margin-bottom:14px}
+ .auditSteps span{flex-direction:column;gap:4px;font-size:12px;text-align:center;padding:6px 2px}
+ #entryPoints button{padding:10px;column-gap:6px}
+ #entryPoints button strong{font-size:14px}
+ #entryPoints #tryTasks{padding-left:10px}
+ #entryPoints #tryProject svg{display:none}
+ #entryPoints #tryProject{grid-template-columns:1fr}
+ #entryPoints #tryProject small{grid-column:1}
+ #entryPoints :is(#demo,#tryHistory){padding:6px}
+ #decision li{display:flex;flex-direction:column;align-items:stretch}
+ #decision li>button{order:2;align-self:flex-start}
+}
+@media(max-width:680px){
+ #entryPoints #tryTasks{grid-template-columns:1fr}
+ #entryPoints #tryTasks svg{display:none}
+ #entryPoints #tryTasks small{grid-column:1}
+ body:has(#entryPoints:not([hidden])):not(:has(#projects[open])) aside{padding:10px 16px;min-height:0}
+ main:has(#entryPoints:not([hidden])):not(:has(#projects[open])) header:has(#helpStart:not([hidden])){display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0}
+ header #helpStart{padding:8px 10px;font-size:14px;margin:0;grid-area:1/2}
+ header:has(#helpStart:not([hidden])) #intro{grid-column:1/-1;margin:0;font-size:14px}
+ header:has(#helpStart:not([hidden])) h1{font-size:21px;margin:0}
+ #form{padding:16px}
+ #status{margin:10px 0;font-size:13px}
+}

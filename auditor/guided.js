@@ -19,7 +19,7 @@ function mountGuidedReview(){
     return b
   }
   function step(n,text){
-    el('walkStep').textContent=t('Guided review','分步审计')+'   '+n+' / 3'
+    el('walkStep').textContent=t('Step 1 of 4 · ','第 1 步，共 4 步 · ')+[null,t('Choose a review','选择检查方式'),t('Choose a source','选择来源'),t('Check scope','核对范围')][n]
     title.textContent=text
     actions.replaceChildren()
     body.replaceChildren()
@@ -228,6 +228,7 @@ function mountGuidedReview(){
       if(client){
         waiting=true
         body.inert=actions.inert=el('dismiss').disabled=true
+        el('walkStep').textContent=t('Step 2 of 4 · Check site','第 2 步，共 4 步 · 自动检查')
         message.textContent=t('Checking permission and reviewing the page…','正在核对授权并检查页面…')
         let saved
         try{

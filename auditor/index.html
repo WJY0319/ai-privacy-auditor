@@ -164,7 +164,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.7</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.8</small></div>
 <button id="edit" type="button"></button>
 <div class="workspaceNav"><button id="dashboardNav" aria-controls="projects"></button><button id="historyNav" aria-controls="archive"></button></div>
 <div class="sideTitle" id="sideTitle"></div>
@@ -173,8 +173,8 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><span id="lang" role="group" aria-label="Language / 语言"><button type="button" lang="en" data-language="en">English</button><button type="button" lang="zh-CN" data-language="zh">中文</button></span></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 4.7</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div><button id="helpStart" type="button"></button></header>
-<div id="dailyWork" hidden></div>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 4.8</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div><button id="helpStart" type="button"></button></header>
+<div id="reviewSteps"></div>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
 <div class="walkHead"><span id="walkStep"></span><button id="dismiss" type="button">×</button></div>
 <h2 id="welcomeTitle" tabindex="-1"></h2>
@@ -185,7 +185,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <form id="form">
 <div class="modes"><button type="button" id="web"></button><button type="button" id="doc"></button></div>
 <div id="upload" hidden><label><strong id="fileLabel"></strong><input type="file" id="file" accept=".pdf,application/pdf"></label><small id="fileHint"></small></div>
-<div id="site"><label><strong id="address"></strong><input type="url" required id="url" placeholder="https://example.com"></label>
+<div id="site"><label><strong id="address"></strong><input type="url" required id="url" inputmode="url" autocomplete="url" placeholder="https://example.com"></label>
 </div>
 <button id="start"></button>
 <details id="advanced"><summary><strong id="advancedTitle"></strong><span id="scopePreview"></span></summary>
@@ -217,10 +217,12 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <div id="auditProgress" hidden></div><p id="status" role="status"></p><div id="recovery" hidden></div>
 <div id="entryPoints">
 <button id="tryProject" type="button" aria-controls="projects"></button>
+<button id="tryTasks" type="button" aria-controls="dailyWork"></button>
 <button id="tryHistory" type="button" aria-controls="archive"></button>
 <button id="demo" type="button"></button>
 </div>
 
+<div id="dailyWork" hidden></div>
 <div id="overview" hidden></div>
 <details id="projects"><summary id="projectTitle"></summary>
 <button id="projectBack"></button><p id="projectHelp"></p><div id="clientDesk"></div><form id="projectForm">

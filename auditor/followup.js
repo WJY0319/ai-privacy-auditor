@@ -515,6 +515,7 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
           const body={revision:rec.revision,sent:sent.value||null,due:due.value||null,closed:closed.checked,reply:reply.value.trim(),materials}
           const r=await archiveRequest(path+'/'+topic,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
           records[topic]=await r.json()
+          el('workChecklist')?.refresh()
           show(topic,true)
           refreshWorkspace()
         }catch(e){

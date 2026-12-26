@@ -15,7 +15,7 @@ No account, API key or model required. The built-in demo uses simulated pages. O
 
 ## Start a client review
 
-Choose **Client workspace → New client**. Add an authorized URL, review the authorization form and enable checks. Saving permission only moves focus to the check button. You decide when to start the visit. [Client workflow](docs/clients.md) · [Offline detection checks](benchmarks/validation40.md)
+Choose **Manage clients → New client**. Add an authorized URL, review the authorization form and enable checks. Saving permission only moves focus to the check button. You decide when to start the visit. [Client workflow](docs/clients.md) · [Offline detection checks](benchmarks/validation40.md)
 
 ## Client reports and storage
 
@@ -35,7 +35,9 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.7 development build, choose **Supplement policy** in a website report to add a policy URL or searchable PDF. Save a new analysis and keep the original visit. [How to check applicability](docs/guide.md#supplement-a-website-report) · [Website checks and limitations](benchmarks/validation46.md)
+In the 4.8 development build, **Guide me** walks through the setup. Use **Work checklist** to check evidence, materials and outstanding tasks. [Four steps](docs/guide.md#four-steps)
+
+Choose **Supplement policy** in a website report to add a policy URL or searchable PDF. Save a new analysis and keep the original visit. [How to check applicability](docs/guide.md#supplement-a-website-report) · [Website checks and limitations](benchmarks/validation46.md)
 
 Choose **Review client PDF** to check findings, summarize client replies and review material verification and saved remediation progress. Confirm the preview before printing. [Client report guide](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 
@@ -45,9 +47,9 @@ Open **Client questions → Replies & materials** to record sent dates, reply su
 
 Open **Client questions** in a report to select questions and requested materials. Preview or copy the draft, or download a text file. Your team's suggested actions stay separate. [Guide](docs/guide.md#client-questions)
 
-To start a review, select **Start guided review**. Choose a website, client or policy, then confirm the source and optional checklists. Domain hints run locally. You can change or clear them before the visit. [Walkthrough](docs/guide.md#guided-review)
+To start a review, select **Guide me**. Choose a website, client or policy, then confirm the source and optional checklists. Domain hints run locally. You can change or clear them before the visit. [Walkthrough](docs/guide.md#guided-review)
 
-[Explore three fictional sites in your browser](https://wjy0319.github.io/ai-privacy-auditor/). Select a scenario, compare cookie choices and decide whether a change in wording closes a task. The static demo does not scan sites, save decisions or call a model. GitHub Pages serves the page. For an offline copy, open **Start guided review → Take a tour** in the app, or open [demo.html](auditor/demo.html) from a local checkout.
+[Explore three fictional sites in your browser](https://wjy0319.github.io/ai-privacy-auditor/). Select a scenario, compare cookie choices and decide whether a change in wording closes a task. The static demo does not scan sites, save decisions or call a model. GitHub Pages serves the page. For an offline copy, open **Guide me → Take a tour** in the app, or open [demo.html](auditor/demo.html) from a local checkout.
 
 ## Try a retest in the desktop app
 
@@ -88,7 +90,9 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.7 开发版可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
+4.8 开发版新增四步指引。首次使用可选择 **带我操作**，在决策摘要打开 **审计工作清单** 查看进度。[四步操作说明](docs/guide.md#四步操作)
+
+可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
 
 选择 **交付复核 / PDF**。核对审计发现，填写脱敏的客户回复摘要，检查材料核实结果和已保存的整改进度，再确认导出。[客户报告说明](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 
@@ -98,13 +102,13 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 在报告中打开 **客户核查清单**，选择要问的问题和所需材料，预览后复制或下载。内部整改建议单独显示。[操作说明](docs/guide.md#客户核查清单)
 
-点击 **开始分步审计**，选择网站、客户或政策，核对来源与地区清单后开始。域名提示由本机生成，可修改或清空。[操作说明](docs/guide.md#分步审计)
+点击 **带我操作**，选择网站、客户或政策，核对来源与地区清单后开始。域名提示由本机生成，可修改或清空。[操作说明](docs/guide.md#分步审计)
 
 AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie 元数据，方便你追踪整改、复测并导出报告。无需注册、购买 API 或安装模型。可选的本地 Ollama 分析默认关闭。
 
 **[免安装交互示例](https://wjy0319.github.io/ai-privacy-auditor/)** · **[下载桌面包](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [安装说明](docs/portable.md#中文) · [完整指南](docs/guide.md#中文说明) · [Docker 部署](docs/deployment.md#中文操作)
 
-在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **开始分步审计 → 查看演示** 离线体验。下方步骤适用于桌面端。
+在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **带我操作 → 查看演示** 离线体验。下方步骤适用于桌面端。
 
 完整解压后保留启动器旁的 runtime 目录。Apple 芯片 Mac 打开 `Open.command`，Windows x64 打开 `Open.bat`，Ubuntu x64 运行 `bash Open.sh`。安装包内含 Python 和 Chromium，未签名，请遵守设备安全策略。
 

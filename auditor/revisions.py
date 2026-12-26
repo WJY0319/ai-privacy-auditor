@@ -67,7 +67,14 @@ def verify(key: str):
     with history.database() as db:
         report = history.read(db, key)
         link = report.get("supplement")
-        if not link or link["verified"]:
+        if not link:
+            policy = report.get("policy", {})
+            if (report.get("demo") or report.get("mode") or not report.get("final_host")
+                    or not report.get("version", "").startswith("4.") or not policy.get("source")
+                    or not policy.get("text", "").strip()):
+                raise HTTPException(422)
+            return store(db, report, key, "notice", report["started_utc"], True)
+        if link["verified"]:
             raise HTTPException(422)
         original = history.read(db, link["original"])
         original["policy"] = report["policy"]
