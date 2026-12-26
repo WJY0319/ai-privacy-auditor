@@ -56,7 +56,7 @@ def supplement(key: str, data: Supplement):
     with history.database() as db:
         report = history.read(db, key)
         if (report.get("mode") or report.get("demo") or report.get("supplement")
-                or not report.get("final_host") or not report.get("version", "").startswith("4.")):
+                or not report.get("final_host") or not report.get("version", "").startswith(("4.", "5."))):
             raise HTTPException(422, "website")
         report["policy"] = source["policy"]
         return store(db, report, key, source["mode"], source["started_utc"], data.verified)
@@ -70,7 +70,7 @@ def verify(key: str):
         if not link:
             policy = report.get("policy", {})
             if (report.get("demo") or report.get("mode") or not report.get("final_host")
-                    or not report.get("version", "").startswith("4.") or not policy.get("source")
+                    or not report.get("version", "").startswith(("4.", "5.")) or not policy.get("source")
                     or not policy.get("text", "").strip()):
                 raise HTTPException(422)
             return store(db, report, key, "notice", report["started_utc"], True)

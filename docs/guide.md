@@ -13,9 +13,11 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. Use **Guide me** for client authorization or **Run demo** to practice offline.
 2. **Check site**. Wait for the browser to load the page and read the policy. If access fails, check the address or request a copy. A document review alone provides no website observations.
 3. **Review findings**. Read the first card. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
-4. **Prepare report**. Open **Review client PDF**, enter the reviewer, preview and approve the individual export. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
+4. **Prepare report**. Choose **Prepare PDF**, then **Full report** for the review team or **Executive summary** for decision makers. Enter the reviewer, preview the selected version and approve this export. Returning to edit clears approval. Choose **Save as PDF** in the print window. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
 
 In the decision brief, start with **Key issues**. For an unknown provider, use **What to request** to find the supplier list and the person to ask. Check **Replies & materials** before asking again. **Priorities** groups open tasks by review urgency. Use the same A-number to check the evidence, record progress and see how to retest. Resolved tasks are collapsed at the end.
+
+The open task count and checklist steps measure different things. A step such as reading the policy may be complete while several findings still need answers. The next action uses local records. Check evidence gaps, review received materials and compare any linked retest before closing the relevant task. No recommendation starts another visit or approves a report automatically.
 
 The counts cover this version's recorded work only. They do not measure compliance. A short or missing policy remains a gap. A received document still needs verification. The home **To-do list** leads to saved follow-ups, client tasks and authorization reminders.
 
@@ -29,7 +31,7 @@ In the full client PDF, use the A-number from the summary to find evidence and t
 
 ## Supplement a website report
 
-1. Open a 4.x website report and choose **Supplement policy** in the decision brief. Save the original locally if prompted. This action is unavailable for simulated visits and policy-only reviews.
+1. Open a 4.x or 5.x website report and choose **Supplement policy** in the decision brief. Save the original locally if prompted. This action is unavailable for simulated visits and policy-only reviews.
 2. Enter an authorized public policy URL without credentials, query or fragment, or select a searchable PDF up to 10 MiB and 100 pages. **Preview text** opens the requested policy page and its resources, or reads the PDF locally. The original website is not automatically revisited.
 3. Check the final source, publisher, scope and dates against the visit. If unsure, leave the checkbox clear and save as pending. **Check applicability** later creates a confirmed version from that same text. Confirmation is a manual record. It does not resolve tasks or establish compliance.
 4. Use **Open original** or **Related versions** to move between reports. Each version stores the extracted text locally, including the PDF digest and page mapping when applicable. Keep the original PDF separately. Deleting an original is blocked while linked versions remain.
@@ -119,7 +121,7 @@ Each task retains its current state, note and one retest link. Edits require an 
 
 ## Client PDF reports / 客户 PDF 报告
 
-Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Select **Review client PDF** in the decision brief or **Client report / PDF** in the client workspace. After confirmation, choose **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Select **Prepare PDF** in the decision brief or **Client report / PDF** in the client workspace. After confirmation, choose **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
 
 1. In **Replies & materials**, mark each received item as awaiting review, verified or needing more evidence. Older received items start as awaiting review. Save each update. An attachment alone never verifies a claim.
 2. Enter the reviewer or team name shown on the cover. Choose topics to include. Expand internal records for reference, then write a short, redacted client-facing summary in your own words. Leaving the summary blank shares only the selected topic, reply status and material counts. The original replies, file names, supporting files, remediation notes and individual assignees stay out of the report.
@@ -134,7 +136,7 @@ The separate client portfolio compares potential discrepancies only across eligi
 
 **Executive summary only** omits the evidence appendix and worksheet. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
 
-在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。在决策摘要点击 **交付复核 / PDF**，也可从客户工作台打开 **客户综合报告 / PDF**。确认后在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。在决策摘要点击 **准备 PDF 报告**，也可从客户工作台打开 **客户综合报告 / PDF**。确认后在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
 
 1. 在 **回复与材料** 中，逐份登记“待核实”“已核实”或“需补充”，并保存跟进。旧记录中已收到的材料默认待核实。上传附件不会自动核实内容。
 2. 填写封面显示的复核人或团队。勾选交付主题，按需展开内部记录，用自己的话填写已脱敏的 **客户可见摘要**。留空时，该主题仅显示回复状态与材料分类数量。内部回复原文、材料名称、附件、整改备注及个人责任人不自动导出。
@@ -261,9 +263,11 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 1. **输入网站**。填写获授权的网址，也可以只输入域名，系统默认补上 HTTPS。客户项目可选 **带我操作**。首次体验可选 **运行内置示例**，无需访问真实网站。
 2. **自动检查**。等待系统读取页面和政策。遇到访问限制时先核对地址，或请客户提供政策副本。单独复核文档无法判断网站实际行为。
 3. **核实发现**。先读第一张卡片，再按需展开其他发现。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
-4. **准备报告**。选择 **交付复核 / PDF**，填写复核人，预览并确认本次导出。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
+4. **准备报告**。选择 **准备 PDF 报告**。给核查团队选 **完整报告**，给管理层选 **管理层摘要**。填写复核人，预览、确认后在打印窗口选择 **另存为 PDF**。返回编辑后需要重新确认。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
 
 在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
+
+“待核实”统计尚未解决的事项，“审计工作清单”统计已完成的步骤。例如，政策已经读取，仍可能有几项用途需要向客户确认。下一步建议依据本机记录生成。按提示补齐证据、查阅收到的材料，或对照复测结果。系统不会根据建议自动访问网站或批准交付。
 
 进度只统计本版报告的工作记录，不代表合规程度。正文过短或缺失仍需补查，收到客户材料后还需核实。首页 **处理待办** 可定位到已保存的客户跟进、整改任务和授权提醒。
 
@@ -277,7 +281,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 ### 补充网站报告
 
-1. 打开 4.x 的网站报告，在决策摘要选择 **补充政策**。按提示将原报告保存到本机。模拟示例和单独的政策报告没有此入口。
+1. 打开 4.x 或 5.x 的网站报告，在决策摘要选择 **补充政策**。按提示将原报告保存到本机。模拟示例和单独的政策报告没有此入口。
 2. 输入获授权的公开政策网址，去掉登录信息、问号参数和井号片段。也可以选择不超过 10 MiB、100 页的可搜索 PDF。点击 **预览正文**。网址模式会访问指定的政策页及其资源，PDF 在本机读取，系统不会自动重访原网站。
 3. 核对最终来源、发布方、适用范围和生效日期。无法确认时，保持未勾选并选择 **重新分析 · 保存为待核实**。日后点击 **核实适用范围** 即可用同一份正文生成已核实版本。人工确认不代表合规，也不会自动关闭整改任务。
 4. 通过 **查看原报告** 或 **关联版本** 切换。正文、PDF 摘要值和页码信息保存在本机，PDF 原件请另行留存。存在关联版本时，原报告受到删除保护。

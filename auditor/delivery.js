@@ -77,9 +77,28 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   if(!dialog.open)return
   const fingerprint=d=>JSON.stringify({...d,generated:null})
   const initial=fingerprint(data)
-  const intro=short?t('Executive summary only. Includes progress totals without response details or evidence.','仅管理层摘要。包含进度统计，省略回复明细与证据。'):
-    t('Full report. Check policy excerpts, identifiers and any screenshots before sharing.','完整报告。分享前请检查政策摘录、标识符及截图。')
-  add(editor,'p',intro,'deliveryNotice')
+  const formats=add(editor,'div',null,'reportFormats')
+  formats.hidden=portfolio
+  formats.setAttribute('role','group')
+  formats.setAttribute('aria-label',t('PDF contents','PDF 内容'))
+  const full=add(formats,'button',t('Full report','完整报告'))
+  const brief=add(formats,'button',t('Executive summary','管理层摘要'))
+  full.id='fullFormat'
+  brief.id='briefFormat'
+  const intro=add(editor,'p',null,'deliveryNotice')
+  let topicHint
+  function chooseFormat(compact){
+    short=compact
+    full.setAttribute('aria-pressed',String(!short))
+    brief.setAttribute('aria-pressed',String(short))
+    intro.textContent=short?t('For decision makers. Includes priorities and totals, without the evidence appendix or detailed replies.','适合管理层。保留核查重点和进度统计，省略证据附录与回复明细。'):
+      t('For the review team. Check evidence, identifiers and any screenshots before sharing.','适合核查团队。交付前请检查证据、标识信息和截图。')
+    if(topicHint)topicHint.textContent=short?t('Select topics for the totals.','选择纳入统计的主题。'):
+      t('Select topics and write a shareable summary. Internal replies, file names and attachments stay private.','选择需要交付的主题，按需填写可对外的摘要。内部回复、材料名称和附件不会自动加入。')
+    for(const node of editor.querySelectorAll('.deliveryTopic details,.deliveryTopic label:has(textarea)'))node.hidden=short
+  }
+  full.onclick=()=>chooseFormat(false)
+  brief.onclick=()=>chooseFormat(true)
   if(drafts)add(editor,'p',t('Unsaved task changes are excluded. Cancel to save them first.','有尚未保存的整改修改，本次不会纳入。可取消并先保存修改。'),'deliveryWarning')
   const name=add(add(editor,'label',t('Reviewed by','复核人')),'input')
   name.id='reviewerName'
@@ -103,8 +122,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   }
   if(data.topics.length){
     add(editor,'h3',t('Client follow-up','客户跟进'))
-    add(editor,'p',short?t('Select topics for the totals.','选择纳入统计的主题。'):
-      t('Select topics and write a client-safe summary where needed. Internal replies, file names and attachments stay private.','选择需要交付的主题，按需填写可对外的摘要。内部回复原文、材料名称和附件不会自动加入。'))
+    topicHint=add(editor,'p')
   }
   for(const row of data.topics){
     const item=deliveryTopic(row,portfolio?'#'+row.id.slice(0,16):refs.get(row.topic))
@@ -116,7 +134,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
     label.append(item.title)
     add(box,'p',item.reply+'   /   '+item.material)
     let summary
-    if(!short){
+    if(!portfolio||!short){
       const privateInfo=add(box,'details')
       add(privateInfo,'summary',t('Internal records · excluded from PDF','查看内部记录 · 不写入 PDF'))
       privateInfo.ontoggle=async()=>{
@@ -145,6 +163,8 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
     }
     entries.push({pick,item,summary,answered:row.answered})
   }
+  chooseFormat(short)
+  const instructions=add(content,'p',t('After approval, choose Save as PDF in the print window. Turn off browser headers and footers.','确认后，在打印窗口选择“另存为 PDF”，并关闭浏览器页眉和页脚。'),'saveInstructions')
   const preview=add(foot,'button',t('Preview report →','预览报告 →'))
   preview.id='previewDelivery'
   const back=add(foot,'button',t('Edit','返回编辑'))
@@ -158,23 +178,28 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   submit.id='printDelivery'
   let paper
   function edit(){
+    instructions.hidden=true
     paper?.remove()
     title.textContent=t('Prepare client report','准备客户报告')
     editor.hidden=preview.hidden=false
     back.hidden=approval.hidden=submit.hidden=true
     confirm.checked=false
     status.hidden=false
-    status.textContent=t('Edits apply to this export only. No message will be sent.','编辑仅用于本次导出，系统不会发送消息。')
     content.scrollTop=0
-    preview.disabled=!name.value.trim()
+    name.oninput()
   }
-  name.oninput=()=>{preview.disabled=!name.value.trim()}
+  name.oninput=()=>{
+    preview.disabled=!name.value.trim()
+    status.textContent=preview.disabled?t('Enter a reviewer or team name to preview.','请填写复核人或团队名称后预览。'):
+      t('These edits apply to this export only. Nothing is sent automatically.','仅用于本次导出，系统不会自动发送。')
+  }
   back.onclick=edit
   confirm.onchange=()=>{submit.disabled=!confirm.checked}
   preview.onclick=()=>{
     if(!name.value.trim())return
-    const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:e.summary?.value.trim()}))
-    paper=build(data,rows,!!includeProfile?.checked)
+    const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:short?'':e.summary?.value.trim()}))
+    paper=build(data,rows,!!includeProfile?.checked,short)
+    instructions.hidden=portfolio
     add(paper.querySelector('.coverBand'),'div',t('Reviewed by · ','复核人 · ')+name.value.trim()+'   /   '+new Date().toLocaleDateString(document.documentElement.lang),'reviewStamp')
     paper.classList.add('draftPaper')
     for(const link of paper.querySelectorAll('a'))link.inert=true

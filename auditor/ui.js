@@ -120,7 +120,7 @@ function findingSummary(row){
     if(row.endpoint_role==='asset')return t('Loading a tool does not show that it sent visitor activity.','加载工具并不能证明它发送了访客行为记录。')
     if(row.endpoint_role==='sdk_api'||row.status==='用途待核实')return t('This address can serve several purposes. A request alone cannot establish tracking.','同一地址可能有多种用途，发起请求不足以证明存在追踪。')
     if(row.status==='所分析文本未匹配')return t('No matching passage was found. The policy may use different wording.','本次没有找到匹配条款，政策也可能使用了其他说法。')
-    if(row.cookies)return t('A snapshot cannot establish which cookies depend on consent.','一次快照无法说明哪些 Cookie 会随用户的同意选择而变化。')
+    if(row.cookies)return t('Cookies are small browser records. One visit cannot show which ones change after a visitor accepts or refuses.','Cookie 是网站保存在浏览器中的小段信息。只访问一次，无法判断用户同意或拒绝后哪些信息会变化。')
     if(row.citations.some(c=>c.scope==='category'))return t('The passage mentions a type of service but may cover a different provider.','条款提到了这类服务，但未必涵盖本次访问的服务商。')
     return t('The policy mentions this topic, but the purpose or conditions may differ.','政策提到了这个主题，实际用途或启用条件仍需核对。')
   }
@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.9.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'5.0.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1547,7 +1547,7 @@ function portfolioView(root,client){
       `)
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.9',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'5.0',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -2718,7 +2718,7 @@ function revisionLabel(d,external=false){
     t('Updated ','更新于 ')+new Date(s.updated).toLocaleString()].join(' · ')
 }
 function supplementPanel(card,d){
-  if(d.demo||d.mode||!d.final_host||!d.version?.startsWith('4.'))return
+  if(d.demo||d.mode||!d.final_host||!/^[45]\./.test(d.version))return
   const link=d.supplement,root=link?.original||storedId
   const box=add(card,'div',null,'supplementBox')
   const action=(text,id,go)=>{
@@ -2894,7 +2894,7 @@ function auditSteps(container,phase,documentOnly=false){
 
 // Read only aggregate counts for this saved version. Never infer manual sign-off.
 const reviewedExports=new WeakMap()
-function workChecklist(d,tasks,card){
+function workChecklist(d,tasks,card,openTask){
   const key=storedId, link=d.supplement
   const panel=add(card,'details',null,'workChecklist transient')
   panel.id='workChecklist'
@@ -2929,14 +2929,14 @@ function workChecklist(d,tasks,card){
       link?.verified?t('Confirmed manually','人工已确认'):link?t('Check the source','核实来源'):t('Check scope and date','核对范围和日期'),
       !!link?.verified,async()=>{
         if(el('verifyPolicy'))el('verifyPolicy').click()
-        else if(!link&&d.policy.text&&d.policy.source&&d.version?.startsWith('4.')){
+        else if(!link&&d.policy.text&&d.policy.source&&/^[45]\./.test(d.version)){
           if(!key)await saveCurrent(true)
           if(storedId&&current===d)policyDialog(d,storedId,true)
         }else if(!d.policy.text&&el('supplementPolicy'))el('supplementPolicy').click()
         else{showTechnical(true);focus(d.policy.text?'original':'evidence')}
       })
     const topics=records?.topics||[]
-    const pending=topics.find(x=>x.counts.missing+x.counts.pending+x.counts.more)
+    const pending=topics.find(x=>x.counts.pending)||topics.find(x=>x.counts.missing+x.counts.more)
     const materials=topics.reduce((n,x)=>n+Object.values(x.counts).reduce((a,b)=>a+b,0),0)
     const verified=topics.reduce((n,x)=>n+x.counts.verified,0)
     const resolved=tasks.filter(x=>records?.tasks[x.key]?.state==='resolved').length
@@ -2948,7 +2948,7 @@ function workChecklist(d,tasks,card){
     const reviewed=reviewedExports.has(d)&&!unavailable&&(!key||records)&&
       reviewedExports.get(d)===JSON.stringify(records||{topics:[],tasks:{}})
     row(t('Client report','客户报告'),reviewed?t('Last export reviewed here','本次已复核导出稿'):t('Review before export','导出前复核'),reviewed,()=>el('clientPrint').click())
-    title.textContent=t('Work checklist','审计工作清单')+' · '+t(rows.filter(x=>x.done).length+' of '+rows.length+' complete','已完成 '+rows.filter(x=>x.done).length+' / '+rows.length)
+    title.textContent=t('Work checklist','审计工作清单')+' · '+t(rows.filter(x=>x.done).length+' of '+rows.length+' steps complete','已完成 '+rows.filter(x=>x.done).length+' / '+rows.length+' 个步骤')
     if(d.demo)title.textContent=t('Example · ','示例 · ')+title.textContent
     add(body,'small',t('Work progress only. Missing records do not establish risk. Approval applies to one export.','仅反映工作进度。未登记不代表存在风险，交付确认仅对当次导出有效。'))
     for(const entry of rows){
@@ -2958,8 +2958,16 @@ function workChecklist(d,tasks,card){
       add(button,'strong',entry.state+'  ›')
       button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
     }
-    if(pending&&coverage==='extracted'&&card.dataset.mode!=='conflict'&&(!link||link.verified)){
-      hint.textContent=t('Review the outstanding client materials before preparing the report.','请先核对待处理的客户材料，再准备报告。')
+    const firstOpen=reviewOrder(d,tasks).find(({x})=>records?.tasks[x.key]?.state!=='resolved')
+    const total=card.querySelector('.reviewCount')
+    total.textContent=unavailable?t('Saved progress unavailable','未能读取已保存的进度'):key&&!records?t('Loading progress…','正在读取进度…'):
+      tasks.length?t((tasks.length-resolved)+(tasks.length-resolved===1?' open task':' open tasks'),(tasks.length-resolved)+' 项待核实'):t('No tasks generated','未生成核查任务')
+    if(key&&!records&&!unavailable)return
+    if(unavailable){
+      hint.textContent=t('Reload saved progress before deciding what remains.','先重新读取已保存的进度，再确认还有哪些任务。')
+      guide(t('Reload progress','重新读取进度'),refresh)
+    }else if(pending&&full&&!missing&&(!link||link.verified)&&firstOpen?.x.rank!==1){
+      hint.textContent=pending.counts.pending?t('Materials received. Check them before requesting more.','已收到材料，先核实内容，避免重复索取。'):t('Check which documents are still missing.','请核对哪些材料仍需客户补充。')
       guide(t('Review materials','核对材料'),()=>openCorrespondence(pending.topic))
     }else if(link&&!link.verified){
       hint.textContent=t('Check who published this policy and when it applied.','请核对政策发布方和生效日期。')
@@ -2967,15 +2975,32 @@ function workChecklist(d,tasks,card){
     }else if(!documentOnly&&!d.demo&&coverage!=='extracted'&&!link&&el('supplementPolicy')){
       hint.textContent=t('Add the complete policy before relying on these findings.','先补充完整政策，再判断这些发现。')
       promote(el('supplementPolicy'))
+    }else if(missing||!full||d.partial&&!link){
+      hint.textContent=t('Some evidence is missing. Check what was covered before deciding.','部分证据未取得，请先确认哪些内容还没检查。')
+      guide(t('Check coverage','查看检查范围'),()=>{panel.open=true;focus('workChecklist')})
     }else if(reviewed){
       hint.textContent=t('You reviewed the last export in this tab. Confirm delivery separately.','你已在本页核对上次导出稿，是否交付请另行确认。')
     }else if(records&&!pending&&tasks.length&&resolved===tasks.length&&full&&!missing){
       hint.textContent=t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
+    }else if(firstOpen&&records?.tasks[firstOpen.x.key]?.state==='active'){
+      const ref=followupId(firstOpen.i)
+      hint.textContent=records.tasks[firstOpen.x.key].retest?
+        t('Compare the linked retest with the original evidence before closing '+ref+'.','关闭 '+ref+' 前，请对照复测报告与原始证据。'):
+        t('Check progress on '+ref+'. If the change is ready, arrange a retest.','请确认 '+ref+' 的处理进度，完成修改后再安排复测。')
+      guide(t('Continue ','继续处理 ')+ref,()=>openTask(firstOpen.i))
+    }else if(firstOpen&&(resolved||firstOpen.x.rank===3)){
+      const ref=followupId(firstOpen.i)
+      hint.textContent=t('Start with '+ref+'. Check the evidence before deciding on a fix.','请先核对 '+ref+' 的依据，再决定是否需要整改。')
+      guide(t('Review ','核实 ')+ref,()=>openTask(firstOpen.i))
+    }else if(!tasks.length&&full){
+      hint.textContent=t('No tasks surfaced. Confirm the scope before exporting.','未生成核查任务。请确认检查范围，再准备报告。')
+      guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
     }
   }
   function promote(button){
     originalPrimary.classList.remove('nextPrimary')
+    if(originalPrimary.id==='checkFirst')originalPrimary.hidden=true
     button.classList.add('nextPrimary')
     originalPrimary.before(button)
   }
@@ -2994,6 +3019,7 @@ function workChecklist(d,tasks,card){
     if(key)try{records=await (await archiveRequest('/'+key+'/delivery')).json()}catch{failed=true}
     if(request!==sequence||!panel.isConnected)return
     card.querySelector('#workNext')?.remove()
+    originalPrimary.hidden=false
     originalPrimary.classList.add('nextPrimary')
     hint.textContent=originalHint
     draw(records,failed)
@@ -3015,7 +3041,9 @@ function decisionCard(d,site,anchor,ranks,openTask){
   add(top,'strong',t('ONE-MINUTE BRIEF','一分钟决策摘要'))
   add(top,'span',(d.demo?t('Simulated · ','模拟数据 · '):'')+new Date(d.started_utc).toLocaleDateString(document.documentElement.lang))
   add(card,'h2',heading)
-  add(card,'p',extent,'decisionExtent')
+  const extentLine=add(card,'p',null,'decisionExtent')
+  add(extentLine,'strong',null,'reviewCount')
+  add(extentLine,'span',extent)
   if(caution)add(card,'p',caution,'decisionCaution')
   supplementPanel(card,d)
   if(!d.supplement&&!d.demo&&d.mode!=='notice'&&d.mode!=='pdf'&&d.final_host&&(!d.policy.text||d.policy.truncated||d.comparison?.coverage==='short')){
@@ -3096,9 +3124,10 @@ function decisionCard(d,site,anchor,ranks,openTask){
     mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
     mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
     d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
-    t('Select the questions you still need the client to answer.','勾选仍需客户确认的问题，整理材料清单。'))
+    t('Select questions for the client and check which records to request.','打开客户核查清单，勾选需要确认的问题和材料。'))
   if(mode==='conflict'&&site.highlights.length){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
+    first.id='checkFirst'
     first.className='nextPrimary'
     first.onclick=()=>openTask(site.highlights[0][0])
   }
@@ -3268,7 +3297,7 @@ function clientReport(d,locationOf,actions,anchor){
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
-  function buildPaper(data,rows,includeProfile=false){
+  function buildPaper(data,rows,includeProfile=false,summaryOnly=false){
     const paper=document.createElement('div')
     paper.className='delivery'
     const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
@@ -3289,8 +3318,8 @@ function clientReport(d,locationOf,actions,anchor){
       }
     }
     executive(paper,true)
-    deliverySection(paper,rows,tasks,data.tasks,fields.short)
-    if(!fields.short){
+    deliverySection(paper,rows,tasks,data.tasks,summaryOnly)
+    if(!summaryOnly){
       const appendix=add(paper,'div',null,'appendix')
       add(appendix,'h2',t('Action plan & evidence','整改核查计划与证据'))
       add(appendix,'p',d.mode==='notice'?t('Line numbers refer to the extracted notice.','行号对应提取的政策正文。'):pdf?'PDF SHA-256 · '+d.policy.file_sha256:
@@ -3334,9 +3363,9 @@ function clientReport(d,locationOf,actions,anchor){
       }
     })
   }
-  const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Review client PDF','交付复核 / PDF'))
+  const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Prepare PDF','准备 PDF 报告'))
   btn.id='clientPrint'
-  workChecklist(d,tasks,el('decision'))
+  workChecklist(d,tasks,el('decision'),openTask)
   foot.after(el('workChecklist'))
   btn.onclick=printClient
   add(panel,'button',t('Review client report','复核客户报告')).onclick=printClient

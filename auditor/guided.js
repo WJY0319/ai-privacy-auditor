@@ -19,7 +19,8 @@ function mountGuidedReview(){
     return b
   }
   function step(n,text){
-    el('walkStep').textContent=t('Step 1 of 4 · ','第 1 步，共 4 步 · ')+[null,t('Choose a review','选择检查方式'),t('Choose a source','选择来源'),t('Check scope','核对范围')][n]
+    el('walkStep').textContent=t('Setup '+n+' of 3 · ','准备 '+n+' / 3 · ')+[null,t('Choose a review','选择检查方式'),t('Choose a source','选择来源'),t('Check scope','核对范围')][n]
+    dialog.style.setProperty('--setup-progress',n/3*100+'%')
     title.textContent=text
     actions.replaceChildren()
     body.replaceChildren()
@@ -50,7 +51,7 @@ function mountGuidedReview(){
       add(b,'strong',name)
       add(b,'small',hint)
     }
-    path('tryWeb',t('Quick website check','快速检查网站'),t('Compare one page with its privacy notice.','对照网页实际行为和隐私政策。'),()=>input('web'))
+    path('tryWeb',t('Check one website','检查一个网站'),t('Start here for a first review. All you need is an authorized address.','首次体验选这里。只需一个获授权的网址。'),()=>input('web'))
     path('tryClient',t('Client audit','客户审计'),t('Add a client or use a saved permission record.','登记新客户，或使用已有授权。'),clients)
     path('tryPdf',t('Policy review','政策复核'),t('Read a policy URL or a local PDF.','只读政策网页或本地 PDF。'),()=>input('notice'))
     const tour=add(actions,'a',t('Take a tour ↗','查看演示 ↗'))
@@ -90,7 +91,17 @@ function mountGuidedReview(){
     }
     label.append(source)
     add(body,'p',pdf?t('Up to 10 MiB and 100 pages. Scans and password-protected files are unsupported.','最多 10 MiB、100 页。暂不支持扫描件和加密 PDF。'):
-      t('Use an authorized public page. Leave out passwords, query parameters and fragments.','请使用获授权的公开页面，不要包含密码、查询参数或网页锚点。'))
+      t('Use a public page you may review. Remove any sign-in details and everything from ? or # onward.','请填写获授权的公开网址，去掉登录信息以及问号或 # 开始的内容。'))
+    if(!pdf){
+      const clean=button(body,'cleanAddress',t('Remove everything from ? or #','去掉问号或 # 及后面的内容'),()=>{
+        source.value=source.value.split(/[?#]/,1)[0]
+        clean.hidden=true
+        message.textContent=''
+        source.focus()
+      })
+      source.oninput=()=>{clean.hidden=!/[?#]/.test(source.value);message.textContent=''}
+      source.oninput()
+    }
     button(actions,'walkBack',t('Back','上一步'),start)
     button(actions,'walkNext',t('Review scope','核对检查范围'),()=>{
       if(!source.reportValidity())return
@@ -280,6 +291,7 @@ function mountGuidedReview(){
     const summary=add(body,'div',null,'walkSummary')
     if(client)add(summary,'small',clientName+' · '+t('Authorized through ','授权截至 ')+site.grant.end)
     add(summary,'strong',file?file.name:url)
+    add(summary,'small',client?t('Saved to the client project on this device','自动归档到本机客户项目'):t('Save locally after review if you want to return later','若要稍后继续，请在检查后保存到本机'))
     add(summary,'p',web?t('We compare what this page stores in the browser and which sites it contacts with the privacy policy. We do not click consent buttons or take screenshots.','对照隐私政策，查看这个页面在浏览器中留下了哪些 Cookie、尝试连接哪些网站。不会点击同意按钮或截图。'):
       file?t('Read text on this device. No website visit.','在本机读取文字，不访问网站。'):t('Load the policy page only. No comparison of site behavior.','只读取政策页面，不对照网站行为。'))
     const group=add(body,'fieldset')
@@ -321,6 +333,7 @@ function mountGuidedReview(){
           saved=await projectAPI('/'+site.id+'/run','POST',{client:site.grant.client,jurisdictions:plan.regions})
           projectData=await projectAPI()
         }catch(e){
+          el('walkStep').textContent=t('Setup 3 of 3 · Check scope','准备 3 / 3 · 核对范围')
           message.textContent=saved?t('Report saved. Open Saved reports to view it.','报告已归档，请从历史报告查看。'):projectError(e)
           if(saved||e.message==="http_429")go.disabled=true
           return

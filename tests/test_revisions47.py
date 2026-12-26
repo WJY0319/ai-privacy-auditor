@@ -36,6 +36,21 @@ class Revisions(unittest.TestCase):
         token = history.signed(doc)
         return dict(raw=token.body.decode(), signature=token.headers["x-review"])
 
+    def test_legacy_visit_can_be_supplemented_in_v5(self):
+        self.original["version"] = "4.9.0"
+        self.original["pages"][0]["report"]["version"] = "4.9.0"
+        raw = history.signed(self.original).body
+        key = history.sha256(raw).hexdigest()
+        with history.database() as db:
+            db.execute("INSERT INTO snapshots VALUES (?,?,?,?,?)",
+                       (key, self.original["started_utc"], "web", "example.org", raw))
+        saved = self.c.post("/history/"+key+"/supplement", json=self.source)
+        self.assertEqual(saved.status_code, 200)
+        updated = self.c.get("/history/"+saved.json()["id"]).json()
+        self.assertEqual(updated["supplement"]["original_version"], "4.9.0")
+        self.assertEqual(updated["version"], app.version)
+        self.assertEqual(self.c.get("/history/"+key).json()["version"], "4.9.0")
+
     def test_pending_then_verify(self):
         before = self.c.get(self.path).content
         new = self.c.post(self.path+"/supplement", json=self.source).json()["id"]

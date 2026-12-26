@@ -912,3 +912,17 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
  #savedList .savedRow label{grid-column:1/-1}
  #savedList .archiveBar button{margin:0;font-size:13px;padding:8px}
 }
+
+/* Guided setup and the local export use the same selected state. */
+#welcome .walkHead{padding-bottom:9px;margin-bottom:14px;background:linear-gradient(to right,var(--accent) var(--setup-progress),#e2eaf0 var(--setup-progress)) bottom/100% 3px no-repeat}
+#walkBody #tryWeb{border-color:#83b9b0;background:#eff9f6}
+#walkBody #cleanAddress{font-size:14px;padding:8px 12px;color:var(--accent)}
+#decision .decisionExtent{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+#decision .reviewCount{font-size:14px;color:#07594c;background:#e6f5f0;padding:4px 9px;border-radius:6px}
+#decision .nextHint span{line-height:1.55}
+.reportFormats{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#eaf0f4;padding:4px;border-radius:11px;margin:0 0 12px}
+.reportFormats button{margin:0;padding:10px 6px;font-size:14px;min-height:44px;border:0;box-shadow:none;background:transparent;color:#355268;transition:none}
+.reportFormats button[aria-pressed=true],#deliveryReview #previewDelivery:enabled,#deliveryReview #printDelivery:enabled{background:var(--accent);color:white}
+.saveInstructions{padding:10px 14px;color:#17564d;background:#ecf8f5;border-radius:8px;font-size:14px}
+#deliveryReview :is(#reviewerName,#previewDelivery,#printDelivery){min-height:44px}
+#deliveryReview .deliveryControls small{line-height:1.5}

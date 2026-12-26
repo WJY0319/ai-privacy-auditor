@@ -1,5 +1,12 @@
 # Community release notes
 
+## 5.0.0 (unreleased)
+
+- Follow three setup steps before starting a review. Remove URL query strings and fragments with an explicit local action and check the address before visiting.
+- Distinguish open tasks from completed workflow steps. Local recommendations use evidence coverage, saved material checks, linked retests and unresolved tasks.
+- Choose a full report or executive summary in the PDF dialog. Preview the selected content and approve it again after editing. Internal follow-up records stay out of the export.
+- Keep 4.x policy supplementation available and apply the same comparison and replay checks to 5.0 reports.
+
 ## 4.9.0 (unreleased)
 
 - Start from a compact website form, check the default scope and see why a visit or document review is taking time.
