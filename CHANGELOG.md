@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Add a client name directly to a single quick-review export, jump to supporting evidence and open tasks in preview, and reopen PDF preparation after cancelling print. [URL-to-PDF rehearsal](benchmarks/first-review.md#from-a-typed-url-to-a-saved-pdf)
+
 - Follow three setup steps before starting a review. Remove URL query strings and fragments with an explicit local action and check the address before visiting.
 - Distinguish open tasks from completed workflow steps. Local recommendations use evidence coverage, saved material checks, linked retests and unresolved tasks.
 - Choose a full report or executive summary in the PDF dialog. Preview the selected content and approve it again after editing. Internal follow-up records stay out of the export.

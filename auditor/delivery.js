@@ -48,7 +48,7 @@ function deliverySection(paper,rows,tasks,records,short){
 }
 
 // The preview and the print target share the same nodes. Discard approval on every edit.
-async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',clientName='',short=false,portfolio=false,drafts=false}){
+async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
   if(el('deliveryReview'))return
   el('clientPaper')?.remove()
   const dialog=add(document.body,'dialog',null,'transient')
@@ -100,19 +100,29 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   full.onclick=()=>chooseFormat(false)
   brief.onclick=()=>chooseFormat(true)
   if(drafts)add(editor,'p',t('Unsaved task changes are excluded. Cancel to save them first.','有尚未保存的整改修改，本次不会纳入。可取消并先保存修改。'),'deliveryWarning')
-  const name=add(add(editor,'label',t('Reviewed by','复核人')),'input')
+  const people=add(editor,'div',null,'exportPeople')
+  const name=add(add(people,'label',t('Reviewed by (required)','复核人（必填）')),'input')
+  name.required=true
   name.id='reviewerName'
   name.maxLength=64
   name.autocomplete='off'
   name.value=reviewer
   name.placeholder=t('Name or team shown on the report','报告上显示的姓名或团队')
-  let includeProfile
+  let includeProfile,exportClient
   if(clientName){
     const label=add(editor,'label',null,'includeProfile')
     includeProfile=add(label,'input')
     includeProfile.type='checkbox'
     includeProfile.id='includeProfile'
     label.append(t('Show client name on this export · ','仅在本次导出显示客户名称 · ')+clientName)
+  }else if(!portfolio){
+    exportClient=add(add(people,'label',t('Client on PDF (optional)','PDF 客户名称（选填）')),'input')
+    exportClient.id='exportClient'
+    exportClient.maxLength=100
+    exportClient.autocomplete='off'
+    exportClient.spellcheck=false
+    exportClient.value=clientDraft
+    exportClient.placeholder=t('Leave blank to omit','留空则不显示客户名称')
   }
   const refs=new Map(groups.map(g=>[g.key,g.indices.map(followupId).join(', ')]))
   const entries=[]
@@ -165,6 +175,9 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   }
   chooseFormat(short)
   const instructions=add(content,'p',t('After approval, choose Save as PDF in the print window. Turn off browser headers and footers.','确认后，在打印窗口选择“另存为 PDF”，并关闭浏览器页眉和页脚。'),'saveInstructions')
+  const jumps=add(content,'div',null,'previewJumps')
+  jumps.setAttribute('role','group')
+  jumps.setAttribute('aria-label',t('Review sections','快速核对报告'))
   const preview=add(foot,'button',t('Preview report →','预览报告 →'))
   preview.id='previewDelivery'
   const back=add(foot,'button',t('Edit','返回编辑'))
@@ -178,7 +191,8 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   submit.id='printDelivery'
   let paper
   function edit(){
-    instructions.hidden=true
+    jumps.replaceChildren()
+    jumps.hidden=instructions.hidden=true
     paper?.remove()
     title.textContent=t('Prepare client report','准备客户报告')
     editor.hidden=preview.hidden=false
@@ -198,19 +212,33 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   preview.onclick=()=>{
     if(!name.value.trim())return
     const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:short?'':e.summary?.value.trim()}))
-    paper=build(data,rows,!!includeProfile?.checked,short)
+    paper=build(data,rows,!!includeProfile?.checked,short,exportClient?.value.trim())
     instructions.hidden=portfolio
     add(paper.querySelector('.coverBand'),'div',t('Reviewed by · ','复核人 · ')+name.value.trim()+'   /   '+new Date().toLocaleDateString(document.documentElement.lang),'reviewStamp')
     paper.classList.add('draftPaper')
     for(const link of paper.querySelectorAll('a'))link.inert=true
     content.append(paper)
+    if(!portfolio){
+      for(const [selector,label] of [['.coverBand',t('Cover','封面')],['.appendix',t('Evidence','核查证据')],['.followUp',t('Action list','整改清单')]]){
+        const section=paper.querySelector(selector)
+        if(!section)continue
+        const jump=add(jumps,'button',label)
+        jump.onclick=()=>{
+          content.scrollTop+=section.getBoundingClientRect().top-content.getBoundingClientRect().top-10
+          section.tabIndex=-1
+          section.focus({preventScroll:true})
+        }
+      }
+      jumps.hidden=jumps.childElementCount<2
+    }
     title.textContent=t('Review before sharing','交付前核对')
     editor.hidden=preview.hidden=status.hidden=true
     back.hidden=approval.hidden=submit.hidden=false
     confirm.checked=false
     submit.disabled=true
     content.scrollTop=0
-    back.focus()
+    title.tabIndex=-1
+    title.focus({preventScroll:true})
   }
   submit.onclick=async()=>{
     if(!confirm.checked||checking)return

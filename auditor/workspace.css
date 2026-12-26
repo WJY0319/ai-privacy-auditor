@@ -926,3 +926,9 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 .saveInstructions{padding:10px 14px;color:#17564d;background:#ecf8f5;border-radius:8px;font-size:14px}
 #deliveryReview :is(#reviewerName,#previewDelivery,#printDelivery){min-height:44px}
 #deliveryReview .deliveryControls small{line-height:1.5}
+
+.exportPeople{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.previewJumps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.previewJumps button{font-size:14px;padding:7px 12px;margin:0}
+#deliveryTitle:focus{outline:none}
+.draftPaper [tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}

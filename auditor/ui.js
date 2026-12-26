@@ -2979,7 +2979,8 @@ function workChecklist(d,tasks,card,openTask){
       hint.textContent=t('Some evidence is missing. Check what was covered before deciding.','部分证据未取得，请先确认哪些内容还没检查。')
       guide(t('Check coverage','查看检查范围'),()=>{panel.open=true;focus('workChecklist')})
     }else if(reviewed){
-      hint.textContent=t('You reviewed the last export in this tab. Confirm delivery separately.','你已在本页核对上次导出稿，是否交付请另行确认。')
+      hint.textContent=t('Check that the PDF was saved. If you cancelled printing, reopen the preview to try again.','请确认 PDF 已保存。若刚才取消了打印，可重新预览并导出。')
+      guide(t('Prepare PDF again','重新准备 PDF'),()=>el('clientPrint').click())
     }else if(records&&!pending&&tasks.length&&resolved===tasks.length&&full&&!missing){
       hint.textContent=t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
@@ -3297,7 +3298,7 @@ function clientReport(d,locationOf,actions,anchor){
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
-  function buildPaper(data,rows,includeProfile=false,summaryOnly=false){
+  function buildPaper(data,rows,includeProfile=false,summaryOnly=false,exportClient){
     const paper=document.createElement('div')
     paper.className='delivery'
     const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
@@ -3310,7 +3311,7 @@ function clientReport(d,locationOf,actions,anchor){
     }
     const meta=add(paper,'div',null,'paperMeta')
     for(const [key,name] of Object.entries(names)){
-      const value=fields[key]?.trim()||(includeProfile&&key==='client'?profile.name:'')
+      const value=key==='client'?(includeProfile?profile.name:exportClient):fields[key]?.trim()
       if(value){
         const cell=add(meta,'div')
         add(cell,'small',name)
@@ -3350,7 +3351,7 @@ function clientReport(d,locationOf,actions,anchor){
       groups:followupGroups(d,tasks),tasks,short:!!fields.short,reviewer:fields.author||'',
       drafts:!!workLogs.get(d)?.drafts.size,
       load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
-      clientName:visit&&!fields.client?.trim()?profile.name:'',
+      clientName:visit&&!fields.client?.trim()?profile.name:'',clientDraft:fields.client||'',
       build:buildPaper,
       send:(paper,_window,records)=>{
         reviewedExports.set(d,JSON.stringify(records))
