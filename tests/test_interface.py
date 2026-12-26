@@ -193,6 +193,16 @@ class Interface(unittest.TestCase):
                     page.click('#jump a[href="#findings"]')
                     page.locator('#jump a[href="#findings"][aria-current=location]').wait_for()
                     finding=page.locator('.finding').first
+                    self.assertEqual(page.locator('#decision .findingSummary dt').all_text_contents(),
+                                     ['What we found','Why it matters','Next step'])
+                    self.assertEqual(finding.locator('.findingSummary dd').count(),3)
+                    self.assertFalse(finding.locator('.extra').is_visible())
+                    self.assertFalse(page.locator('#technicalBody').is_visible())
+                    self.assertEqual(page.get_attribute('#toggleTechnical','aria-expanded'),'false')
+                    printed = PdfReader(BytesIO(page.pdf(prefer_css_page_size=True)))
+                    printed_text = ' '.join(sheet.extract_text() for sheet in printed.pages)
+                    self.assertIn('Cross-site request attempts', printed_text)
+                    self.assertIn('Next step', printed_text)
                     task_code=finding.locator('.taskJump').inner_text().split()[2]
                     finding.locator('.taskJump').click()
                     self.assertTrue(page.inner_text('.caseItem:focus').startswith(task_code))
@@ -203,7 +213,10 @@ class Interface(unittest.TestCase):
                     for panel,code in [('requests','R1'),('cookieSnapshot','C1')]:
                         box=page.locator('.finding').filter(has_text=code+' · ').first
                         box.locator('.toggle').click()
+                        page.click('#toggleTechnical')
+                        self.assertFalse(page.is_visible('#technicalBody'))
                         box.locator('.recordJump').click()
+                        self.assertTrue(page.is_visible('#technicalBody'))
                         self.assertTrue(page.inner_text('#'+panel+' .recordMatch:focus').startswith(code))
                         box.locator('.toggle').click()
                     self.assertIn('need review', page.inner_text('#evidence .sectionSummary'))
@@ -307,7 +320,10 @@ class Interface(unittest.TestCase):
                     self.assertIn('Line 4', checklist)
                     self.assertNotIn('180 days', checklist)
                     self.assertNotIn('example.org', checklist)
+                    page.click('#toggleTechnical')
+                    self.assertFalse(page.is_visible('#technicalBody'))
                     page.locator('#brief article .trace').first.click()
+                    self.assertTrue(page.is_visible('#original'))
                     self.assertIn('theme', page.locator('.raw .focus').inner_text())
                     page.evaluate('window.scrollTo(0,0)')
                     self.assertEqual(page.locator('.finding').count(), 5)
@@ -444,6 +460,9 @@ class Interface(unittest.TestCase):
                     page.locator('#doc').click()
                     page.locator('#file').set_input_files(dict(name='private.pdf', mimeType='application/pdf', buffer=pdf))
                     page.locator('#start').click()
+                    page.wait_for_selector('#toggleTechnical')
+                    self.assertFalse(page.is_visible('#quotes'))
+                    page.click('#technical a[href="#quotes"]')
                     page.locator('#quotes').wait_for()
                     self.assertEqual(page.locator('#jump .levelLink').all_text_contents(),
                                      ['决策摘要','重点发现','整改计划','技术证据'])
@@ -470,6 +489,9 @@ class Interface(unittest.TestCase):
                     page.reload()
                     page.click('#tryHistory')
                     page.locator('.reopen').first.click()
+                    page.wait_for_selector('#toggleTechnical')
+                    self.assertFalse(page.is_visible('#quotes'))
+                    page.click('#technical a[href="#quotes"]')
                     page.locator('#quotes').wait_for()
                     self.assertIn('Page 2', page.inner_text('#quotes'))
                     self.assertEqual(len(audits), 2)

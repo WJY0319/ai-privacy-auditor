@@ -103,6 +103,37 @@ function reviewPrompt(item) {
     return [t('Web team','网站团队'),t('Did the page only load a tool, or did it also send a record of visitor activity?', '页面只是加载了工具，还是也发送了访客行为记录？'),t('A comparison of what the tool sends before a choice, after rejection and after acceptance, without personal data.','选择前、拒绝后、同意后三种状态下的发送内容对照，移除个人信息。')]
   return [t('Web team','网站团队'),t('What does this address provide, and which policy clause covers that use?', '这个地址提供什么功能？政策中的哪一条说明了这种用途？'),t('The supplier, actual purpose and corresponding policy wording.','供应商名称、实际用途和对应的政策原文。')]
 }
+// Separate a browser observation from its interpretation and the human decision.
+function findingSummary(row){
+  const [owner,question]=reviewPrompt(row)
+  const count=row.cookies?.length
+  const fact=row.requests?t(`The page tried to contact ${row.observed}.`,`页面尝试连接 ${row.observed}。`):
+    row.cookies?t(`The browser held ${count} cookie${count===1?'':'s'} at capture time.`,`采集时，浏览器中有 ${count} 项 Cookie。`):
+    t('The policy mentions how long data is kept.','政策提到了数据保存期限。')
+  function reason(){
+    if((row.coverage&&row.coverage!=='extracted')||['无可用正文','原文覆盖不足'].includes(row.status))
+      return t('Missing text may contain conditions that change the assessment.','缺失的原文可能包含适用条件，会影响判断。')
+    if(row.topic==='数据保留')return t('The browser cannot show whether stored copies were deleted on time.','仅凭浏览器记录，无法确认服务器和备份是否按时删除了数据。')
+    if(row.status==='服务未识别')return t('The address alone cannot tell us who runs the service or what it does.','仅凭地址无法确认服务商和用途，也无法判断是否涉及追踪。')
+    if(row.citations.some(c=>c.exception))return t('An exception may change which activity the policy excludes.','政策中有例外条款，可能改变这段承诺的适用范围。')
+    if(priority(row)==='alert')return t('The policy appears to rule out related activity. The conditions may differ.','政策似乎否定了相关行为，需要确认两者是否发生在相同条件下。')
+    if(row.endpoint_role==='asset')return t('Loading a tool does not show that it sent visitor activity.','加载工具并不能证明它发送了访客行为记录。')
+    if(row.endpoint_role==='sdk_api'||row.status==='用途待核实')return t('This address can serve several purposes. A request alone cannot establish tracking.','同一地址可能有多种用途，发起请求不足以证明存在追踪。')
+    if(row.status==='所分析文本未匹配')return t('No matching passage was found. The policy may use different wording.','本次没有找到匹配条款，政策也可能使用了其他说法。')
+    if(row.cookies)return t('A snapshot cannot establish which cookies depend on consent.','一次快照无法说明哪些 Cookie 会随用户的同意选择而变化。')
+    if(row.citations.some(c=>c.scope==='category'))return t('The passage mentions a type of service but may cover a different provider.','条款提到了这类服务，但未必涵盖本次访问的服务商。')
+    return t('The policy mentions this topic, but the purpose or conditions may differ.','政策提到了这个主题，实际用途或启用条件仍需核对。')
+  }
+  return [fact,reason(),owner+' · '+question]
+}
+function showSummary(parent,parts){
+  const list=add(parent,'dl',null,'findingSummary')
+  const labels=[t('What we found','发现了什么'),t('Why it matters','为什么重要'),t('Next step','下一步')]
+  parts.forEach((text,i)=>{
+    add(list,'dt',labels[i])
+    add(list,'dd',text,i===2?'why':'')
+  })
+}
 function showPrompt(parent,item){
   const [owner,question,proof]=reviewPrompt(item)
   const prompt=add(parent,'div',null,'reviewPrompt transient')
@@ -224,6 +255,7 @@ function reviewAction(item) {
 function revealLine(number) {
   const target = el('line-'+number)
   if (!target) return
+  showTechnical(true)
   document.querySelectorAll('.raw .focus').forEach(x=>x.classList.remove('focus'))
   const search = document.querySelector('.raw input')
   if (search) { search.value=''; search.oninput() }
@@ -1800,6 +1832,7 @@ function installReport(raw,token,id='',images={}){
   const data=JSON.parse(raw)
   el('clientPaper')?.remove()
   openGuides.clear()
+  evidenceOpen=false
   current=data
   rawReport=raw
   signature=token
@@ -2454,7 +2487,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     add(cell,'span','P'+(i+1)+' · '+name)
   })
   if(tasks.length){
-    add(card,'h3',t('Suggested assignments','建议安排'))
+    add(card,'h3',t('Where to start','建议先核查'))
     const rows=add(card,'ol')
     for(const [i,x] of site.highlights){
       const row=taskRow(d,x.key)
@@ -2462,19 +2495,29 @@ function decisionCard(d,site,anchor,ranks,openTask){
       const item=add(rows,'li')
       const desc=add(item,'div')
       const title=row?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
-      add(desc,'strong',title+(row?.requests?' · '+row.observed:''))
+      const first=rows.children.length===1
+      add(desc,'strong',title+(!first&&row?.requests?' · '+row.observed:''))
       add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
-      add(desc,'p',question)
-      add(item,'span',owner)
+      if(first){
+        const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
+          x.key.endsWith('wording')?t('Different pages may apply different terms.','不同页面可能适用不同条款。'):
+          t('A clause may only apply to certain data or features.','这项条款可能只适用于特定数据或功能。')
+        showSummary(desc,row?findingSummary(row):[x.reason,impact,owner+' · '+question])
+      }else{
+        add(desc,'p',question)
+        add(item,'span',owner)
+      }
       const jump=add(item,'button',t('Evidence ↗','查看依据 ↗'))
       jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
       jump.onclick=()=>openTask(i)
     }
+    card.append(breakdown)
   }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
   const foot=add(card,'div',null,'decisionFoot')
   add(foot,'small',t('Priorities at review time. They do not indicate violations or current task status.','按审计时的证据排序，不代表违法或当前整改进度。'))
   const more=add(foot,'button',tasks.length?t(`All review tasks (${tasks.length})`,`全部核查任务（${tasks.length}）`):t('Review sources','核对来源'))
   more.onclick=()=>{
+    if(!tasks.length)showTechnical(true)
     const target=tasks.length?report.querySelector('.executive details'):el('quotes')
     if(tasks.length){
       resetTaskFilters(target,d)
@@ -2786,6 +2829,15 @@ function recordBlock(title,lines){
   }
   return panel
 }
+let evidenceOpen=false
+function showTechnical(open){
+  const button=el('toggleTechnical')
+  if(!button)return
+  evidenceOpen=open
+  el('technicalBody').classList.toggle('folded',!open)
+  button.setAttribute('aria-expanded',String(open))
+  button.textContent=open?t('Hide technical evidence','收起技术证据'):t('Show technical evidence','展开技术证据')
+}
 function readingGuide(nav,entries,d,metrics,plan){
   const textOnly=d.mode==='notice'||d.mode==='pdf'
   const levels=[
@@ -2826,6 +2878,7 @@ function readingGuide(nav,entries,d,metrics,plan){
         const shortcut=add(shortcuts,'a',entries.get(key))
         shortcut.href='#'+key
         if(key==='taskList')shortcut.onclick=()=>{dest.open=true}
+        if(i===3)shortcut.onclick=()=>showTechnical(true)
       }
     }
     const link=add(nav,'a',name,'levelLink')
@@ -2833,6 +2886,17 @@ function readingGuide(nav,entries,d,metrics,plan){
     link.href='#'+id
     readingStops.push({target,link})
   }
+  // Keep all source sections printable even when collapsed on screen.
+  const technical=el('technical')
+  const content=document.createElement('div')
+  content.id='technicalBody'
+  while(technical.nextElementSibling)content.append(technical.nextElementSibling)
+  technical.after(content)
+  const toggle=add(technical,'button')
+  toggle.id='toggleTechnical'
+  toggle.setAttribute('aria-controls',content.id)
+  toggle.onclick=()=>showTechnical(!evidenceOpen)
+  showTechnical(evidenceOpen)
   markReadingPosition()
 }
 
@@ -2976,6 +3040,7 @@ function render() {
       jump.onclick=()=>{
         const filter=['alert','review'].includes(target)
         if(filter)applyFilter(target)
+        else showTechnical(true)
         const section=el(filter?'evidence':target)
         section.tabIndex=-1
         section.focus({preventScroll:true})
@@ -2997,6 +3062,12 @@ function render() {
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
     (p.truncated ? t(' Only the first 50,000 characters were analysed.',' 仅分析前 5 万字符。') : ''),'detail')
+  if(!pdfMode){
+    const method=add(detail,'details',null,'comparisonMethod')
+    add(method,'summary',t('How the comparison works','对照方法与限制'))
+    method.append(detail.querySelector('pre'))
+    if(p.truncated)add(detail,'strong',t('Only the first 50,000 characters were analysed.','仅分析前 5 万字符。'),'alert')
+  }
   explain(detail,pdfMode?t(`Extracted ${p.text.length} characters from a ${p.pages}-page PDF. Check for missing text and tables against the original.`,`从 ${p.pages} 页 PDF 中提取了 ${p.text.length} 个字符。请对照原件检查缺失的文字和表格。`):comparisonSummary(d))
   if(!pdfMode&&!notice)termGuide(detail,'comparison',t('What do the evidence labels mean?','证据标签是什么意思？'),[
     [t('Related wording','相关表述'),t('A clause mentions this topic. It may describe a different service or only apply after consent.','条款提到了这一主题，但可能说的是其他服务，或仅适用于用户同意之后。')],
@@ -3038,18 +3109,15 @@ function render() {
     box.dataset.row=d.comparison.rows.indexOf(item)
     const heading = add(box,'div',null,'caption')
     add(heading,'strong',label(item.topic))
-    add(heading,'span',label(item.status),'badge')
-    const observed = item.cookies ? t('Cookies recorded: '+item.cookies.length,item.observed) :
-      item.requests ? item.observed+' · '+item.requests.map(i=>'R'+(i+1)).join(', ') :
-      t('Browser evidence cannot verify server-side retention.',item.observed)
-    add(box,'p',observed)
-    if (item.status==='服务未识别') add(box,'p',t('The address did not match a known service in the local directory. Its purpose is still unknown.','本地服务目录未匹配到这个地址，目前还不知道它的用途。'),'plainStatus transient')
-    if(evidenceBasis(item))add(box,'small',evidenceBasis(item),'basis')
-    add(box,'p',guidance(item),'why')
+    add(heading,'span',item.status==='所分析文本未匹配'?t('No matching clause found','未找到对应条款'):label(item.status),'badge')
+    showSummary(box,findingSummary(item))
     const toggle=add(box,'button',null,'toggle')
     linkTask(box,'row:'+box.dataset.row)
     const extra=add(box,'div',null,'extra')
-    showPrompt(extra,item)
+    const basis=evidenceBasis(item)
+    if(basis)add(extra,'small',basis,'basis')
+    add(extra,'p',guidance(item))
+    add(extra,'p',t('Evidence to request · ','建议索取 · ')+reviewPrompt(item)[2])
     extra.id='proof-'+index
     toggle.setAttribute('aria-controls',extra.id)
     function setOpen(open) {
@@ -3071,6 +3139,7 @@ function render() {
       const records=cookies?item.cookies:item.requests
       const locate=add(extra,'button',cookies?t('Show cookie settings ↗','查看 Cookie 设置 ↗'):t('Locate request records ↗','定位请求记录 ↗'),'recordJump')
       locate.onclick=()=>{
+        showTechnical(true)
         const panel=el(cookies?'cookieSnapshot':'requests')
         report.querySelectorAll('.recordMatch').forEach(node=>node.classList.remove('recordMatch'))
         const lines=panel.querySelectorAll('pre span')

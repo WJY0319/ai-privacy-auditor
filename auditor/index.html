@@ -24,11 +24,12 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media print{
- aside,#welcome,#entryPoints,.toolbar,.controls,.trace,.why,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ aside,#welcome,#entryPoints,.toolbar,.controls,.trace,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
  .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
  .finding{padding:2mm 0}.finding p{margin:1mm 0}.badge{margin-left:3mm}
+ .findingSummary dt{font-weight:600}.findingSummary dd{margin:0 0 1.5mm}
  .finding .caption{font-weight:bold}.eyebrow{font-size:9pt}section{border:0;border-top:1px solid #779795}
 }
 #consentPrint{display:none}

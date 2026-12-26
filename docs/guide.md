@@ -12,6 +12,10 @@ Use **Client workspace** for authorized projects, **Saved reports** to resume a 
 
 Choose **English** or **中文** at the top of the workspace. Your browser remembers the choice when local storage is available. Switching languages preserves the original evidence and does not repeat the visit. Section summaries explain the observations and suggest what to check next. A host may receive multiple request attempts, and a cookie snapshot only describes the moment it was taken.
 
+Read **What we found**, **Why it matters** and **Next step** for the first item in the brief and for each website comparison. The suggested owner and question help you follow up. A request attempt alone cannot establish tracking or a violation.
+
+**Technical evidence** starts collapsed. Select a source link to reveal the records and jump to the relevant entry. Use **Show technical evidence** to browse the records together. Collapsing them on screen does not remove them from the standard printout.
+
 The report has four linked sections. **Decision brief** gives the scope and priorities. **Key findings** compares observations with policy wording. Use **Open task** beside a finding to reach its original number in **Action plan**. Expand the evidence to locate the matching request or cookie in **Technical evidence**. For text-only reviews, use the policy excerpts and source lines instead.
 
 Start with the **One-minute brief** under the site or document title. Check the scope and any missing evidence before assigning work. P1, P2 and P3 count tasks at the time of the audit, including tasks later resolved. The brief highlights up to three items. Within a priority, missing sources, policy differences, unknown providers and unverifiable claims come first. Similar observations across pages can share a highlight. Select **Evidence** to open the original task by number, or **All review tasks** to clear task filters and see the full list. Suggested teams are not automatically assigned.
@@ -198,6 +202,10 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 [反馈问题或改进建议](https://github.com/WJY0319/ai-privacy-auditor/issues/new/choose)，请使用虚构示例。
 
 自动发现只找到简介时，可展开“指定隐私政策网址”填写官方正文链接。若正文含已加载的折叠章节，报告将提示追加位置。规则与模型冲突时转人工复核。[查看验证结果与复现说明](validation-v0.9.md)。
+
+先看摘要中的首要事项。每条网站对照结果也会说明 **发现了什么**、**为什么重要** 和 **下一步**，并给出建议询问的负责人和具体问题。仅凭请求尝试无法认定追踪或违法。
+
+**技术证据** 默认收起。点击记录或原文的定位按钮，页面会自动展开证据并跳到对应位置。也可以点击 **展开技术证据** 浏览全部记录。收起屏幕上的证据不影响常规打印内容。
 
 报告目录分为四层。**决策摘要** 说明范围和优先级。**重点发现** 对照观测与政策，点击「查看任务」即可按原编号进入 **整改计划**。展开证据可直接定位 **技术证据** 里的请求或 Cookie 记录。仅复核文档时，可按摘录和行号查找政策原文。
 

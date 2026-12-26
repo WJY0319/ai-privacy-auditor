@@ -42,7 +42,7 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 .finding,.service{border-top:1px solid var(--line);padding:15px 0}.finding:last-child,.service:last-child{padding-bottom:0}
 .caption{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--ink);font-size:16px}
 .badge{font-size:12px;color:#19594f;background:#e8f5f0;border-radius:6px;padding:4px 9px}.review .badge{background:#fcf0dd;color:#855113}.alert .badge{background:#ffebe5;color:#963c27}.unknown .badge{background:#edf0f5;color:#47566b}
-.finding p{margin:4px 0;font-size:14px}.finding .why{margin:9px 0;color:var(--ink)}.extra{border-left:3px solid #aad4c4;padding:9px 14px;background:#f6faf8;margin-top:10px}
+.finding p{margin:4px 0;font-size:14px}.extra{border-left:3px solid #aad4c4;padding:9px 14px;background:#f6faf8;margin-top:10px}
 .toggle,.toggle:first-of-type,.trace,.trace:first-of-type{padding:4px 0;border:none;color:#076452;font-size:13px;background:transparent}.trace:hover,.toggle:hover{text-decoration:underline}
 .service a{padding:4px 9px;margin-top:7px;font-size:13px}.raw pre{max-height:420px;overflow:auto;line-height:1.8}.raw span{display:block;white-space:pre-wrap}.raw span:before{content:attr(data-n);display:inline-block;min-width:3.5em;color:#597970;font-size:12px}.raw span.focus{background:#ffe7ac;color:#27362c}
 @media(max-width:850px){
@@ -601,4 +601,22 @@ main:not(:has(#projects[open])) #overview{display:none}
  main:has(#form:not([hidden])) .toolbar{justify-content:flex-end;gap:10px}
  main:has(#form:not([hidden])) #helpStart{margin-right:auto}
  body:has(#entryPoints:not([hidden])):not(:has(#projects[open])) .workspaceNav{display:none}
+}
+
+/* Keep observations, limits and follow-up questions together. */
+.findingSummary{display:grid;grid-template-columns:8em minmax(0,1fr);gap:7px 14px;margin:13px 0;font-size:14px;line-height:1.6}
+.findingSummary dt{color:var(--muted);font-weight:600}
+.findingSummary dd{margin:0;overflow-wrap:anywhere}
+.findingSummary dt:last-of-type,.findingSummary dd.why{color:var(--accent);font-weight:600}
+#decision li:first-child{grid-template-columns:minmax(0,1fr) auto;background:#f0f8f7;border:0;border-left:3px solid var(--accent);border-radius:8px;padding:14px 18px}
+#decision li:first-child .findingSummary{margin-bottom:0}
+.comparisonMethod{margin:10px 0}
+#technicalBody.folded{display:none}
+#technicalBody>section{box-shadow:var(--shadow);border-radius:14px}
+#toggleTechnical{grid-column:2/-1;justify-self:start;margin-top:8px}
+@media(max-width:650px){
+ .findingSummary{grid-template-columns:minmax(0,1fr);gap:2px}
+ .findingSummary dt{font-size:13px;margin-top:6px}
+ #decision li:first-child{display:block;padding:12px}
+ #toggleTechnical{grid-column:1/-1}
 }
