@@ -301,7 +301,7 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
       const start=add(panel,'button',t('Save report and continue','保存报告并继续'))
       start.id='startTracking'
       start.onclick=async()=>{
-        const topic=chosen()[0]?.key||groups[0].key
+        const topic=groups.find(g=>g.key===tab.dataset.topic)?.key||chosen()[0]?.key||groups[0].key
         const reportAtStart=current
         saving=true
         start.disabled=true
@@ -534,5 +534,147 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
     dirty=false
     tab.setAttribute('aria-pressed','false')
     return true
+  }
+}
+
+// These shortcuts use the same fixed questions as the client draft. They do not
+// change the selection, expose saved notes or send a request.
+function focusQuestion(key){
+  el('clientQuestions').click()
+  const input=Array.from(document.querySelectorAll('#followup .requestItem input')).find(x=>x.value===key)
+  if(!input)return
+  input.closest('label').classList.add('linkedQuestion')
+  input.focus({preventScroll:true})
+  input.scrollIntoView({block:'center'})
+}
+
+function priorityName(rank){
+  return [null,t('Check first','优先核实'),t('Gather evidence','补充证据'),t('Routine check','常规核对')][rank]
+}
+
+const briefViews=new WeakMap()
+function actionViews(card,d,tasks,groups,highlights,chart,openTask){
+  const switcher=add(card,'div',null,'actionViews')
+  switcher.setAttribute('role','group')
+  switcher.setAttribute('aria-label',t('Review actions','核查工作'))
+  const materials=add(card,'div',null,'actionRows')
+  const plan=add(card,'div',null,'actionRows')
+  const views=[
+    ['focus',t('Key issues','重点问题'),highlights],
+    ['materials',t('What to request','所需材料'),materials],
+    ['plan',t('Priorities','整改顺序'),plan]
+  ]
+  let data=null,failed=false
+  function show(which){
+    briefViews.set(d,which)
+    for(const [id,,panel] of views){
+      panel.hidden=id!==which
+      el('view-'+id).setAttribute('aria-pressed',String(!panel.hidden))
+    }
+    chart.hidden=which!=='focus'||!tasks.length
+    if(which==='materials')drawMaterials()
+    if(which==='plan')drawPlan()
+  }
+  for(const [id,label,panel] of views){
+    const button=add(switcher,'button',label)
+    button.id='view-'+id
+    panel.id='brief-'+id
+    button.setAttribute('aria-controls',panel.id)
+    button.onclick=()=>show(id)
+  }
+  const ordered=reviewOrder(d,tasks)
+  const positions=new Map(ordered.map(({i},pos)=>[i,pos]))
+  const resolved=i=>data?.tasks[tasks[i].key]?.state==='resolved'
+  function note(panel){
+    panel.replaceChildren()
+    if(failed)add(panel,'p',t('Saved progress unavailable. Showing the original review.','未能读取跟进进度，以下为原审计记录。'),'alert')
+    else if(storedId&&!data)add(panel,'p',t('Loading saved progress…','正在读取跟进进度…'))
+  }
+  function drawMaterials(){
+    note(materials)
+    add(materials,'p',t('Ask for redacted copies only. Check existing records before requesting more. Never request passwords, cookie values or raw logs.',
+      '先核对已有材料，缺什么再索取。只收脱敏副本，无需密码、Cookie 值或原始日志。'))
+    const topics=new Map((data?.topics||[]).map(row=>[row.topic,row]))
+    const items=groups.map(g=>{
+      const counts=topics.get(g.key)?.counts
+      const outstanding=counts?counts.missing+counts.more:0
+      const done=g.indices.length>0&&g.indices.every(resolved)
+      const rank=g.indices.reduce((best,i)=>Math.min(best,positions.get(i)),g.indices.length?Infinity:-1)
+      const order=outstanding?0:counts?.pending?1:counts?.verified||done?3:2
+      return {g,counts,outstanding,done,rank,order}
+    }).sort((a,b)=>a.order-b.order||a.rank-b.rank)
+    for(const {g,counts,outstanding,done} of items){
+      const row=add(materials,'article',null,'requestSummary')
+      row.dataset.topic=g.key
+      const top=add(row,'div',null,'actionTitle')
+      add(top,'strong',g.title)
+      const status=[
+        outstanding&&t(outstanding+' missing or insufficient','待补充 '+outstanding+' 份'),
+        counts?.pending&&t(counts.pending+' awaiting review','待核实 '+counts.pending+' 份'),
+        counts?.verified&&t(counts.verified+' verified','已核实 '+counts.verified+' 份')
+      ].filter(Boolean).join(' · ')||(done?t('Linked tasks resolved','关联任务已解决'):t('Suggested','建议核对'))
+      add(top,'small',status,'actionState')
+      add(row,'p',g.proof)
+      add(row,'small',[g.owner,...g.indices.map(followupId)].join(' · '))
+      const bar=add(row,'div',null,'actionButtons')
+      add(bar,'button',t('View question','查看问题')).onclick=()=>focusQuestion(g.key)
+      add(bar,'button',t('Replies & materials','回复与材料')).onclick=()=>openCorrespondence(g.key)
+    }
+  }
+  function drawPlan(){
+    note(plan)
+    add(plan,'p',t('Check the facts before changing the site. Priority indicates what to review first, not a legal finding.',
+      '按以下顺序核实情况，确认有问题再安排整改。优先级不代表违法程度。'))
+    const closed=[]
+    const reasons=[null,t('The policy and the observation may conflict. Compare the same conditions first.','政策与观测可能不一致，先核对是否处于相同条件。'),
+      t('Information is missing or the purpose is unclear. Ask for supporting records.','证据不足或用途不清，先请负责人提供记录。'),
+      t('Check the wording against everyday practice.','对照日常操作，确认政策表述与实际做法一致。')]
+    const buckets=[[],[],[],[]]
+    for(const {x,i} of ordered)(resolved(i)?closed:buckets[x.rank]).push(i)
+    function task(parent,i){
+      const x=tasks[i]
+      const group=groups.find(g=>g.indices.includes(i))
+      const row=add(parent,'article',null,'priorityTask')
+      row.dataset.task=x.key
+      const head=add(row,'div',null,'actionTitle')
+      add(head,'strong',followupId(i)+' · '+plainTaskTitle(d,x))
+      const state=data?.tasks[x.key]
+      if(state)add(head,'small',resolved(i)?t('Resolved','已解决'):state.state==='active'?t('In progress','处理中'):t('Pending','待处理'),'actionState')
+      const source=taskRow(d,x.key)
+      add(row,'p',source?findingSummary(source)[0]:x.reason)
+      if(!resolved(i)){
+        add(row,'p',(group?group.owner+' · ':'')+(group?.fix||x.action),'actionFix')
+        if(group){
+          const detail=add(row,'details')
+          add(detail,'summary',t('How to check the fix','如何复测'))
+          add(detail,'p',group.retest)
+        }
+      }
+      add(row,'button',t('Open task','查看任务')).onclick=()=>openTask(i)
+    }
+    if(!tasks.length)add(plan,'p',t('Check unavailable pages before assigning tasks.','先确认未能访问的页面，再安排任务。'))
+    else if(closed.length===tasks.length)add(plan,'p',t('All recorded tasks are resolved. Review remaining evidence separately.','已登记任务均已解决，请另行核对剩余证据。'))
+    for(const rank of [1,2,3]){
+      const indices=buckets[rank]
+      if(!indices.length)continue
+      const group=add(plan,'div',null,'priorityGroup')
+      group.dataset.rank=rank
+      add(group,'h3',priorityName(rank)+' · '+indices.length)
+      add(group,'small',reasons[rank])
+      for(const i of indices)task(group,i)
+    }
+    if(closed.length){
+      const done=add(plan,'details',null,'doneTasks')
+      add(done,'summary',t('Resolved','已解决')+' · '+closed.length)
+      for(const i of closed)task(done,i)
+    }
+  }
+  card.updateActions=(records,unavailable)=>{
+    data=records
+    failed=unavailable
+    highlights.querySelectorAll('[data-index]').forEach(node=>{
+      node.hidden=!resolved(Number(node.dataset.index))
+    })
+    show(briefViews.get(d)||'focus')
   }
 }

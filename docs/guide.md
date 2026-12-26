@@ -15,6 +15,8 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 3. **Review findings**. Read the first card. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
 4. **Prepare report**. Open **Review client PDF**, enter the reviewer, preview and approve the individual export. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
 
+In the decision brief, start with **Key issues**. For an unknown provider, use **What to request** to find the supplier list and the person to ask. Check **Replies & materials** before asking again. **Priorities** groups open tasks by review urgency. Use the same A-number to check the evidence, record progress and see how to retest. Resolved tasks are collapsed at the end.
+
 The counts cover this version's recorded work only. They do not measure compliance. A short or missing policy remains a gap. A received document still needs verification. The home **To-do list** leads to saved follow-ups, client tasks and authorization reminders.
 
 ## Supplement a website report
@@ -252,6 +254,8 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 2. **自动检查**。等待系统读取页面和政策。遇到访问限制时先核对地址，或请客户提供政策副本。单独复核文档无法判断网站实际行为。
 3. **核实发现**。先读第一张卡片，再按需展开其他发现。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
 4. **准备报告**。选择 **交付复核 / PDF**，填写复核人，预览并确认本次导出。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
+
+在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
 
 进度只统计本版报告的工作记录，不代表合规程度。正文过短或缺失仍需补查，收到客户材料后还需核实。首页 **处理待办** 可定位到已保存的客户跟进、整改任务和授权提醒。
 

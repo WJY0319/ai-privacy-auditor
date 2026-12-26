@@ -2,6 +2,8 @@
 
 ## 4.8.0 (unreleased)
 
+- Switch between key issues, client evidence requests and remediation priorities in the decision brief. Keep original task references and separate resolved items.
+
 - Start a first client audit from home, record permission in one form and confirm the scope separately. Allow explicit inclusion of the client name for a single export. [First-use checks](benchmarks/first-review.md)
 
 - Put website review, client management and a counted to-do list on the home screen. Show the current phase from source selection through report preparation.

@@ -35,7 +35,7 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.8 development build, **Guide me** walks through the setup. Use **Work checklist** to check evidence, materials and outstanding tasks. [Four steps](docs/guide.md#four-steps)
+In the 4.8 development build, **Guide me** walks through the setup. Switch between **Key issues**, **What to request** and **Priorities** in the decision brief. Use **Work checklist** to check evidence, materials and outstanding tasks. [Four steps](docs/guide.md#four-steps)
 
 Choose **Supplement policy** in a website report to add a policy URL or searchable PDF. Save a new analysis and keep the original visit. [How to check applicability](docs/guide.md#supplement-a-website-report) · [Website checks and limitations](benchmarks/validation46.md)
 
@@ -90,7 +90,7 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-首次使用可从首页选择 **开始客户审计**，一次登记客户、网址与授权。核对范围后点击 **检查并归档**。在决策摘要打开 **审计工作清单** 查看进度。[四步操作说明](docs/guide.md#四步操作)
+首次使用可从首页选择 **开始客户审计**，一次登记客户、网址与授权。核对范围后点击 **检查并归档**。在决策摘要切换 **重点问题**、**所需材料** 和 **整改顺序**。打开 **审计工作清单** 查看进度。[四步操作说明](docs/guide.md#四步操作)
 
 可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
 

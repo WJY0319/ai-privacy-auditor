@@ -2562,15 +2562,21 @@ function pageAppendix(paper,pages,include){
 }
 
 // Summarise the original visit, independently of later remediation status.
-function decisionHighlights(d,tasks){
+function reviewOrder(d,tasks){
   // Keep the original task indices for links and saved remediation records.
-  const candidates=tasks.map((x,i)=>{
+  return tasks.map((x,i)=>{
     const row=taskRow(d,x.key)
     const order=x.key.endsWith('coverage')?0:x.key.endsWith('wording')?1:
       row?.status==='服务未识别'?2:row?.status==='无法验证'?3:4
     const group=row?JSON.stringify([x.rank,row.topic,row.status,row.requests?row.observed:'']):x.key
     return {i,x,order,group}
   }).sort((a,b)=>a.x.rank-b.x.rank||a.order-b.order||a.i-b.i)
+}
+function plainTaskTitle(d,x){
+  return taskRow(d,x.key)?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
+}
+function decisionHighlights(d,tasks){
+  const candidates=reviewOrder(d,tasks)
   const seen=new Set(), selected=[]
   for(const {i,x,group} of candidates){
     if(seen.has(group))continue
@@ -2825,6 +2831,7 @@ function workChecklist(d,tasks,card){
   function draw(records,unavailable=false){
     if(!panel.isConnected||current!==d||storedId!==key)return
     body.replaceChildren()
+    card.updateActions?.(records,unavailable)
     const rows=[]
     const row=(name,state,done,action)=>rows.push({name,state,done,action})
     const missing=(d.pages||[]).filter(page=>!page.report).length
@@ -2959,19 +2966,26 @@ function decisionCard(d,site,anchor,ranks,openTask){
     add(cell,'strong',counts[i])
     add(cell,'span','P'+(i+1)+' · '+name)
   })
-  if(tasks.length){
-    add(card,'h3',t('Where to start','建议先核查'))
+  const questions=followupGroups(d,tasks)
+  if(questions.length){
     const rows=add(card,'ol')
-    const questions=followupGroups(d,tasks)
+    actionViews(card,d,tasks,questions,rows,breakdown,openTask)
+    card.append(rows)
+    if(!tasks.length)add(rows,'li',t('Some pages were unavailable. Confirm the approved entry points with the client.','部分页面未能访问，请向客户确认获授权的入口。'))
     for(const [i,x] of site.highlights){
       const row=taskRow(d,x.key)
       const [owner,question]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),x.action]
       const item=add(rows,'li')
       const desc=add(item,'div')
-      const title=row?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
+      const title=plainTaskTitle(d,x)
       const first=rows.children.length===1
       add(desc,'strong',title+(!first&&row?.requests?' · '+row.observed:''))
       add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
+      const rank=add(desc,'span',priorityName(x.rank),'plainRank')
+      rank.dataset.rank=x.rank
+      const done=add(desc,'span',t('Resolved','已解决'),'resolvedFlag')
+      done.dataset.index=i
+      done.hidden=true
       const explanation=first?desc:add(desc,'details',null,'findingDetails')
       if(!first)add(explanation,'summary',t('Why this matters and what to ask','查看原因与核查问题'))
       const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
@@ -2983,16 +2997,11 @@ function decisionCard(d,site,anchor,ranks,openTask){
       jump.onclick=()=>openTask(i)
       const related=questions.filter(group=>group.indices.includes(i))
       if(related.length){
+        const proof=add(explanation,'div',null,'proofHint')
+        add(proof,'strong',t('What to request','建议索取'))
+        add(proof,'div',related[0].proof)
         const ask=add(explanation,'button',t('View client question','查看客户问题'),'askFinding')
-        ask.onclick=()=>{
-          el('clientQuestions').click()
-          const input=Array.from(document.querySelectorAll('#followup .requestItem input')).find(x=>x.value===related[0].key)
-          if(input){
-            input.closest('label').classList.add('linkedQuestion')
-            input.focus({preventScroll:true})
-            input.scrollIntoView({block:'center'})
-          }
-        }
+        ask.onclick=()=>focusQuestion(related[0].key)
       }
     }
     card.append(breakdown)

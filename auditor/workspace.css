@@ -857,3 +857,35 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 #walkActions #firstSave{background:var(--accent);color:white;margin-left:auto;border-color:var(--accent)}
 #intro #startClient{font:inherit;font-weight:650;color:var(--accent);border:0;padding:2px 0;margin:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
 #deliveryReview .includeProfile{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;margin:12px 0}
+
+/* Post-review decisions, scoped to the on-screen brief. */
+#decision .actionViews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#eaf0f4;border-radius:11px;margin:14px 0}
+#decision .actionViews button{transition:none;border:0;background:transparent;color:#355268;font-size:14px;font-weight:600;padding:10px 5px;line-height:1.35;margin:0;box-shadow:none}
+#decision .actionViews button[aria-pressed=true]{background:#096658;color:white;box-shadow:0 1px 4px #17394a22}
+#decision .actionViews button:hover{text-decoration:underline}
+#decision .plainRank,#decision .resolvedFlag{display:inline-block;margin-left:9px;padding:2px 8px;font-size:12px;border-radius:5px;color:#126656;background:#dff3eb}
+#decision .plainRank[data-rank="1"]{color:#943927;background:#ffebe6}
+#decision .plainRank[data-rank="2"]{color:#825114;background:#fff0d6}
+#decision .proofHint{display:grid;grid-template-columns:8em minmax(0,1fr);gap:14px;font-size:14px;line-height:1.55;margin:8px 0;color:#28445a}
+#decision .proofHint strong{font-size:14px;color:#315568}
+#decision .actionRows{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#decision .actionRows p{font-size:14px;margin:7px 0;color:#304b61}
+#decision .actionRows article{padding:14px 0;border-top:1px solid var(--line)}
+#decision .actionTitle,#decision .actionButtons{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+#decision .actionButtons{justify-content:flex-start}
+#decision .actionRows button{margin:8px 0 0;font-size:13px;padding:7px 11px}
+#decision .actionState{color:#38576e;background:#edf3f8;padding:2px 8px;border-radius:5px}
+#decision .priorityGroup{border-left:3px solid #168477;padding-left:15px;margin:16px 0}
+#decision .priorityGroup[data-rank="1"]{border-color:#bd513a}
+#decision .priorityGroup[data-rank="2"]{border-color:#cd8622}
+#decision .priorityGroup>small{display:block;margin:0 0 10px}
+#decision .actionRows .actionFix{color:#075e51}
+#decision .priorityTask details{padding:0;background:none;border:0;margin:8px 0}
+#decision .actionRows summary{font-size:14px;color:#215d75;cursor:pointer}
+#decision .doneTasks{padding:12px 0;border-top:1px solid var(--line)}
+@media(max-width:680px){
+ #decision li .decisionID{display:inline-block;margin-left:6px}
+ #decision .proofHint{grid-template-columns:1fr;gap:3px}
+ #decision .actionViews button{font-size:13px;min-height:44px;padding:5px 2px}
+ #decision .actionRows button{min-height:40px}
+}
