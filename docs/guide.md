@@ -8,6 +8,14 @@ Paste an authorized public URL and choose **Review website**, or choose **Local 
 
 Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Guided review**.
 
+## Client questions
+
+1. Open **Client questions** in a report with follow-up items. The offline demo lets you practice. Related tasks share one question and retain their report IDs.
+2. Uncheck items that are resolved or irrelevant. Your selection is temporary. **Preview text** shows exactly what **Copy for client** and **Download TXT** include. Check the references against a separately reviewed report before sharing. No report is attached or sent automatically.
+3. Open the internal tab for suggested owners, actions and verification steps for all topics. Open a linked task to record the response and retest. A question alone does not establish a violation.
+
+Local rules select bilingual wording without a model or paid service. The draft omits URLs, policy extracts, customer details, notes and internal advice. Share only redacted materials.
+
 ## Guided review
 
 1. Choose **Quick website check**, **Client audit** or **Policy review**. The quick form is still available outside the guide.
@@ -190,6 +198,14 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 
 首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击 **分步审计** 可按提示设置检查范围。
+
+### 客户核查清单
+
+1. 在有待核查事项的报告中点击 **客户核查清单**。也可以先用内置示例练习。相同问题只问一次，保留所有对应的报告编号。
+2. 取消勾选已解决或不适用的事项。勾选只在当前报告视图临时保留。点击 **预览文案**，核对后再点 **复制给客户** 或 **下载 TXT**。如需附上报告，请另行检查并脱敏。系统不会自动附加报告或发送消息。
+3. 切换到 **内部整改建议** 查看全部主题的建议负责人、整改方法和复测步骤。点击任务编号可回到原任务，记录客户回复和复测情况。核查问题本身不代表违规。
+
+清单由本地规则匹配中英文模板生成，无需安装模型或付费。客户版省略网址、政策原文、客户资料、内部备注及整改建议。请提醒客户只提供脱敏材料。
 
 ### 分步审计
 

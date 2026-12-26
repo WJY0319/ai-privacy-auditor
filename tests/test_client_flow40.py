@@ -224,7 +224,7 @@ class ClientFlow(unittest.TestCase):
     def test_guided_pdf(self):
         p = self.page
         fixture = p.context.browser.new_page()
-        fixture.set_content("<p>We keep account information for 30 days.</p>")
+        fixture.set_content("<p>We retain account information for 30 days.</p>")
         content = fixture.pdf()
         fixture.close()
         p.click("#helpStart")
@@ -241,6 +241,12 @@ class ClientFlow(unittest.TestCase):
         self.assertEqual(result.value.status, 200)
         p.wait_for_selector("#decision")
         self.assertIn("No website visit", p.inner_text("#decision"))
+        p.click("#clientQuestions")
+        draft = p.input_value("#clientDraft")
+        self.assertIn("Policy text only", draft)
+        self.assertIn("Retention and deletion", draft)
+        self.assertNotIn("30 days", draft)
+        self.assertNotIn("External service provider", draft)
         self.assertEqual([g["code"] for g in result.value.json()["legal_review"]["groups"]], ["AU"])
         self.assertFalse(self.errors)
 
@@ -298,4 +304,62 @@ class ClientFlow(unittest.TestCase):
         p.click("#walkRun")
         p.locator("#walkError").filter(has_text="authorization").wait_for()
         scan.assert_not_called()
+        self.assertFalse(self.errors)
+
+    def test_client_request_export_and_internal_links(self):
+        p = self.page
+        p.click("#demo")
+        p.wait_for_selector("#decision", timeout=35000)
+        p.click(".clientPanel summary")
+        p.fill("#client-project", "Private project 927")
+        p.click("#clientQuestions")
+        self.assertEqual(p.locator(".requestItem input:checked").count(), 5)
+        p.click(".pickQuestions")
+        for selector in ("#previewQuestions", "#copyQuestions", "#downloadQuestions"):
+            self.assertTrue(p.is_disabled(selector))
+        p.check('.requestItem input[value="provider"]')
+        p.click("#previewQuestions")
+        draft = p.input_value("#clientDraft")
+        for public in ("Simulated example", "A02", "Please provide"):
+            self.assertIn(public, draft)
+        for private in ("metrics.example.org", "A01", "180 days", "Private project 927"):
+            self.assertNotIn(private, draft)
+        with p.expect_download() as saved:
+            p.click("#downloadQuestions")
+        self.assertEqual(Path(saved.value.path()).read_text(encoding="utf-8-sig"), draft)
+        p.evaluate("""Object.defineProperty(navigator, 'clipboard', {configurable:true,
+            value:{writeText:async text=>{window.copied=text}}})""")
+        p.click("#copyQuestions")
+        self.assertEqual(p.evaluate("window.copied"), draft)
+        p.click("#internalPlan")
+        self.assertFalse(p.is_visible("#downloadQuestions"))
+        p.locator(".taskRefs button").filter(has_text="A02").click()
+        p.wait_for_selector(".caseItem:focus")
+        self.assertIn("metrics.example.org", p.inner_text(".caseItem:focus"))
+        p.click("#lang button[aria-pressed=false]")
+        p.set_viewport_size({"width": 375, "height": 812})
+        p.click("#clientQuestions")
+        self.assertTrue(p.eval_on_selector("#followup", "n=>n.scrollWidth<=n.clientWidth"))
+        self.assertEqual(p.locator(".requestItem input:checked").count(), 1)
+        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+        p.click("#copyQuestions")
+        p.wait_for_selector("#clientDraft")
+        self.assertIn("外部服务商", p.input_value("#clientDraft"))
+        self.assertNotIn("A01", p.input_value("#clientDraft"))
+        self.assertFalse(self.errors)
+
+    def test_group_related_page_questions_without_exposing_evidence(self):
+        groups, draft = self.page.evaluate("""() => {
+            const row={topic:'访问分析',status:'潜在差异，需核实',citations:[],observed:'secret-927'}
+            const comparison={rows:[row]}
+            const d={comparison,pages:[{report:{comparison}},{error:'secret-927'}]}
+            const items=followupGroups(d,[{key:'row:0',topic:'访问分析'},
+              {key:'page:0:row:0',topic:'访问分析'},{key:'page:1:wording'}])
+            return [items.map(g=>[g.key,g.indices]),clientRequestText(d,items)]
+        }""")
+        self.assertIn(["access", []], groups)
+        self.assertIn(["versions", [2]], groups)
+        self.assertIn(["tracking", [0, 1]], groups)
+        self.assertIn("[A01, A02]", draft)
+        self.assertNotIn("secret-927", draft)
         self.assertFalse(self.errors)

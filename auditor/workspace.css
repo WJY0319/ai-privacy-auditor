@@ -638,3 +638,42 @@ main:not(:has(#projects[open])) #overview{display:none}
  #walkActions{gap:4px}
  #walkActions :is(button,a){font-size:13px;padding:9px}
 }
+
+/* Client questions and internal guidance are separate views. */
+#decision .decisionFoot:has(#clientQuestions) small{flex:1 1 260px}
+#decision #clientQuestions,.requestShortcut{background:white;color:var(--accent);border:1px solid #95beb7}
+#decision #clientQuestions:hover,.requestShortcut:hover{background:#e6f5f0}
+.requestShortcut{margin:6px 0;font-size:14px}
+#followup{width:min(680px,95vw);max-width:95vw;max-height:90dvh;padding:0;color:var(--ink);background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 64px #09273947;overflow:hidden}
+#followup[open]{display:flex;flex-direction:column}
+#followup::backdrop{background:#081e33a6}
+.followupHead,.followupFoot{padding:16px 24px;flex:none}
+.followupHead{border-bottom:1px solid var(--line)}
+.followupRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#followupTitle{margin:0;font-size:21px}
+#followup button{transition:none;padding:8px 12px;font-size:14px}
+#followup .closeFollowup{margin-left:auto;border:0;font-size:22px;background:transparent}
+.followupHead .followupRow+div,.followupFoot .followupRow{margin-top:10px}
+#followup [aria-pressed=true],#copyQuestions{background:var(--accent);color:white;border-color:var(--accent)}
+.followupBody{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 24px 12px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.followupBody>p,.followupFoot small{color:var(--muted)}
+.followupBody article,.requestItem{margin:12px 0;padding:15px 16px;border:1px solid var(--line);border-radius:10px}
+.requestItem{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.requestItem:has(:checked){background:#f3faf8;border-color:#b1d9d0}
+.requestItem input{flex:none;width:17px;height:17px;accent-color:var(--accent);margin:4px 0 0}
+.requestItem strong,.followupBody h3{font-size:16px;margin:0}
+.requestItem span>span{display:block;margin-top:4px}
+.requestProof{color:#305a57}
+.requestIds,.followupBody h3 small{margin-left:10px;font-size:12px;font-weight:500}
+.followupBody article p{margin:4px 0 10px}
+.followupFoot{border-top:1px solid var(--line)}
+#clientDraft{width:100%;height:40dvh;resize:vertical;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;color:inherit}
+#copyQuestions,.pickQuestions{margin-left:auto}
+@media(max-width:520px){
+ .followupHead,.followupFoot{padding:10px 12px}
+ .followupBody{padding:0 12px 8px}
+ #followup button{font-size:13px;padding:8px}
+ .followupBody article,.requestItem{padding:12px}
+ .followupRow{gap:5px}
+ .requestIds,.followupBody h3 small{display:block;margin:0}
+}

@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.2.0 (unreleased)
+
+- Generate bilingual client questions and requests for supporting materials from local review tasks. Combine related findings while retaining report references.
+- Preview, copy or download selected requests as plain text. Keep report evidence, personal notes and remediation guidance out of client drafts.
+- Show suggested teams, conditional fixes and retest instructions separately, with links back to the original tasks.
+
 ## 4.1.0 (unreleased)
 
 - Guide operators through a website, authorized client visit or policy-only review in English and Chinese. Keep the direct quick form available.
