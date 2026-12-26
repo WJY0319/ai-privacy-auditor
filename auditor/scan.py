@@ -1,5 +1,5 @@
 import os
-from .access import AccessError, challenge, reason
+from .access import AccessError, challenge, check_document, reason, response_issue
 import re
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ import ipaddress
 from .multipage import screenshot, suggestions
 from .signals import purpose
 from .policy import analyze
-from .discovery import discover
+from .discovery import discover, vendor_notice
 from .services import classify
 import socket
 from collections import Counter
@@ -56,7 +56,7 @@ def site(host):
     return extract(host).top_domain_under_public_suffix or host
 
 
-async def public(url):
+async def public(url, *, diagnose=False):
     try:
         u = urlsplit(url)
         if (u.scheme not in ("http", "https") or not u.hostname or
@@ -67,6 +67,10 @@ async def public(url):
             u.hostname, None, type=socket.SOCK_STREAM)
         ips = [ipaddress.ip_address(a[4][0]) for a in addresses]
         return bool(ips) and all(ip.is_global and not ip.is_multicast for ip in ips)
+    except socket.gaierror:
+        if diagnose:
+            raise AccessError("dns") from None
+        return False
     except (ValueError, OSError, UnicodeError):
         return False
 
@@ -81,7 +85,23 @@ EN_POLICY = """<main>Privacy notice<br>We use cookies to remember your theme.
 BODY_SCRIPT = Path(__file__).with_name("body.js").read_text(encoding="utf-8")
 
 
-SHELL = re.compile(r"(?:loading[. …]*|please wait[. …]*|正在加载[. …]*|privacy (?:notice|policy)|隐私政策)", re.I)
+SHELL = re.compile(r"(?:(?:privacy (?:notice|policy|statement)|隐私政策|隐私声明|隱私權政策)[\s|:：-]*)?"
+                   r"(?:loading(?: (?:content|privacy policy))?|please wait|正在加载|加载中|載入中|"
+                   r"please enable javascript(?: to (?:continue|view (?:this page|the site)))?)?[. …。]*", re.I)
+
+
+async def policy_body(page):
+    # Wait for delayed components in this document only. No extra page visit or clicks.
+    for delay in (0, 450, 900, 1650, 2000):
+        if delay:
+            await page.wait_for_timeout(delay)
+        await check_document(page)
+        body, first, count = await extract_body(page)
+        if not SHELL.fullmatch(body.strip()):
+            if delay == 0 and len(body.strip()) < 180:
+                continue
+            return body, first, count
+    raise AccessError("empty_policy")
 
 
 async def extract_body(page):
@@ -125,7 +145,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             img{display:none}</style><header>FIELD NOTES　 /　 SIMULATED STORE</header>"""
             body = re.sub(r"<h1>.*?</h1>", "", pages[url]).replace("隐私政策", "Privacy Policy" if demo_language == "en" else "隐私政策")
             pages = {**pages, url: banner + f"<article><small>DEMO　 /　 {demo_path or '/'}</small><h1>{title}</h1><p>{subtitle}</p></article>" + body}
-    elif not await public(url):
+    elif not await public(url, diagnose=True):
         raise ValueError("请使用可解析的公开 HTTP(S) 网址，仅支持端口 80 和 443。")
     if demo:
         policy_url = ""
@@ -162,13 +182,19 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                             counts[host, req.resource_type] += 1
                     page.on("request", observe)
                 statuses = []
+                issues = []
 
                 def navigation(response):
                     if response.request.is_navigation_request() and response.frame == page.main_frame:
                         statuses.append(response.status)
-                if assist is not None and record:
-                    page.on("response", navigation)
-                response = await page.goto(target, wait_until="domcontentloaded", timeout=15000)
+                        issues.append(response_issue(response))
+                page.on("response", navigation)
+                try:
+                    response = await page.goto(target, wait_until="domcontentloaded", timeout=15000)
+                except Error:
+                    if issues and issues[-1]:
+                        raise AccessError(issues[-1]) from None
+                    raise
                 if not response:
                     raise AccessError("network")
                 manual = assist is not None and record
@@ -188,9 +214,15 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                         raise AccessError(f"http_{statuses[-1]}" if statuses else "network")
                     if urlsplit(page.url)[:2] != initial[:2] or not await public(page.url):
                         raise AccessError("redirect")
-                if await challenge(page):
-                    raise AccessError("challenge")
-                return ctx, page
+                def check_navigation():
+                    if 429 in statuses:
+                        raise AccessError("http_429")
+                    if issues and issues[-1]:
+                        raise AccessError(issues[-1])
+
+                check_navigation()
+                await check_document(page)
+                return ctx, page, check_navigation
 
             if policy_only:
                 link, index = url, False
@@ -199,7 +231,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
             else:
                 if stage:
                     stage("visit")
-                ctx, page = await visit(url, True)
+                ctx, page, check_home = await visit(url, True)
                 if stage:
                     stage("links")
                 host = urlsplit(page.url).hostname
@@ -215,13 +247,15 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                     links = await page.eval_on_selector_all("a[href]", "a => a.slice(0,500).map(x=>x.href).filter(x=>typeof x==='string' && x.length<=2048)")
                     return suggestions(page.url, links)
                 link, index = (policy_url, False) if policy_url else await discover(page, host)
+                check_home()
+                await check_document(page)
                 host = urlsplit(page.url).hostname
                 if not host:
                     raise ValueError("无法确定最终站点。")
                 cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                            for c in await ctx.cookies()]
                 if restrict_origin and urlsplit(page.url)[:2] != urlsplit(url)[:2]:
-                    raise ValueError("Origin changed")
+                    raise AccessError("redirect")
                 evidence = await screenshot(page, images) if images is not None else None
                 await ctx.close()
                 base = site(host)
@@ -236,22 +270,21 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                     stage("policy")
                 try:
                     if index:
-                        directory, listing = await visit(link)
+                        directory, listing, check_listing = await visit(link)
                         link, _ = await discover(listing, host, allow_index=False)
+                        check_listing()
                         await directory.close()
                         if not link:
-                            raise ValueError("政策目录中未发现隐私声明")
-                    _, p = await visit(link)
+                            raise AccessError("no_notice")
+                    _, p, check_notice = await visit(link)
                     if stage:
                         stage("extract")
-                    body, first, count = await extract_body(p)
-                    for delay in (600, 1400, 2000):
-                        if body.strip() and not SHELL.fullmatch(body.strip()):
-                            break
-                        await p.wait_for_timeout(delay)
-                        body, first, count = await extract_body(p)
-                    if SHELL.fullmatch(body.strip()):
-                        body, first, count = "", None, 0
+                    try:
+                        body, first, count = await policy_body(p)
+                    finally:
+                        check_notice()
+                    if not policy_only and not policy_url and vendor_notice(urlsplit(p.url).hostname, host):
+                        raise AccessError("no_notice")
                     src = urlsplit(p.url)
                     status = "未提取到正文"
                     if body:

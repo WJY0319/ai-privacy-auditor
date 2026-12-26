@@ -13,6 +13,8 @@ from pypdf import PdfReader
 
 from auditor import history, projects
 from auditor.app import app
+from auditor.access import AccessError
+from auditor.services import classify
 from auditor.scan import scan as scan_demo
 from tests.test_history import sample
 
@@ -562,3 +564,61 @@ class ClientFlow(unittest.TestCase):
             self.assertIn(word, text)
         self.assertNotIn("Private-22", text)
         self.assertFalse(self.errors)
+
+    def test_guided_limit_to_pdf(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 812})
+        calls = []
+
+        def limit(route):
+            calls.append(route.request.url)
+            route.fulfill(status=502, json={"detail": "http_429"})
+
+        p.route("**/audit", limit)
+        p.click("#helpStart")
+        p.click("#tryWeb")
+        p.fill("#walkInput", "example.org")
+        p.click("#walkNext")
+        p.click("#walkRun")
+        p.wait_for_selector("#walkPdf")
+        self.assertIn("429", p.inner_text("#walkError"))
+        self.assertTrue(p.is_disabled("#walkRun"))
+        p.click("#walkPdf")
+        self.assertEqual(p.get_attribute("#source-pdf", "aria-pressed"), "true")
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(self.errors)
+
+    def test_partial_save_then_separate_review(self):
+        p = self.page
+        result = sample("")
+        result["services"] = classify([])
+        result["policy"] = dict(error="pdf_link", status="候选页读取失败或被拦截", selection="automatic")
+        result["review"] = []
+        result["limits"] = ""
+        with patch("auditor.app.scan", AsyncMock(return_value=result)) as review:
+            p.fill("#url", "https://example.org/")
+            p.click("#start")
+            p.wait_for_selector(".evidenceRecovery button")
+            self.assertIn("PDF", p.inner_text(".evidenceRecovery"))
+            p.once("dialog", lambda dialog: dialog.accept())
+            p.click(".evidenceRecovery button")
+            p.locator(".evidenceRecovery button").filter(has_text="separately").click()
+            self.assertEqual(p.get_attribute("#source-pdf", "aria-pressed"), "true")
+            self.assertEqual(review.await_count, 1)
+            self.assertFalse(self.errors)
+
+    def test_quick_failure_preserves_address(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 812})
+        p.click("#lang button[aria-pressed=false]")
+        with patch("auditor.app.scan", side_effect=AccessError("http_404")) as visit:
+            p.fill("#url", "https://example.org/old")
+            p.click("#start")
+            p.wait_for_selector("#recovery button")
+            self.assertIn("页面不存在", p.inner_text("#status"))
+            p.locator("#recovery button").filter(has_text="改用政策网址").click()
+            p.wait_for_selector("#source-notice")
+            p.keyboard.press("Escape")
+            self.assertEqual(p.input_value("#url"), "https://example.org/old")
+            self.assertEqual(visit.await_count, 1)
+            self.assertFalse(self.errors)

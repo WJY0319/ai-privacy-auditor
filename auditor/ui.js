@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.5.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.6.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1520,7 +1520,7 @@ function portfolioView(root,client){
       `)
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.5',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.6',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -2601,6 +2601,17 @@ function decisionCard(d,site,anchor,ranks,openTask){
   add(card,'h2',heading)
   add(card,'p',extent,'decisionExtent')
   if(caution)add(card,'p',caution,'decisionCaution')
+  if(!d.demo&&d.mode!=='notice'&&d.mode!=='pdf'&&d.final_host&&(!d.policy.text||d.policy.truncated||d.comparison?.coverage==='short')){
+    const gap=add(card,'div',null,'evidenceRecovery')
+    add(gap,'p',(accessMessage(d.policy.error)||t('Policy evidence may be incomplete.','政策证据可能不完整。'))+' '+t('Website observations are retained here. Save this report before starting a separate policy review.','本报告保留了网站观测。请先保存，再单独复核政策。'))
+    if(!storedId)add(gap,'button',t('Save this report','保存本次报告')).onclick=async()=>{
+      if(loadingHistory||busy)return
+      await saveCurrent(true)
+      if(storedId)document.querySelector('.evidenceRecovery button')?.focus()
+      else if(el('notice').textContent)el('notice').scrollIntoView({block:'center'})
+    }
+    else add(gap,'button',t('Review policy separately','单独复核政策')).onclick=()=>guidedReview.alternative(d.policy.error==='pdf_link'?'pdf':'notice')
+  }
   const breakdown=add(card,'div',null,'priorityChart')
   const total=counts.reduce((a,b)=>a+b,0)
   const ring=add(breakdown,'div',null,'priorityRing')
@@ -3137,6 +3148,13 @@ function render() {
     429:t('Another review is running. Try again shortly.','请等当前观测结束。'),
     422:t('Check the URL and selected checklists.','请检查网址和所选法域。')
   })[error] || t('Review failed. Check the local server, browser and network.','观测失败，请检查本地服务、浏览器和网络。')
+  const recovery=el('recovery')
+  recovery.replaceChildren()
+  recovery.hidden=!error||busy||resultMode||pdfMode||error===429
+  if(!recovery.hidden){
+    add(recovery,'button',t('Use a policy URL','改用政策网址')).onclick=()=>guidedReview.alternative('notice')
+    add(recovery,'button',t('Use a local PDF','改用本地 PDF')).onclick=()=>guidedReview.alternative('pdf')
+  }
   if (!resultMode) return
   el('title').textContent=pdfMode?t('Document review','文档复核报告'):current.final_host
   el('intro').textContent=pdfMode?t('Policy text only · No website visit','仅分析政策文字 · 未访问网站'):current.pages?t('Site summary · Detailed metrics below refer to the main page','网站概览 · 下方指标卡仅统计主页面'):t('One visit · Findings require manual review','单次访问 · 结果需人工复核')
@@ -3456,6 +3474,13 @@ function accessMessage(code){
     grant_inactive:t('Check the authorization dates and enable this project.','请核实授权日期并启用项目。'),
     authorization_changed:t('Authorization changed during the visit. No report saved.','观测期间授权已变更，报告未保存。'),
     client_locked:t('Existing evidence cannot be reassigned.','已有证据无法转移客户。'),
+    pdf_link:t('This link opens a PDF. Choose a searchable local copy.','这个链接指向 PDF，请选择本机上可搜索的 PDF 副本。'),
+    not_document:t('This link does not open a readable page. Check the address.','链接未指向可阅读的网页，请核对网址。'),
+    not_found:t('Page not found. Ask the client for the current address.','页面不存在，请向客户确认最新网址。'),
+    unavailable:t('The site is temporarily unavailable. Wait for service to resume.','网站暂时不可用，请等待服务恢复。'),
+    redirect_loop:t('The site keeps redirecting. Ask for a direct link.','网站反复跳转，请向客户索取直达链接。'),
+    address:t('Check the public address and port (80 or 443).','请核对公开网址和端口（80 或 443）。'),
+    no_notice:t('No suitable notice found. Ask for a direct policy link.','未找到合适的政策，请向客户索取政策直达链接。'),
     network:t('No response. Check your connection.','没有收到响应，请检查网络。'),
     http_429:t('The site limited requests (HTTP 429). Stop and wait. Use a client-supplied PDF or an authorized notice on a different host.','目标网站限流（HTTP 429）。请暂停访问，等待限制解除。可先复核客户提供的 PDF 或其他获授权域名上的政策。'),
     http_403:t('Access refused (HTTP 403). Check permissions with the site owner.','网站拒绝访问（HTTP 403）。请与客户核实访问权限。'),
@@ -3471,7 +3496,9 @@ function accessMessage(code){
     rate_skipped:t('Skipped after a rate limit.','因网站限流已跳过。'),
     browser:t('Browser unavailable or closed. Check the desktop session and restart the app.','浏览器不可用或已关闭。请检查桌面环境并重启应用。')
   }
-  if(messages[code])return messages[code]
+  if(['http_404','http_410'].includes(code))return messages.not_found+' (HTTP '+code.slice(5)+')'
+  if(/^http_5\d{2}$/.test(code))return messages.unavailable+' (HTTP '+code.slice(5)+')'
+  if(Object.hasOwn(messages,code))return messages[code]
   if(/^http_\d{3}$/.test(code))return t('Site returned HTTP ','网站返回 HTTP ')+code.slice(5)
   return ''
 }
@@ -3600,7 +3627,11 @@ async function run(demo,revised=false,notice=false,guide=null) {
     el('url').disabled = el('policyUrl').disabled = pdfMode
     el('file').disabled = !pdfMode
     render()
-    if (current) goTop()
+    if(error&&!guide){
+      el('status').tabIndex=-1
+      el('status').focus()
+      el('status').scrollIntoView({block:'center'})
+    }else if (current) goTop()
   }
 }
 el('url').addEventListener('input',()=>{

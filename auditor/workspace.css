@@ -773,3 +773,7 @@ header #helpStart:hover{background:#064e45}
  .draftPaper .coverBand h1{font-size:20px}
  .draftPaper .coverLine{flex-wrap:wrap}
 }
+
+#recovery:not([hidden]), .evidenceRecovery {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.evidenceRecovery p {margin:0;flex:1 1 300px}
+main:has(#projects[open]) #recovery:not([hidden]) {display:none}

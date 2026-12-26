@@ -8,6 +8,12 @@ Paste an authorized public URL and choose **Review website**, or choose **Local 
 
 Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Start guided review**.
 
+## When a visit is incomplete
+
+If the visit fails, check the address or choose **Use a policy URL** or **Use a local PDF**. Choose a searchable copy. If the website limits requests (429), pause visits until the restriction lifts. Ask the client for a copy in the meantime.
+
+If the website loaded but policy evidence is missing or short, choose **Save this report** in the decision brief, then **Review policy separately**. This creates a separate review without changing the original observations. Verify the publisher and effective date before comparing findings. A policy-only review cannot confirm what a website does.
+
 ## Daily work
 
 Start a client review with **Start guided review**. For one authorized URL, use the quick form. Open **Run demo** to practice offline. In the decision brief, follow **Next step** to review the evidence or prepare questions. **Workspace** returns you home. Save changes before opening another report.
@@ -221,6 +227,12 @@ Rules select one example per matched topic and flag wording about recipients, pu
 Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
 
 ## 中文说明
+
+### 检查未完成时
+
+如果网页访问失败，先核对地址，也可以选择 **改用政策网址** 或 **改用本地 PDF**。PDF 需可搜索文字。网站限流（429）时请暂停访问，等待限制解除，可先向客户索取政策副本。
+
+如果已取得网站观测，但政策缺失、过短或被截断，请在决策摘要中选择 **保存本次报告**，再选择 **单独复核政策**。两份报告分别保留。对照前请核准政策发布方、适用范围和生效日期。单独复核政策无法验证网站实际行为。
 
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 

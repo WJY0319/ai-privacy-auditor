@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.6.0 (unreleased)
+
+- Wait for delayed policy text, filter specialist links and flag error pages served as successful responses.
+- Keep website observations when the notice fails. Explain missing evidence and offer a separate policy URL or local PDF review.
+- Stop guided resubmission on a website rate limit. See the [compatibility checks and limitations](benchmarks/validation46.md).
+
 ## 4.5.0 (unreleased)
 
 - Review and confirm individual audit and client portfolio reports before PDF delivery. Identify the reviewer on the cover and check for updated records before export.

@@ -3,6 +3,12 @@ import re
 from urllib.parse import unquote, urlsplit
 
 
+def vendor_notice(host, base):
+    # A third-party widget's own notice is not evidence for its publisher.
+    return (host == "policies.google.com" and base != "google.com"
+            and not base.endswith(".google.com"))
+
+
 def choose(links, base, allow_index=True):
     ranked = []
     for link in links:
@@ -13,9 +19,18 @@ def choose(links, base, allow_index=True):
                 continue
         except ValueError:
             continue
+        if vendor_notice(parsed.hostname, base):
+            continue
         path = unquote(parsed.path).lower()
         label = " ".join(link["label"].lower().split())
         text = re.sub(r"[_-]+", " ", label + " " + path)
+        # Specialist audiences and request forms can share the general /privacy path.
+        if re.search(r"\b(?:job seekers?|students?|children(?:['’]s)?|minors?|pupils?|"
+                     r"previous versions?|privacy rights? requests?|privacy (?:policy|notice) (?:summary|highlights))\b"
+                     r"|(?:儿童|兒童|未成年人).*?(?:隐私|隱私)|(?:隐私|隱私).*?(?:摘要|简版|簡版|历史版本|歷史版本|更新说明)", text):
+            continue
+        if re.fullmatch(r"(?:our )?cookies? (?:policy|notice|statement)", label):
+            continue
         # A generic /privacy path also hosts request forms and policies for specific audiences.
         if re.search(r"\b(?:job candidates?|recruitment|staff|suppliers?|vendors?|"
                      r"(?:previous|archived|superseded) privacy|privacy (?:policy|notice) (?:archive|faqs?)|"
@@ -33,7 +48,8 @@ def choose(links, base, allow_index=True):
             score = 30
         elif link.get("footer") and re.fullmatch(
                 r"(?:website |our )?privacy (?:(?:and|&) (?:data protection|cookies?(?: policy)?)|"
-                r"practices|collection statement)|个人信息保护政策|隐私保护政策|(?:網站)?隱私權聲明", label):
+                r"practices|collection (?:statement|notice)|(?:and|&) (?:personal information|security policy))|"
+                r"personal information collection statement|个人信息保护声明|个人信息处理规则|私隱政策聲明|个人信息保护政策|隐私保护政策|(?:網站)?隱私權聲明", label):
             score = 24
         elif link.get("privacy_rel"):
             score = 25
@@ -49,13 +65,17 @@ def choose(links, base, allow_index=True):
             continue
         else:
             continue
-        ranked.append((score + 3 * link.get("footer", False) + int(parsed.hostname == base), url, False))
+        if label in {"privacy policy", "privacy notice", "privacy statement", "隐私政策", "隐私声明"}:
+            score += 5
+        if parsed.path.lower().endswith(".pdf"):
+            score -= 8  # Prefer a comparable web notice when both formats are offered.
+        ranked.append((score + 3 * link.get("footer", False) + 28 * (parsed.hostname == base), url, False))
     return max(ranked, key=lambda x: x[0])[1:] if ranked else (None, False)
 
 
 async def policy_links(page):
     return await page.locator('a[href], link[href][rel~="privacy-policy" i]').evaluate_all("""links => links.filter(a => a.href && a.getAttribute('href').trim() && a.getAttribute('href').trim() !== '#').map(a => ({
-        url:a.href, privacy_rel:(a.rel || '').toLowerCase().split(/\\s+/).includes('privacy-policy'), accessible:a.getAttribute('aria-label') || a.title || '', label:[a.innerText, a.getAttribute('aria-label'), a.title].filter(Boolean).join(' '),
+        url:a.href, privacy_rel:(a.rel || '').toLowerCase().split(/\\s+/).includes('privacy-policy'), accessible:a.getAttribute('aria-label') || a.title || '', label:[...new Set([a.innerText, a.getAttribute('aria-label'), a.title, a.querySelector('img[alt]')?.alt].filter(Boolean).map(x=>x.trim()))].join(' '),
         footer:!!a.closest('footer,[role=contentinfo]')
     }))""")
 

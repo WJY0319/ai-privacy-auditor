@@ -235,7 +235,7 @@ function mountGuidedReview(){
           projectData=await projectAPI()
         }catch(e){
           message.textContent=saved?t('Report saved. Open Saved reports to view it.','报告已归档，请从历史报告查看。'):projectError(e)
-          if(saved)go.disabled=true
+          if(saved||e.message==="http_429")go.disabled=true
           return
         }finally{
           waiting=false
@@ -251,10 +251,22 @@ function mountGuidedReview(){
           source=plan.source
           scope(url,file,plan.regions)
           message.textContent=el('status').textContent
-          el('walkBack').focus()
+          if(error==='http_429')el('walkRun').disabled=true
+          if(!file){
+            const options=add(body,'div',null,'walkTabs')
+            button(options,'walkNotice',t('Use a policy URL','改用政策网址'),()=>alternative('notice'))
+            button(options,'walkPdf',t('Use a local PDF','改用本地 PDF'),()=>alternative('pdf'))
+          }
+          message.tabIndex=-1
+          message.focus()
         }
       }
     })
   }
-  return {start,forSite,focusClient,linkedClient,linkedSite,authorized,leave:()=>{workspaceTarget=null}}
+  function alternative(kind){
+    if(waiting||busy)return
+    site=source=draft=null
+    input(kind)
+  }
+  return {start,alternative,forSite,focusClient,linkedClient,linkedSite,authorized,leave:()=>{workspaceTarget=null}}
 }

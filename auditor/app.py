@@ -212,10 +212,7 @@ async def audit(data: Input, request: Request):
                 limited = child["policy"].get("error") == "http_429"
                 item["report"] = finish(child, data.jurisdictions)
                 item["consistency"] = consistency(report, child)
-            gaps = [i for i in report.get("pages", []) if "report" not in i or not i["report"]["policy"].get("text")]
-            if (data.policy_only or gaps or not report.get("policy", {}).get("text")
-                    or report.get("policy", {}).get("truncated")
-                    or any(i.get("report", {}).get("policy", {}).get("truncated") for i in report.get("pages", []))):
+            if any("report" not in i or i["report"].get("partial") for i in report.get("pages", [])):
                 report["partial"] = True
             response = signed(report)
             if images is None:
@@ -269,6 +266,8 @@ def finish(result, jurisdictions):
     result["legal_review"] = review(result["policy"], jurisdictions)
     result["version"] = app.version
     result["comparison"] = compare(result)
+    if result.get("mode") != "pdf" and (result.get("mode") == "notice" or result["comparison"].get("coverage") != "extracted"):
+        result["partial"] = True
     result["overview"] = overview(result)
     return result
 
