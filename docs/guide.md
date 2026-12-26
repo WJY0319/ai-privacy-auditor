@@ -6,7 +6,17 @@ Compare a website’s privacy notice with cross-site request attempts and cookie
 
 Paste an authorized public URL and choose **Review website**, or choose **Local PDF** for a document. **Advanced options** contains assisted browsing, extra pages, screenshots, Cookie comparisons, a policy URL and regional checklists. The collapsed row shows your selections. Open **Local settings** for AI, storage and backups.
 
-Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. **Quick start** opens the walkthrough.
+Use **Client workspace** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Guided review**.
+
+## Guided review
+
+1. Choose **Quick website check**, **Client audit** or **Policy review**. The quick form is still available outside the guide.
+2. Enter an authorized public address, select an authorized client website, or provide an official policy URL or text PDF. A bare domain uses HTTPS. For a new client, save the profile, add the approved address and record authorization. The site starts paused.
+3. Confirm the exact target and checklists, then start. A website check compares a single page with its notice. A policy review reads only the document. The guide does not inherit screenshots, assisted browsing, extra pages or custom policy overrides from the quick form.
+
+The app suggests a checklist from a recognized domain ending, such as .au, .fr or .cn. It does not infer legal applicability. Generic domains and PDFs start with no regional checklists. Select any combination or clear all for a basic review. Selecting checklists needs no AI, account or external lookup. Real web visits expose your network address.
+
+Guided client checks use the saved URL, recheck authorization and archive locally. **Choose checklists** on an active client site opens the same confirmation. Your selection applies only to that visit. Scheduled checks, batch runs and task retests keep their existing defaults.
 
 [Preview the start screen](start.png) · Filter findings, expand evidence and jump to the original wording. Back to report keeps the last successful review in this tab until a new review succeeds or you reload. Choose **Save locally** or download JSON before leaving.
 
@@ -179,7 +189,17 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 
-首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击右上角 **快速入门** 可查看操作说明。
+首页可直接进入 **客户工作台**、打开 **历史报告** 或 **运行内置示例**。点击 **分步审计** 可按提示设置检查范围。
+
+### 分步审计
+
+1. 选择 **快速检查网站**、**客户审计** 或 **政策复核**。熟悉操作后，仍可直接用首页表单。
+2. 填写获授权的公开网址、选择已有客户网站，或提供官方政策链接、文字型 PDF。未写协议的网址默认使用 HTTPS。新客户需保存档案、添加网址、登记授权有效期并启用检查。
+3. 核对目标与清单后再开始。网站检查只对照单个页面和政策。政策复核只读文档。向导不沿用首页的截图、人工辅助、多页面和手动政策地址设置。
+
+清单建议由本机根据域名后缀生成，例如 .au、.fr 或 .cn，不判断法律适用性。通用域名和 PDF 默认不选地区。可以多选，也可以全部取消，只做基础检查。推荐过程无需账号或 AI，不查询外部服务。真实访问会向网站及其资源提供方暴露网络地址。
+
+客户审计使用已登记的网址，执行前再次检查授权并自动归档。也可以在有效授权的网站卡片上点击 **选择本次核查清单**。本次选择不改变定期检查、批量审计和任务复测的默认设置。
 
 **免装 Python 和 Chrome**　从[发布页](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)下载对应系统的便携包，完整解压后打开 Mac 的 `Open.command`、Windows 的 `Open.bat` 或在 Linux 运行 `bash Open.sh`。请保留 runtime 文件夹。内置 Chromium，无需安装 Chrome。请更新整个便携包以获取浏览器安全修复。详见[兼容性、安全提示与历史记录](portable.md#中文)。
 

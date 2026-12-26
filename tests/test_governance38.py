@@ -45,6 +45,16 @@ class Governance(unittest.TestCase):
             self.c.portal.call(projects.tick)
         self.scan.assert_not_called()
 
+    def test_guided_check_requires_matching_client_and_active_grant(self):
+        options = dict(client=self.client, jurisdictions=["AU"])
+        endpoint = self.site+"/run"
+        self.assertEqual(self.c.post(endpoint, json=options).status_code, 403)
+        self.c.put(self.site+"/grant", json=self.grant)
+        self.assertEqual(self.c.post(endpoint, json=dict(options, client="0"*32)).status_code, 409)
+        self.assertEqual(self.c.post(endpoint, json=dict(options, jurisdictions=["XX"])).status_code, 422)
+        self.assertEqual(self.c.post(endpoint, json=dict(options, url="https://other.example/")).status_code, 422)
+        self.scan.assert_not_called()
+
     def test_change_during_visit_rolls_back(self):
         self.c.put(self.site+"/grant", json=self.grant)
 

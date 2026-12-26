@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.0.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.1.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -426,6 +426,7 @@ function combinedReport(box,runs){
 function drawChoice(){
   const active=Boolean(choiceToken)
   auditScope()
+  el('helpStart').disabled=active||busy||batchActive
   el('beginChoice').disabled=active || busy
   el('cancelChoice').hidden=!active
   el('confirmChoice').hidden=choiceState!=='ready'
@@ -1387,7 +1388,7 @@ function portfolioView(root,client){
       add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.0',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.1',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -1513,7 +1514,7 @@ function clientDesk(){
   for(const c of clients)select.add(new Option(c.name,c.id))
   select.value=activeClient
   select.disabled=batchActive
-  select.onchange=()=>{selectClient(select.value);projectView()}
+  select.onchange=()=>{guidedReview.leave();selectClient(select.value);projectView()}
   const client=clients.find(c=>c.id===activeClient)
   for(const c of client?[null,client]:[null]){
     const form=deskForm(desk,c?t('Edit profile','编辑档案'):t('New client','新建客户'))
@@ -1528,6 +1529,7 @@ function clientDesk(){
       projectsAction(async()=>{
         const saved=await projectAPI(c?'/clients/'+c.id:'/clients',c?'PUT':'POST',
           {name:name.value,contact:contact.value,notes:notes.value})
+        if(!c)guidedReview.linkedClient(saved.id)
         selectClient(saved.id)
       }).then(()=>{
         if(!c&&!el('projectNotice').textContent)el('projectUrl').focus()
@@ -1615,7 +1617,7 @@ function renderGrant(card,site){
     projectsAction(async()=>{
       const saved=await projectAPI('/'+site.id+'/grant','PUT',
         {client:g.client,reference:ref.value,start:start.value,end:end.value,enabled:enabled.checked})
-      if(saved.state==='active')return ()=>focusProject(site.id,'run')
+      if(saved.state==='active')return ()=>{if(!guidedReview.authorized(site.id))focusProject(site.id,'run')}
     })
   }
 }
@@ -1658,6 +1660,10 @@ function projectView(){
       await projectAPI('/'+site.id+'/run','POST')
       if(site.grant)return ()=>focusProject(site.id,'report')
     })
+    if(site.grant&&allowed(site)){
+      const guided=add(line,'button',t('Choose checklists','选择本次核查清单'),'chooseScope')
+      guided.onclick=()=>guidedReview.forSite(site)
+    }
     const select=add(line,'select')
     select.setAttribute('aria-label',t('Check frequency','检查频率')+' · '+site.name)
     for(const [n,title] of [[0,t('Manual','手动')],[1,t('Daily','每天')],[7,t('Weekly','每周')],[30,t('Every 30 days','每 30 天')]])
@@ -1722,8 +1728,15 @@ function projectView(){
 }
 el('projects').ontoggle=()=>{
   dashboard()
-  if(!el('projects').open)el('projectTitle').textContent=t('Projects & Cookie history','网站项目与 Cookie 历史')
-  if(el('projects').open){window.scrollTo(0,0);el('projectTitle').textContent=t('Clients & projects','客户与项目');projectsAction()}
+  if(!el('projects').open){
+    guidedReview.leave()
+    el('projectTitle').textContent=t('Projects & Cookie history','网站项目与 Cookie 历史')
+  }
+  if(el('projects').open){
+    window.scrollTo(0,0)
+    el('projectTitle').textContent=t('Clients & projects','客户与项目')
+    projectsAction().then(guidedReview.focusClient)
+  }
 }
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
@@ -1746,6 +1759,7 @@ el('projectForm').onsubmit=e=>{
       try{name=new URL(url).hostname.slice(0,80)}catch{throw Error('422')}
     }
     const saved=await projectAPI('','POST',{name,url,client:activeClient||null})
+    if(activeClient)guidedReview.linkedSite(activeClient,saved.id)
     dashboardFilter='all'
     el('projectSearch').value=''
     el('projectForm').reset()
@@ -1975,7 +1989,7 @@ function archiveView(){
   out.scrollIntoView({block:'nearest'})
 }
 
-let welcome = false
+const guidedReview=mountGuidedReview()
 let browserReady = null
 // The workspace is local-only. Icons use fixed paths and inherit the text colour.
 function entryIcon(button,id){
@@ -2026,35 +2040,13 @@ function onboarding(hidden){
   el('entryPoints').hidden=hidden
   el('demo').disabled=hidden||!!choiceToken||browserReady===false
 
-  el('helpStart').hidden = hidden || welcome
-  el('helpStart').textContent = t('Quick start','快速入门')
-  el('welcome').hidden = hidden || !welcome
-  if (el('welcome').hidden) return
-  el('welcomeTitle').textContent=t('Start a review','选择工作方式')
-  el('tryWeb').textContent=t('Audit a website','审计网站')
-  el('tryTour').textContent = t('Explore interactive demo ↗','打开交互示例 ↗')
-  const webStatus = browserReady === false
-    ? t('Browser unavailable. Check the runtime folder or source setup and restart.','浏览器不可用，请检查便携包 runtime 目录或源码环境并重启。')
-    : browserReady ? t('Browser ready.','浏览器就绪。') : t('Run the browser sample to check Chromium.','可运行本机浏览器示例验证 Chromium。')
-  el('welcomeText').textContent=t('Enter an authorized public URL or explore a fictional store. No account or AI setup needed. ', '输入获授权的公开网址，或先体验虚构商店示例。无需账号或 AI 配置。')+webStatus
-  el('tryDemo').textContent = t('Run offline browser sample','运行本机浏览器示例')
-  el('tryDemo').disabled = el('demo').disabled
-  el('tryPdf').textContent = t('Review a PDF','复核政策 PDF')
-  el('tryAi').textContent = t('Optional local AI','可选本机 AI')
-  el('dismiss').textContent = t('Close guide','关闭引导')
+  el('helpStart').hidden=hidden
+  el('helpStart').disabled=!!choiceToken||batchActive
+  el('helpStart').textContent=t('Guided review','分步审计')
 }
-function dismissGuide(){
-  welcome=false
-  onboarding(false)
-}
-el('tryWeb').onclick=()=>{dismissGuide();switchMode(false);el('url').focus()}
-el('dismiss').onclick=dismissGuide
-el('helpStart').onclick=()=>{welcome=true;onboarding(false);el('tryWeb').focus()}
-el('tryDemo').onclick=()=>el('demo').click()
-el('tryHistory').onclick=()=>{dismissGuide();el('historyNav').click()}
-el('tryProject').onclick=()=>{dismissGuide();openProjects()}
-el('tryPdf').onclick=()=>{dismissGuide();switchMode(true);el('file').focus()}
-el('tryAi').onclick=()=>{dismissGuide();openAISettings()}
+el('helpStart').onclick=()=>guidedReview.start()
+el('tryHistory').onclick=()=>el('historyNav').click()
+el('tryProject').onclick=()=>openProjects()
 fetch('/setup').then(r=>r.json()).then(data=>{
   browserReady=data.browser
   onboarding(busy || !!(current && !editing))
@@ -2914,8 +2906,6 @@ function render() {
   el('form').hidden = !!resultMode
   el('sideTitle').hidden = !resultMode
   el('edit').disabled = busy
-  el('guide').hidden = !!resultMode || busy
-  el('guide').replaceChildren()
   readingStops=[]
   el('jump').replaceChildren()
   el('jump').removeAttribute('aria-label')
@@ -2960,22 +2950,6 @@ function render() {
   projectView()
   drawChoice()
   quickActions()
-  if (!resultMode) {
-    const tips=pdfMode?[
-      [t('01  Choose a PDF','01  选择文档'),t('Use a searchable file without a password.','选择未加密、有文字层的 PDF。')],
-      [t('02  Check page numbers','02  核对页码'),t('Check multi-column text against the original.','多栏排版请对照原始页面核实。')],
-      [t('03  Keep the original','03  保留原件'),t('Replay the JSON with the same PDF to verify its source.','保留原件，可与 JSON 一同复核。')]
-    ]:[
-      [t('01  Observe','01  观测'),t('A fresh browser session records request attempts and cookie metadata.','临时浏览器会话记录请求尝试和 Cookie 属性。')],
-      [t('02  Compare','02  对照'),t('Check observed services against the original policy wording.','对照服务用途与政策原文，优先查看待核实事项。')],
-      [t('03  Review','03  复核'),t('Follow citations and export evidence for manual review.','定位证据行，导出报告供人工复核。')]
-    ]
-    for (const [name,body] of tips) {
-      const part=add(el('guide'),'div')
-      add(part,'strong',name)
-      part.append(body)
-    }
-  }
   el('decision')?.remove()
   report.replaceChildren()
   const status = el('status')
@@ -3402,7 +3376,7 @@ function watchAudit(token,total){
   return ()=>{active=false;clearInterval(timer);panel.hidden=true;panel.replaceChildren()}
 }
 
-async function run(demo,revised=false,notice=false) {
+async function run(demo,revised=false,notice=false,guide=null) {
   if(batchActive){openProjects();return}
   if (busy || choiceToken) return
   editing=!!current
@@ -3415,7 +3389,11 @@ async function run(demo,revised=false,notice=false) {
   if(notice){data.url=el('noticeUrl').value.trim();data.policy_url=''}
   data.capture=!notice&&!pdfMode&&el('capture').checked
   data.paths=!notice&&!data.assisted&&!pdfMode&&el('multi').checked?(demo?['/about','/pricing','/support']:el('paths').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)):[]
-  if(!notice&&!data.assisted&&!pdfMode&&!demo&&el('multi').checked&&(!data.paths.length||data.paths.length>3||new Set(data.paths).size!==data.paths.length)){
+  if(guide){
+    Object.assign(data,{url:guide.url,policy_url:'',jurisdictions:guide.regions,
+      paths:[],assisted:false,capture:false})
+  }
+  if(!guide&&!notice&&!data.assisted&&!pdfMode&&!demo&&el('multi').checked&&(!data.paths.length||data.paths.length>3||new Set(data.paths).size!==data.paths.length)){
     busy=false
     el('advanced').open=el('batchOptions').open=true
     el('paths').setCustomValidity(t('Enter 1–3 distinct paths.','请填写 1 至 3 个不同的路径。'))
@@ -3423,20 +3401,20 @@ async function run(demo,revised=false,notice=false) {
     el('paths').setCustomValidity('')
     return
   }
-  el('capture').checked=false
+  if(!guide)el('capture').checked=false
   const controls = document.querySelectorAll('#form input,#form button,#paths')
   controls.forEach(x=>x.disabled=true)
   render()
   const token=pdfMode?'':Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
   const finishProgress=watchAudit(token,1+data.paths.length)
   try {
-    const file = el('file').files[0]
+    const file = guide?.file || el('file').files[0]
     if (pdfMode && file.size > 10485760) {error=413;return}
     const r = pdfMode ? await fetch('/pdf?regions='+data.jurisdictions.join(','),{method:'POST',headers:{'Content-Type':'application/pdf'},body:file}) : await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json','X-Evidence':'1','X-Audit-Token':token},body:JSON.stringify(data)})
     if(!r.ok){
       const detail=(await r.json().catch(()=>({}))).detail
       error=(pdfMode&&r.status===422||accessMessage(detail))?detail:r.status
-      if(!pdfMode&&!demo){
+      if(!guide&&!pdfMode&&!demo){
         el('advanced').open=el('noticeMode').open=true
         if(!notice&&data.policy_url)el('noticeUrl').value=data.policy_url
       }
@@ -3519,7 +3497,7 @@ el('form').addEventListener('invalid',event=>{
     if(node.tagName==='DETAILS')node.open=true
 },true)
 el('form').onsubmit = event => { event.preventDefault(); run(false) }
-el('demo').onclick = () => {dismissGuide();if(pdfMode)switchMode(false);run(true)}
+el('demo').onclick = () => {if(pdfMode)switchMode(false);run(true)}
 el('revision').onclick = () => run(true,true)
 async function vaultView(){
   const root=el('vaultBox')

@@ -1,5 +1,12 @@
 # Community release notes
 
+## 4.1.0 (unreleased)
+
+- Guide operators through a website, authorized client visit or policy-only review in English and Chinese. Keep the direct quick form available.
+- Suggest editable checklists locally from domain endings. Allow a basic review without regional checklists. Confirm the target before initiating the visit.
+- Recheck the client and active grant on the server, use the stored URL and archive the selected scope for a single guided visit.
+- Put the priority finding and follow-up question first, with technical records available on demand. Compare a client retest directly from the task.
+
 ## 4.0.0
 
 - Give website, client and document reviews separate starting points. Guide the operator from a new client to site authorization, the first check and saved evidence.

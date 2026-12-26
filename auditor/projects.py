@@ -173,7 +173,12 @@ def remove(key: str):
     return {"removed": True}
 
 
-async def check(key, automatic=False):
+class GuidedCheck(BaseModel, extra="forbid"):
+    client: str = Field(pattern=r"^[a-f0-9]{32}$")
+    jurisdictions: list[Literal["AU", "EU", "CN"]] = Field(max_length=3)
+
+
+async def check(key, automatic=False, *, guided: GuidedCheck | None = None):
     from .app import finish
     if slot.locked():
         raise HTTPException(429)
@@ -189,13 +194,16 @@ async def check(key, automatic=False):
             if not row:
                 raise HTTPException(404)
             grant = governance.authorization(db, key)
+            if guided and (not grant or grant["client"] != guided.client):
+                raise HTTPException(409, "authorization_changed")
             if grant and grant["state"] != "active":
                 if automatic:
                     return
                 raise HTTPException(403, "grant_inactive")
         try:
             visit = scan(row[0], restrict_origin=True) if grant else scan(row[0])
-            report = finish(await asyncio.wait_for(visit, 65), ["AU","EU","CN"])
+            regions = guided.jurisdictions if guided else ["AU", "EU", "CN"]
+            report = finish(await asyncio.wait_for(visit, 65), regions)
             if grant:
                 report["engagement"] = dict(project=key, url=row[0], **grant)
             raw = json.dumps(report, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
@@ -220,8 +228,8 @@ async def check(key, automatic=False):
 
 
 @router.post("/{key}/run")
-async def manual(key: str):
-    return await check(key)
+async def manual(key: str, guided: GuidedCheck | None = None):
+    return await check(key, guided=guided)
 
 
 async def tick():

@@ -76,6 +76,11 @@ def setup_script():
     return FileResponse(Path(__file__).with_name("ai_setup.js"), media_type="text/javascript")
 
 
+@app.get("/guided.js", include_in_schema=False)
+def guided_script():
+    return FileResponse(Path(__file__).with_name("guided.js"), media_type="text/javascript")
+
+
 @app.get("/ui.js", include_in_schema=False)
 def script():
     return FileResponse(Path(__file__).with_name("ui.js"), media_type="text/javascript")

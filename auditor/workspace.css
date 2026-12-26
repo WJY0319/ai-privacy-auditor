@@ -82,13 +82,8 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 .export{flex-wrap:wrap}
 #revision{margin-top:8px}
 #helpStart{margin-left:auto;margin-right:8px}
-#welcome{margin:16px 0;padding:18px 22px;border:1px solid #b8ded1;border-radius:14px;background:#e7f6ef}
-#welcome p{margin:5px 0 12px;font-size:14px;color:var(--muted)}
-#welcome div,.toolbar{flex-wrap:wrap;gap:6px}
-#welcome div{display:flex}
-#welcome button,.toolbar button{padding:7px 12px;font-size:13px}
-#welcome #tryTour{font-size:14px;padding:9px 13px;background:var(--accent);color:white;border-color:var(--accent)}
-#welcome #dismiss{background:transparent;border-color:transparent}
+.toolbar{flex-wrap:wrap;gap:6px}
+.toolbar button{padding:7px 12px;font-size:13px}
 #projects{margin:14px 0;overflow-wrap:anywhere}
 #projects[open]{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
 #projectForm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0;box-shadow:none;border:0}
@@ -113,7 +108,7 @@ h2{font-size:20px;letter-spacing:-.02em}pre{font-size:14px;line-height:1.65;marg
 .statTile:hover{border-color:#639c8d}
 #overview .statTile[aria-pressed=true]{background:#133f39;border-color:#133f39}
 .statTile[aria-pressed=true] :is(span,strong,small){color:#e2fff4}
-main:has(#projects[open]) :is(#welcome,#form,#guide,#report,#aiSettings,#helpStart,#status,header){display:none}
+main:has(#projects[open]) :is(#form,#report,#aiSettings,#helpStart,#status,header){display:none}
 body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 #projects[open]{padding:0;border:0;background:transparent}
 #projects[open]>summary{font-size:24px;color:var(--ink);letter-spacing:-.03em;display:inline-block}
@@ -260,10 +255,7 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 .trendBar{height:5px;border-radius:3px;background:#138478;margin-top:4px}
 
 /* Quick start and review queue */
-#welcome{background:linear-gradient(115deg,#e0f4eb,#f4fbf8);padding:21px 24px}
-#welcomeTitle{font-size:19px;letter-spacing:-.4px}
-#welcome #tryWeb,#runBatch{background:var(--accent);color:white;border-color:var(--accent)}
-#welcome #tryTour{background:white;color:var(--accent);border-color:#b9d5cc;font-size:13px;padding:7px 12px}
+#runBatch{background:var(--accent);color:white;border-color:var(--accent)}
 #batchBar,#auditProgress,#setupNext{background:#edf7f3;border:1px solid #c8e3d9;border-radius:12px;padding:14px 16px;margin:12px 0;overflow-wrap:anywhere}
 #batchBar .batchTools,.batchResult{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #batchBar button{font-size:14px;padding:8px 12px}
@@ -274,7 +266,7 @@ body:has(#projects[open]) :is(#jump,.sideTitle){display:none}
 #batchBar progress,#auditProgress progress{display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--accent)}
 .pickSite,#rememberModel{width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
 main:has(#projects[open]) #auditProgress{display:none}
-@media(max-width:600px){#welcome{padding:15px}#welcome div>*{flex:1 1 43%;text-align:center}#batchBar #runBatch{width:100%}}
+@media(max-width:600px){#batchBar #runBatch{width:100%}}
 
 #accessModes{padding:10px 0;color:var(--muted)}
 #accessModes input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--accent)}
@@ -325,12 +317,6 @@ button:disabled{cursor:not-allowed}
 #webOptions>details summary,#accessModes summary{font-weight:600}
 #webOptions>details[open],#accessModes details[open]{background:#f6fafb;padding:14px;border-radius:8px}
 #site>label input{background:white;border-color:#a4b8c6}
-#welcome{background:transparent;border:0;padding:0;margin:24px 0}
-#welcomeTitle{font-size:17px}
-#welcome #learning{margin-top:8px;align-items:center}
-#welcome #learning>*{border:0;background:transparent;padding:6px 9px;font-size:13px}
-#welcome #learning>*:hover{text-decoration:underline}
-#welcome #dismiss{margin-left:auto;color:var(--muted)}
 main>details:not([open]){padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
 main>details:not([open])>summary{font-weight:580;color:#365369}
 main:has(#projects[open]) #vaultBox:not([open]){margin-bottom:16px}
@@ -366,7 +352,6 @@ main:has(#projects[open]) #vaultBox:not([open]){margin-bottom:16px}
  .clientPath{padding:12px}.clientPath li{font-size:12px}
  .clientPath ol{gap:8px}.clientPath button,#clientPDF,#clientSelect{width:100%}
  .governForm form>label{flex-basis:100%}
- #welcome #learning>*{padding:6px 0}
 }
 
 /* Contextual help stays beside the evidence, including on narrow screens. */
@@ -494,9 +479,6 @@ h2{font-weight:660}
 h3{font-size:17px}
 button,a,summary,input,select{font-family:inherit}
 #form,#decision,.executive,#clientDesk,#projectForm,.projectCard,#report>section,.clientPanel{box-shadow:var(--shadow);border-radius:14px}
-#welcome #learning{gap:4px 12px}
-#welcome #learning>*{padding:7px 4px}
-#welcome #learning a{color:var(--accent);font-weight:600}
 #form{border-top:1px solid var(--line)}
 #url{padding:14px 16px;border-color:#a0b5c5;background:#fbfcfe;font-size:16px}
 #form .modes button{font-weight:620;font-size:15px}
@@ -551,7 +533,6 @@ button,a,summary,input,select{font-family:inherit}
  #decision li span{font-size:12px}
  #report .finding .caption{font-size:16px}
  #report .sectionSummary,#report .reviewPrompt{padding:10px 12px}
- #welcome #learning{gap:2px 10px}
  header{margin:20px 0 16px}
  #report pre{font-size:13px}
  .deskMetrics div{padding:12px}
@@ -581,10 +562,7 @@ button,a,summary,input,select{font-family:inherit}
 main:has(#projects[open]) #entryPoints,main:has(#projects[open]) #localSettings:not([open]),
 main:has(#form:not([hidden])) :is(#projects,#archive):not([open]),
 main:not(:has(#projects[open])) #overview{display:none}
-#welcome #guide{display:grid;margin:12px 0}
-#welcome #guide div{display:block}
 #jump:empty{display:none}
-#welcome #guideModes button{flex:0 1 auto}
 @media(max-width:980px){
  #entryPoints{grid-template-columns:1fr;gap:9px;margin:16px 0}
  #entryPoints button{padding:12px 14px}
@@ -593,7 +571,6 @@ main:not(:has(#projects[open])) #overview{display:none}
  #form{grid-template-columns:minmax(0,1fr);gap:12px}
  #start{width:100%;min-height:46px}
  #scopePreview{display:block;margin:4px 0 0 16px}
- #welcome #guide{grid-template-columns:1fr}
 }
 
 @media(max-width:850px){
@@ -619,4 +596,45 @@ main:not(:has(#projects[open])) #overview{display:none}
  .findingSummary dt{font-size:13px;margin-top:6px}
  #decision li:first-child{display:block;padding:12px}
  #toggleTechnical{grid-column:1/-1}
+}
+
+/* Optional guided review. The original quick form stays available. */
+#helpStart{background:#e4f4ef;color:#07594c;border-color:#a2cec3;font-weight:650}
+#welcome{width:min(550px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto;border:1px solid var(--line);padding:24px 28px 22px;border-radius:18px;color:var(--ink);background:white;box-shadow:0 24px 75px #0c25374a}
+#welcome::backdrop{background:#081e33a6}
+.walkHead,#walkActions,.walkTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.walkHead{justify-content:space-between;font-size:13px;font-weight:700;color:var(--accent)}
+#dismiss{padding:0;width:34px;height:34px;font-size:22px;line-height:1;border-radius:50%;border-color:var(--line)}
+#welcomeTitle{margin:6px 0 16px;font-size:24px;line-height:1.35;outline:0}
+#walkBody p{font-size:14px;color:var(--muted);margin:8px 0 14px}
+#walkBody .walkPath{width:100%;display:grid;align-items:center;grid-template-columns:1fr auto;gap:3px 12px;margin:9px 0;text-align:left;padding:15px 16px;font-size:16px;color:var(--ink)}
+.walkPath small{font-weight:400;font-size:14px}
+.walkPath:after{content:'→';grid-area:1/2/3/3;color:var(--accent);font-size:20px}
+#walkBody .walkPath:hover{border-color:var(--accent)}
+#walkActions{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+#walkActions :is(button,a),.walkTabs button{padding:9px 12px;font-size:14px}
+#walkActions :is(#walkNext,#walkRun),.walkTabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+#walkNext,#walkRun{margin-left:auto}
+#walkActions :is(#tryTour,#tryDemo,#tryAi){border:0;padding:6px;font-size:13px}
+.walkTabs{margin-bottom:18px}
+#walkBody label{display:block;font-size:14px;font-weight:600;margin-top:12px}
+#walkInput,#walkBody select{display:block;min-width:0;width:100%;margin:6px 0;padding:12px 10px;color:var(--ink);background:white;border:1px solid #9ab3c0;border-radius:8px;font-size:16px;font-weight:400}
+#walkBody fieldset{margin:18px 0 8px;padding:0;border:0;gap:7px}
+#walkBody legend{font-size:15px;margin-bottom:6px}
+#walkBody fieldset label{margin:0;font-size:13px;border:1px solid var(--line);padding:9px;border-radius:9px;cursor:pointer}
+#walkBody fieldset label:has(:checked){background:#eaf7f3;border-color:#73b8aa;color:#07594c}
+#walkBody input{accent-color:var(--accent)}
+#walkError{color:#903d18;overflow-wrap:anywhere}
+#walkError:empty{display:none}
+.walkSummary{padding:14px 16px;background:#f1f6f9;border-radius:10px;overflow-wrap:anywhere}
+.walkSummary strong{display:block}
+#walkBody .walkSummary p{margin:5px 0 0}
+#walkBody .walkPrivacy{font-size:13px;margin:14px 0 0}
+#walkBody small{overflow-wrap:anywhere}
+@media(max-width:520px){
+ #welcome{padding:17px}
+ #welcomeTitle{font-size:21px}
+ #walkBody fieldset label{width:100%}
+ #walkActions{gap:4px}
+ #walkActions :is(button,a){font-size:13px;padding:9px}
 }
