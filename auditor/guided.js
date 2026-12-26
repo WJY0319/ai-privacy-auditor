@@ -10,7 +10,7 @@ function checklistHint(host){
 function mountGuidedReview(){
   const dialog=el('welcome'),body=el('walkBody'),actions=el('walkActions')
   const title=el('welcomeTitle'),message=el('walkError')
-  let mode,source,site,clientName,workspaceTarget,draft,waiting=false
+  let mode,source,site,clientName,workspaceTarget,draft,firstDraft,waiting=false
   const button=(parent,id,text,onclick)=>{
     const b=add(parent,'button',text)
     b.id=id
@@ -36,7 +36,7 @@ function mountGuidedReview(){
     if(dialog.open)return
     body.replaceChildren()
     actions.replaceChildren()
-    site=source=draft=null
+    site=source=draft=firstDraft=null
   }
   function start(){
     if(busy||choiceToken||batchActive)return
@@ -51,7 +51,7 @@ function mountGuidedReview(){
       add(b,'small',hint)
     }
     path('tryWeb',t('Quick website check','快速检查网站'),t('Compare one page with its privacy notice.','对照网页实际行为和隐私政策。'),()=>input('web'))
-    path('tryClient',t('Client audit','客户审计'),t('Use a recorded authorization and save the report.','核对客户授权，自动归档报告。'),clients)
+    path('tryClient',t('Client audit','客户审计'),t('Add a client or use a saved permission record.','登记新客户，或使用已有授权。'),clients)
     path('tryPdf',t('Policy review','政策复核'),t('Read a policy URL or a local PDF.','只读政策网页或本地 PDF。'),()=>input('notice'))
     const tour=add(actions,'a',t('Take a tour ↗','查看演示 ↗'))
     tour.id='tryTour'
@@ -140,6 +140,92 @@ function mountGuidedReview(){
     forSite(active)
     return true
   }
+  function firstClient(area){
+    title.textContent=t('Set up your first client','登记首位客户')
+    el('walkStep').textContent=t('Step 1 of 4 · Client and permission','第 1 步，共 4 步 · 客户与授权')
+    add(area,'p',t('Have the client’s permission record ready. Saving checks the address and opens a preview of the scope. No page is visited yet.','请准备好客户授权记录。保存时会检查域名并显示检查范围，确认开始后才访问网页。'))
+    const form=add(area,'form')
+    form.id='firstClient'
+    form.autocomplete='off'
+    function field(id,name,limit,placeholder='',type='text'){
+      const box=add(form,'label',name)
+      const input=add(box,'input')
+      input.id='first'+id
+      input.type=type
+      if(limit)input.maxLength=limit
+      input.required=true
+      input.placeholder=placeholder
+      return input
+    }
+    const name=field('Name',t('Client name','客户名称'),100,t('Company or organization','公司或机构名称'))
+    const url=field('Url',t('Authorized page','获授权的页面'),2048,'example.org/privacy')
+    url.inputMode='url'
+    url.value=el('url').value.trim()
+    const reference=field('Ref',t('Permission reference','授权记录编号或简短说明'),120,t('e.g. Approval email, 12 May','例如 5 月 12 日授权邮件'))
+    add(form,'small',t('Use a reference you can look up. Do not paste the email or personal details.','填写方便查找的编号或说明即可，无需粘贴邮件原文或个人信息。'))
+    const start=field('Start',t('Valid from','生效日期'),0,'','date')
+    const end=field('End',t('Through (inclusive)','截止日期（含当日）'),0,'','date')
+    const consent=add(form,'label')
+    const check=add(consent,'input')
+    check.type='checkbox'
+    check.id='firstAllowed'
+    check.required=true
+    const fields=[name,url,reference,start,end]
+    for(const input of fields){
+      if(firstDraft)input.value=firstDraft[input.id]
+      input.oninput=()=>{
+        check.checked=false
+        message.textContent=''
+        firstDraft=Object.fromEntries(fields.map(field=>[field.id,field.value]))
+      }
+    }
+    consent.append(t('I have permission to check this page during these dates.','我已获得在上述日期范围内检查该页面的授权。'))
+    const save=button(actions,'firstSave',t('Save and review scope','保存并核对范围'),null)
+    save.type='submit'
+    save.setAttribute('form',form.id)
+    form.onsubmit=async event=>{
+      event.preventDefault()
+      if(waiting||busy||batchActive||choiceToken)return
+      function error(field,text){
+        message.textContent=text
+        field.focus()
+        message.scrollIntoView({block:'nearest'})
+      }
+      if(!name.value.trim())return error(name,t('Enter a client name.','请填写客户名称。'))
+      const value=url.value.trim()
+      let address
+      try{
+        address=new URL(value.includes('://')?value:'https://'+value)
+        if(!/^https?:$/.test(address.protocol)||!address.hostname.includes('.')||/[\\\s?#@]/.test(value)||
+           address.username||address.password||!['','80','443'].includes(address.port)||address.href.length>2048)throw Error()
+      }catch{return error(url,t('Use a public address without login details, ? or #.','请用公开网址，去掉登录信息、问号和井号。'))}
+      if(!reference.value.trim())return error(reference,t('Enter a reference for the approval.','请填写授权记录编号或简短说明。'))
+      if(start.value>end.value)return error(end,t('The end date cannot precede the start date.','截止日期不能早于生效日期。'))
+      waiting=body.inert=actions.inert=el('dismiss').disabled=true
+      message.textContent=t('Checking the address and saving locally…','正在检查网址并保存到本机…')
+      let created
+      try{
+        created=await projectAPI('/first-review','POST',{name:name.value.trim(),url:address.href,reference:reference.value.trim(),
+          start:start.value,end:end.value,confirmed:check.checked})
+        firstDraft=null
+        projectData=await projectAPI()
+        const entry=projectData.sites.find(x=>x.id===created.id)
+        if(!entry||!allowed(entry))throw Error('grant_inactive')
+        selectClient(entry.grant.client)
+        forSite(entry)
+      }catch(e){
+        if(created){
+          save.disabled=true
+          message.textContent=t('Saved locally. Reopen Manage clients to continue.','已保存到本机，请从「管理客户」继续。')
+        }else if(e.message==='grant_inactive'){
+          message.textContent=t('Permission must cover today. Check the dates against the approval, or use Full setup to record future permission.','授权期限需涵盖今天。请对照凭据核实日期，未来生效的授权可选「分开登记」。')
+        }else message.textContent=e.message==='409'?t('This page is already registered. Check Manage clients.','此页面已登记，请在「管理客户」中核对。'):projectError(e)
+      }finally{
+        waiting=body.inert=actions.inert=el('dismiss').disabled=false
+        if(message.textContent)message.scrollIntoView({block:'nearest'})
+      }
+    }
+  }
   function clients(){
     mode='client'
     step(2,t('Choose an authorized website','选择客户与获授权网站'))
@@ -153,10 +239,10 @@ function mountGuidedReview(){
       area.replaceChildren()
       actions.replaceChildren()
       button(actions,'walkBack',t('Back','上一步'),start)
-      button(actions,'walkCreate',t('New client','新建客户'),()=>workspace())
+      button(actions,'walkCreate',people.length?t('New client','新建客户'):t('Full setup','分开登记'),()=>workspace())
       const sites=projectData.sites.filter(s=>s.grant?.client===select.value)
       if(!people.length){
-        add(area,'p',t('Create a client, add a website and record permission. Adding a site does not start a visit.','请先新建客户、添加网站并登记授权。添加后不会自动访问。'))
+        firstClient(area)
         return
       }
       button(actions,'walkAddSite',t('Add website','添加网站'),()=>workspace(select.value))
@@ -194,10 +280,10 @@ function mountGuidedReview(){
     const summary=add(body,'div',null,'walkSummary')
     if(client)add(summary,'small',clientName+' · '+t('Authorized through ','授权截至 ')+site.grant.end)
     add(summary,'strong',file?file.name:url)
-    add(summary,'p',web?t('Check one page, its cookies and external requests against the policy. No consent buttons or screenshots.','检查一个页面的 Cookie 和外部请求，并与隐私政策对照。不点击同意按钮，不截图。'):
+    add(summary,'p',web?t('We compare what this page stores in the browser and which sites it contacts with the privacy policy. We do not click consent buttons or take screenshots.','对照隐私政策，查看这个页面在浏览器中留下了哪些 Cookie、尝试连接哪些网站。不会点击同意按钮或截图。'):
       file?t('Read text on this device. No website visit.','在本机读取文字，不访问网站。'):t('Load the policy page only. No comparison of site behavior.','只读取政策页面，不对照网站行为。'))
     const group=add(body,'fieldset')
-    add(group,'legend',t('Optional review checklists','复核清单（可多选）'))
+    add(group,'legend',t('Which regions should we check? (optional)','需要核对哪些地区的要求？（选填）'))
     const options=[['AU',t('Australia','澳大利亚'),'APPs'],['EU',t('EU','欧盟'),'GDPR'],['CN',t('China','中国'),'PIPL']]
     const market=options.find(x=>x[0]===hint)?.[1]
     for(const [code,name,rule] of options){
@@ -216,7 +302,7 @@ function mountGuidedReview(){
       const codes=regions()
       draft={key,regions:codes}
       selection.textContent=codes.length?t('Included this time · ','本次包含 · ')+
-        options.filter(x=>codes.includes(x[0])).map(x=>x[2]).join(' / '):t('Basic review only','仅基础检查，不附法域清单')
+        options.filter(x=>codes.includes(x[0])).map(x=>x[1]).join(' / '):t('Basic review only','仅做基础检查')
     }
     group.onchange()
     add(body,'p',file?t('Only share the report after checking its contents.','分享前请检查报告内容。'):

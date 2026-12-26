@@ -122,3 +122,22 @@ class Governance(unittest.TestCase):
         links = [dict(label="", url="https://example.org/legal", privacy_rel=True),
                  dict(label="Employee privacy policy", url="https://example.org/jobs", privacy_rel=True)]
         self.assertEqual(choose(links, "example.org"), ("https://example.org/legal", False))
+
+    def test_first_review_atomic_setup(self):
+        data = dict(name="New client", url="https://example.org/first", reference="May approval",
+                    start=date.today().isoformat(), end=date.today().isoformat(), confirmed=True)
+        path = "/projects/first-review"
+        before = self.c.get("/projects").json()
+        for changes in (dict(confirmed=False), dict(confirmed="true"), dict(reference=" "),
+                        dict(start="2099-01-01", end="2099-12-31"), dict(url="https://example.org/?id=1")):
+            self.assertEqual(self.c.post(path, json=dict(data, **changes)).status_code, 422)
+        self.assertEqual(self.c.get("/projects").json(), before)
+        key = self.c.post(path, json=data).json()["id"]
+        created = self.c.get("/projects").json()
+        entry = next(s for s in created["sites"] if s["id"] == key)
+        self.assertEqual(entry["grant"]["state"], "active")
+        self.assertFalse(entry["visits"] or entry["days"])
+        for changes in (dict(name="Should roll back"), dict(url="https://example.org/second")):
+            self.assertEqual(self.c.post(path, json=dict(data, **changes)).status_code, 409)
+            self.assertEqual(self.c.get("/projects").json(), created)
+        self.scan.assert_not_called()

@@ -1,5 +1,7 @@
 """Opt-in local monitoring. The application process owns the timer."""
 import asyncio
+from datetime import date
+from urllib.parse import urlsplit
 from contextlib import asynccontextmanager, suppress
 import hashlib
 import hmac
@@ -83,6 +85,38 @@ class Site(BaseModel):
 
 class Schedule(BaseModel):
     days: Literal[0, 1, 7, 30]
+
+
+class FirstReview(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    url: str = Field(max_length=2048)
+    reference: str = Field(min_length=1, max_length=120)
+    start: date
+    end: date
+    confirmed: bool = Field(strict=True)
+
+
+@router.post("/first-review")
+async def first_review(data: FirstReview):
+    """Save a client and an active grant together. Only /run can visit the page."""
+    if not data.confirmed or not data.reference.strip() or data.start > data.end:
+        raise HTTPException(422, "invalid_grant")
+    if not data.start <= date.today() <= data.end:
+        raise HTTPException(422, "grant_inactive")
+    url = data.url.strip()
+    if not data.name.strip() or "?" in url or "#" in url or not await public(url):
+        raise HTTPException(422)
+    key = secrets.token_hex(16)
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN IMMEDIATE")
+        client = governance.profile(db, governance.Client(name=data.name))["id"]
+        if not db.execute("INSERT OR IGNORE INTO projects(id,name,url) VALUES(?,?,?)",
+                          (key, urlsplit(url).hostname[:80], url)).rowcount:
+            raise HTTPException(409)
+        governance.grant(db, key, governance.Grant(client=client, reference=data.reference,
+                                                   start=data.start, end=data.end, enabled=True))
+    return {"id": key}
 
 
 @router.post("")

@@ -60,7 +60,7 @@ Client drafts, reports and JSON omit these private records. Local database encry
 ## Guided review
 
 1. Choose **Quick website check**, **Client audit** or **Policy review**. The quick form is still available outside the guide.
-2. Enter an authorized public address, select an authorized client website, or provide an official policy URL or text PDF. A bare domain uses HTTPS. For a new client, save the profile, add the approved address and record authorization. The site starts paused.
+2. Enter an authorized public address, select an authorized client website, or provide an official policy URL or text PDF. A bare domain uses HTTPS. For the first client, enter the approved address and current permission in one form. Use **Full setup** to register future permission separately.
 3. Confirm the exact target and checklists, then start. A website check compares a single page with its notice. A policy review reads only the document. The guide does not inherit screenshots, assisted browsing, extra pages or custom policy overrides from the quick form.
 
 The app suggests a checklist from a recognized domain ending, such as .au, .fr or .cn. It does not infer legal applicability. Generic domains and PDFs start with no regional checklists. Select any combination or clear all for a basic review. Selecting checklists needs no AI, account or external lookup. Real web visits expose your network address.
@@ -89,9 +89,9 @@ Open **How to read the numbers and priorities** below the counters. The first ac
 
 ## First client visit / 首次客户审计
 
-Create a client and paste the approved URL. The site name defaults to the domain. Adding the site leaves it paused. Record the authorization reference and dates, enable checks, save, then start the first review.
+Choose **Start a client review**. With no clients saved, enter the client name, approved page, permission reference and dates. Confirm permission and choose **Save and review scope**. Saving validates the address, activates the recorded permission and leaves scheduling off. Only **Check and save** starts a visit. For a future authorization use **Full setup**. At report preview, opt in if the client's name should appear on this export.
 
-新建客户后，粘贴获授权的网址即可，网站名称默认使用域名。添加网站后仍处于暂停状态。填入授权依据和有效期，启用检查并保存，再手动发起首次审计。
+首页选择 **开始客户审计**。没有客户档案时，在同一页填写客户名称、获授权页面、凭据编号或简短说明和有效期。勾选授权确认，选择 **保存并核对范围**。保存时会检查域名并启用授权，不开启定期任务。核对网址与选填的地区清单后，点击 **检查并归档** 才会访问网页。尚未生效的授权请选 **分开登记**。交付复核时可选择仅在本次导出显示客户名称。
 
 ## Remediation & retests / 整改任务与复测
 
@@ -302,7 +302,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 ### 分步审计
 
 1. 选择 **快速检查网站**、**客户审计** 或 **政策复核**。熟悉操作后，仍可直接用首页表单。
-2. 填写获授权的公开网址、选择已有客户网站，或提供官方政策链接、文字型 PDF。未写协议的网址默认使用 HTTPS。新客户需保存档案、添加网址、登记授权有效期并启用检查。
+2. 填写获授权的公开网址、选择已有客户网站，或提供官方政策链接、文字型 PDF。未写协议的网址默认使用 HTTPS。首位客户可一次登记资料和当前有效授权。
 3. 核对目标与清单后再开始。网站检查只对照单个页面和政策。政策复核只读文档。向导不沿用首页的截图、人工辅助、多页面和手动政策地址设置。
 
 清单建议由本机根据域名后缀生成，例如 .au、.fr 或 .cn，不判断法律适用性。通用域名和 PDF 默认不选地区。可以多选，也可以全部取消，只做基础检查。推荐过程无需账号或 AI，不查询外部服务。真实访问会向网站及其资源提供方暴露网络地址。

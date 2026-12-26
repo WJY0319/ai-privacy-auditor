@@ -15,7 +15,7 @@ No account, API key or model required. The built-in demo uses simulated pages. O
 
 ## Start a client review
 
-Choose **Manage clients → New client**. Add an authorized URL, review the authorization form and enable checks. Saving permission only moves focus to the check button. You decide when to start the visit. [Client workflow](docs/clients.md) · [Offline detection checks](benchmarks/validation40.md)
+Choose **Start a client review** on the home screen. For the first client, enter the approved page, permission reference and dates together. Check the scope, then choose **Check and save**. [First-use rehearsal](benchmarks/first-review.md) [Client workflow](docs/clients.md) · [Offline detection checks](benchmarks/validation40.md)
 
 ## Client reports and storage
 
@@ -90,7 +90,7 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.8 开发版新增四步指引。首次使用可选择 **带我操作**，在决策摘要打开 **审计工作清单** 查看进度。[四步操作说明](docs/guide.md#四步操作)
+首次使用可从首页选择 **开始客户审计**，一次登记客户、网址与授权。核对范围后点击 **检查并归档**。在决策摘要打开 **审计工作清单** 查看进度。[四步操作说明](docs/guide.md#四步操作)
 
 可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
 

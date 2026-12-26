@@ -846,3 +846,14 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
  #form{padding:16px}
  #status{margin:10px 0;font-size:13px}
 }
+
+#firstClient{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0;padding:0;border:0;box-shadow:none}
+#walkBody #firstClient label{margin:0;grid-column:1/-1;min-width:0}
+#firstClient small{grid-column:1/-1}
+#walkBody #firstClient label:has(input[type=date]){grid-column:auto}
+#firstClient input:not([type=checkbox]){box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-weight:400;margin-top:4px;padding:9px 8px;border:1px solid #9ab3c0;border-radius:7px;background:white;color:var(--ink)}
+#walkBody #firstClient label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+#firstAllowed{flex:none;margin:3px 0;width:16px;height:16px}
+#walkActions #firstSave{background:var(--accent);color:white;margin-left:auto;border-color:var(--accent)}
+#intro #startClient{font:inherit;font-weight:650;color:var(--accent);border:0;padding:2px 0;margin:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
+#deliveryReview .includeProfile{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;margin:12px 0}

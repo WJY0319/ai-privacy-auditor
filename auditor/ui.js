@@ -3175,7 +3175,7 @@ function clientReport(d,locationOf,actions,anchor){
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
-  function buildPaper(data,rows){
+  function buildPaper(data,rows,includeProfile=false){
     const paper=document.createElement('div')
     paper.className='delivery'
     const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
@@ -3188,7 +3188,7 @@ function clientReport(d,locationOf,actions,anchor){
     }
     const meta=add(paper,'div',null,'paperMeta')
     for(const [key,name] of Object.entries(names)){
-      const value=fields[key]?.trim()
+      const value=fields[key]?.trim()||(includeProfile&&key==='client'?profile.name:'')
       if(value){
         const cell=add(meta,'div')
         add(cell,'small',name)
@@ -3228,6 +3228,7 @@ function clientReport(d,locationOf,actions,anchor){
       groups:followupGroups(d,tasks),tasks,short:!!fields.short,reviewer:fields.author||'',
       drafts:!!workLogs.get(d)?.drafts.size,
       load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
+      clientName:visit&&!fields.client?.trim()?profile.name:'',
       build:buildPaper,
       send:(paper,_window,records)=>{
         reviewedExports.set(d,JSON.stringify(records))
@@ -3457,7 +3458,7 @@ function render() {
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
     title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Privacy workspace','隐私审计工作台'),
-    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter a page you have permission to check. For a client audit, choose Guide me.','输入获授权的网址即可检查。为客户审计时，选择「带我操作」。'),
+    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter a page you have permission to check, or ','输入获授权的网址，或直接'),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     assistLabel:t('Assisted visit · one public page in a visible browser','人工辅助 · 在可见浏览器中检查一个公开页面'),
     assistHint:t('Desktop only. No forms or automated verification. Some challenges require blocked requests. This replaces multi-page mode.','仅桌面环境，单页模式。不提交表单或自动验证。部分验证依赖被阻止的请求，可能无法完成。'),
@@ -3481,6 +3482,12 @@ function render() {
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始审计'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
+  if(!resultMode&&!pdfMode){
+    const client=add(el('intro'),'button',t('start a client review','开始客户审计'))
+    client.id='startClient'
+    client.disabled=busy||!!choiceToken||batchActive
+    client.onclick=()=>{guidedReview.start();el('tryClient')?.click()}
+  }
   projectView()
   drawChoice()
   quickActions()

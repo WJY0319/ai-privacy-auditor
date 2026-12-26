@@ -2,6 +2,8 @@
 
 ## 4.8.0 (unreleased)
 
+- Start a first client audit from home, record permission in one form and confirm the scope separately. Allow explicit inclusion of the client name for a single export. [First-use checks](benchmarks/first-review.md)
+
 - Put website review, client management and a counted to-do list on the home screen. Show the current phase from source selection through report preparation.
 - Expand highlighted findings in plain language and jump to related client questions without changing draft selections.
 - Show evidence, material verification, saved tasks and per-export review status in an actionable checklist. Confirm an existing website policy in a linked version without revisiting the site.

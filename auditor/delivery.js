@@ -48,7 +48,7 @@ function deliverySection(paper,rows,tasks,records,short){
 }
 
 // The preview and the print target share the same nodes. Discard approval on every edit.
-async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',short=false,portfolio=false,drafts=false}){
+async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',clientName='',short=false,portfolio=false,drafts=false}){
   if(el('deliveryReview'))return
   el('clientPaper')?.remove()
   const dialog=add(document.body,'dialog',null,'transient')
@@ -87,6 +87,14 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',sh
   name.autocomplete='off'
   name.value=reviewer
   name.placeholder=t('Name or team shown on the report','报告上显示的姓名或团队')
+  let includeProfile
+  if(clientName){
+    const label=add(editor,'label',null,'includeProfile')
+    includeProfile=add(label,'input')
+    includeProfile.type='checkbox'
+    includeProfile.id='includeProfile'
+    label.append(t('Show client name on this export · ','仅在本次导出显示客户名称 · ')+clientName)
+  }
   const refs=new Map(groups.map(g=>[g.key,g.indices.map(followupId).join(', ')]))
   const entries=[]
   if(!portfolio){
@@ -166,7 +174,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',sh
   preview.onclick=()=>{
     if(!name.value.trim())return
     const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:e.summary?.value.trim()}))
-    paper=build(data,rows)
+    paper=build(data,rows,!!includeProfile?.checked)
     add(paper.querySelector('.coverBand'),'div',t('Reviewed by · ','复核人 · ')+name.value.trim()+'   /   '+new Date().toLocaleDateString(document.documentElement.lang),'reviewStamp')
     paper.classList.add('draftPaper')
     for(const link of paper.querySelectorAll('a'))link.inert=true
