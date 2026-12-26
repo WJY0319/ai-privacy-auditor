@@ -1,5 +1,12 @@
 # Community release notes
 
+## 4.5.0 (unreleased)
+
+- Review and confirm individual audit and client portfolio reports before PDF delivery. Identify the reviewer on the cover and check for updated records before export.
+- Track material verification separately from receipt. Existing received items remain unverified until reviewed.
+- Add selected response summaries, material counts and saved remediation progress. Keep private files, reply text, individual owners and notes out of automatic exports.
+- Exclude resolved tasks from the printable follow-up checklist while preserving the original findings and progress.
+
 ## 4.4.0 (unreleased)
 
 - Log when questions were sent, keep timestamped client replies and track outstanding materials per saved report and topic.

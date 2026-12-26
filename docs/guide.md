@@ -85,7 +85,12 @@ Each task retains its current state, note and one retest link. Edits require an 
 
 ## Client PDF reports / 客户 PDF 报告
 
-Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Choose **Client PDF** and select **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Select **Review client PDF** in the decision brief or **Client report / PDF** in the client workspace. After confirmation, choose **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+
+1. In **Replies & materials**, mark each received item as awaiting review, verified or needing more evidence. Older received items start as awaiting review. Save each update. An attachment alone never verifies a claim.
+2. Enter the reviewer or team name shown on the cover. Choose topics to include. Expand internal records for reference, then write a short, redacted client-facing summary in your own words. Leaving the summary blank shares only the selected topic, reply status and material counts. The original replies, file names, supporting files, remediation notes and individual assignees stay out of the report.
+3. Preview the complete content, including any selected screenshots. Check scope, recipients, excerpts and progress. Only saved task changes count. Returning to edit clears approval. If the saved data changes before export, reopen the review. The portfolio opens in a separate local tab after confirmation.
+4. Confirmation is a manual check for this export only. It does not sign the PDF, store a permanent approval log or contact a client. Keep the approved file according to your retention policy. The general print view is separate from this workflow.
 
 The executive summary counts tasks and shows up to three first actions. P1 flags a possible conflict with a direct denial. P2 covers gaps, conditions and uncertain scope. P3 covers routine verification. The order guides investigation and does not determine legality or severity. Document reviews have no browser observations. Verify each source before recommending changes.
 
@@ -95,7 +100,12 @@ The separate client portfolio compares potential discrepancies only across eligi
 
 **Executive summary only** omits the evidence appendix and worksheet. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
 
-在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。点击 **客户 PDF**，在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。在决策摘要点击 **交付复核 / PDF**，也可从客户工作台打开 **客户综合报告 / PDF**。确认后在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+
+1. 在 **回复与材料** 中，逐份登记“待核实”“已核实”或“需补充”，并保存跟进。旧记录中已收到的材料默认待核实。上传附件不会自动核实内容。
+2. 填写封面显示的复核人或团队。勾选交付主题，按需展开内部记录，用自己的话填写已脱敏的 **客户可见摘要**。留空时，该主题仅显示回复状态与材料分类数量。内部回复原文、材料名称、附件、整改备注及个人责任人不自动导出。
+3. 预览时核对客户、范围、引用、整改进度和可选截图。进度仅统计已保存的修改。返回编辑后需重新确认。若导出前数据发生变化，请重新打开复核窗口。客户综合报告经确认后在本机新标签页打开。
+4. 人工确认仅针对本次导出。系统不提供数字签名，不永久保存审批日志，也不会向客户发送报告。请按留存要求保管定稿。普通审计视图打印与客户交付复核分开。
 
 管理层摘要按任务计数，列出最多三项优先行动。P1 表示直接否定条款与观测可能冲突，P2 表示证据缺口、条件或范围待核实，P3 表示常规复核。优先级只表示核查顺序，不能据此判断违法或严重程度。文档复核没有浏览器观测证据。
 

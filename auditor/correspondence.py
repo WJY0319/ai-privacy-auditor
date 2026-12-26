@@ -31,6 +31,7 @@ class Material(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=120)
     received: bool = False
+    review: Literal["pending", "verified", "more"] = "pending"
     attachment: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
     upload: str | None = Field(default=None, max_length=2800000)
 
@@ -59,11 +60,36 @@ def reminders(db):
         SELECT c.snapshot,c.topic,c.sent,c.due,c.replies!='[]',c.materials,e.client,e.name,s.host,s.kind,s.started
         FROM correspondence c JOIN snapshots s ON s.id=c.snapshot
         LEFT JOIN evidence_scope e ON e.snapshot=c.snapshot WHERE c.closed=0"""):
-        missing = sum(not m["received"] for m in json.loads(materials))
+        missing = sum(not m["received"] or m.get("review") == "more" for m in json.loads(materials))
         stage = "draft" if not sent else "waiting" if not answered else "missing" if missing else "review"
         result.append(dict(id=sid, topic=topic, client=client, name=name or host, kind=kind, started=started,
                            missing=missing, stage=stage, due=due, today=due == today, overdue=bool(due and due < today)))
     return result
+
+
+def delivery_topics(db, key):
+    """Only aggregate counts can cross the report boundary. No notes, names or files."""
+    result = []
+    for topic, sent, answered, materials, revision in db.execute(
+            "SELECT topic,sent,replies!='[]',materials,revision FROM correspondence WHERE snapshot=? ORDER BY topic", (key,)):
+        counts = dict(missing=0, pending=0, verified=0, more=0)
+        for item in json.loads(materials):
+            counts[item.get("review", "pending") if item["received"] else "missing"] += 1
+        result.append(dict(id=key, topic=topic, sent=sent, answered=bool(answered), counts=counts, revision=revision))
+    return result
+
+
+@router.get("/{key}/delivery")
+def delivery(key: str):
+    with history.database() as db:
+        tables(db)
+        history.task_table(db)
+        db.execute("BEGIN")
+        history.read(db, key)
+        tasks = {task: dict(state=state, due=due, retest=bool(retest), revision=rev)
+                 for task, state, due, retest, rev in db.execute(
+                     "SELECT task,state,due_date,retest,revision FROM remediation WHERE baseline=? ORDER BY task", (key,))}
+        return dict(tasks=tasks, topics=delivery_topics(db, key))
 
 
 @router.get("/{key}/followups")
@@ -96,7 +122,9 @@ def save(key: str, topic: str, edit: Edit):
         existing = {m["attachment"]: m["kind"] for m in old.get("materials", []) if m.get("attachment")}
         materials, new = [], None
         for item in edit.materials:
-            m = dict(name=item.name, received=item.received)
+            if item.review != "pending" and not (item.received or item.upload):
+                raise HTTPException(422, "Review requires a received material")
+            m = dict(name=item.name, received=item.received, review=item.review)
             if item.upload:
                 if item.attachment:
                     raise HTTPException(422)

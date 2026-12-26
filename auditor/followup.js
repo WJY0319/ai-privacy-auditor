@@ -340,7 +340,7 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
       for(const g of groups){
         const rec=records[g.key]
         const stage=!rec?null:rec.closed?'closed':!rec.sent?'draft':!rec.replies.length?'waiting':
-          rec.materials.some(m=>!m.received)?'missing':'review'
+          rec.materials.some(m=>!m.received||m.review==='more')?'missing':'review'
         select.add(new Option(g.title+(stage?' · '+reminderText(stage):''),g.key))
       }
       select.value=topic
@@ -423,6 +423,19 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
         received.type='checkbox'
         received.checked=!!m.received
         check.append(t('Received','已收到'))
+        const review=add(line,'select')
+        review.className='materialReview'
+        review.setAttribute('aria-label',t('Material verification','材料核实结果'))
+        for(const [id,name] of [['pending',t('Awaiting review','待核实')],['verified',t('Verified','已核实')],['more',t('Needs more evidence','需补充')]])
+          review.add(new Option(name,id))
+        review.value=m.review||'pending'
+        function syncReview(){
+          review.hidden=!received.checked
+          if(review.hidden)review.value='pending'
+        }
+        title.oninput=()=>{review.value='pending'}
+        received.onchange=syncReview
+        syncReview()
         let token=m.attachment,file
         function attach(){
           file=add(row,'input')
@@ -432,6 +445,8 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
           file.onchange=()=>{
             received.disabled=!!file.files.length
             if(file.files.length)received.checked=true
+            review.value="pending"
+            syncReview()
           }
         }
         if(token){
@@ -455,7 +470,7 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
         }
         plus.disabled=list.children.length>=12
         row.read=async()=>{
-          const item={name:title.value.trim(),received:received.checked,attachment:token||null}
+          const item={name:title.value.trim(),received:received.checked,review:review.value,attachment:token||null}
           if(!item.name){title.focus();throw Error('name')}
           const selected=file?.files[0]
           if(selected){

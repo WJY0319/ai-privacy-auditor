@@ -96,3 +96,27 @@ class ClientReport(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
         self.assertEqual(self.c.post("/vault/enable", content=self.pw,
                                      headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+
+    def test_delivery_is_scoped_and_excludes_private_fields(self):
+        key = self.visit("2026-01-01", "有相关表述")
+        path = "/history/"+key
+        update = dict(revision=0, sent="2025-01-01", reply="Private reply",
+                      materials=[dict(name="Private file", received=True, review="verified"),
+                                 dict(name="Private record", received=True),
+                                 dict(name="Private missing"),
+                                 dict(name="Private table", received=True, review="more")])
+        self.assertEqual(self.c.put(path+"/followups/cookies", json=update).status_code, 200)
+        self.c.put(path+"/tasks/row:0", json=dict(state="active", note="Private note", owner="Private owner", revision=0))
+        data = self.c.get(path+"/delivery").json()
+        self.assertEqual(data["topics"][0]["counts"], dict(verified=1, pending=1, missing=1, more=1))
+        self.assertEqual(data["tasks"]["row:0"]["state"], "active")
+        self.assertNotIn("Private", str(data))
+        portfolio = self.c.get(self.report).json()
+        self.assertEqual(portfolio["topics"][0]["id"], key)
+        self.assertNotIn("Private file", str(portfolio))
+        self.assertNotIn("Private reply", str(portfolio))
+        update["revision"] = 1
+        update["materials"][0]["received"] = False
+        self.assertEqual(self.c.put(path+"/followups/cookies", json=update).status_code, 422)
+        other = self.c.post("/projects/clients", json=dict(name="Another client")).json()["id"]
+        self.assertEqual(self.c.get("/projects/clients/"+other+"/report").json()["topics"], [])

@@ -77,6 +77,11 @@ def setup_script():
     return FileResponse(Path(__file__).with_name("ai_setup.js"), media_type="text/javascript")
 
 
+@app.get("/delivery.js", include_in_schema=False)
+def delivery_script():
+    return FileResponse(Path(__file__).with_name("delivery.js"), media_type="text/javascript")
+
+
 @app.get("/followup.js", include_in_schema=False)
 def followup_script():
     return FileResponse(Path(__file__).with_name("followup.js"), media_type="text/javascript")

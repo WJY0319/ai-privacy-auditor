@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
 
-from . import governance, history
+from . import governance, history, correspondence
 from .compare import coverage
 
 
@@ -46,6 +46,7 @@ def portfolio(db, client):
         raise HTTPException(404)
     sites, tasks, findings = [], [], []
     by_site = {}
+    topics = []
     for key, title, url, status in db.execute("""SELECT id,name,url,status FROM projects JOIN grants
             ON project=id WHERE client=? ORDER BY name""", (client,)):
         site = dict(name=title, url=url, status=status, grant=governance.authorization(db, key)["state"], points=[])
@@ -56,12 +57,14 @@ def portfolio(db, client):
         site = by_site.get(project)
         saved = list(db.execute("""SELECT task,state,due_date,retest FROM remediation WHERE baseline=?
             ORDER BY task""", (sid,)))
-        if not saved and (not site or len(site["points"]) >= 8):
+        related = correspondence.delivery_topics(db, sid)
+        if not related and not saved and (not site or len(site["points"]) >= 8):
             continue
         report = history.read(db, sid)
         scope = report["engagement"]
         if (scope["project"], scope["client"], scope["url"]) != (project, client, url):
             raise HTTPException(409)
+        topics.extend(dict(item, name=title, started=report["started_utc"]) for item in related)
         latest = site and not site["points"]
         if site and len(site["points"]) < 8:
             site["points"].append(point(sid, report))
@@ -83,4 +86,4 @@ def portfolio(db, client):
     return dict(name=name[0], generated=datetime.now(timezone.utc).isoformat(), sites=sites,
                 tracked=len(tasks), resolved=sum(t["state"] == "resolved" for t in tasks),
                 comparable=len(paired), current=sum(p[0]["alerts"] for p in paired),
-                prior=sum(p[1]["alerts"] for p in paired), tasks=tasks, findings=findings)
+                prior=sum(p[1]["alerts"] for p in paired), tasks=tasks, findings=findings, topics=topics)

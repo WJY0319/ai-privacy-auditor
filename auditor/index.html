@@ -81,6 +81,18 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 }
 </style>
 <style id="deliveryStyle">
+.delivery .reviewStamp{font-size:9pt;color:#c8f4e9;margin-top:2mm}
+.delivery .deliveryUpdate:has(.deliveryItem,.deliveryTask){margin-top:5mm;border-top:2pt solid #116952}
+.delivery .deliveryUpdate:has(.deliveryItem,.deliveryTask)+.appendix{break-before:auto;margin-top:5mm}
+.delivery .deliveryUpdate>p:not(:last-child),.delivery .deliveryUpdate h3{break-after:avoid}
+.delivery .deliveryUpdate .deliveryTask span{display:block}
+.delivery .deliveryUpdate h2,.delivery .deliveryUpdate h3{break-after:avoid}
+.delivery .deliveryItem,.delivery .deliveryTask{break-inside:avoid;padding:3mm 0;border-bottom:.6pt solid #c8d7df}
+.delivery .deliveryItem strong,.delivery .deliveryTask strong{color:#123e50;display:block}
+.delivery .deliveryFacts,.delivery .deliveryTask span{font-size:9.5pt;color:#126557}
+.delivery .publicSummary{white-space:pre-wrap;background:#f0f5f7;border-left:2pt solid #146c5c;padding:2.5mm}
+.delivery .progressNote{font-weight:650;color:#116952}
+
 /* Used by the in-app print view and the separate client portfolio window. */
 .delivery{font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact;overflow-wrap:anywhere}
 .delivery .coverBand{position:relative;isolation:isolate;overflow:hidden;background:#112f45;color:white;border-radius:3mm;padding:6mm 7mm;border-bottom:1.4mm solid #1b9b88;break-inside:avoid}
@@ -151,7 +163,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </style>
 <link rel="stylesheet" href="/workspace.css" media="screen">
 <aside>
-<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.4</small></div>
+<div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true"><path d="M18 2 33 8v11q0 12-15 19Q3 31 3 19V8Z" fill="#9ae4c5"/><path d="m10 19 5 5 11-12" stroke="#113832" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>AI Privacy<br>Auditor</b><small>4.5</small></div>
 <button id="edit" type="button"></button>
 <div class="workspaceNav"><button id="dashboardNav" aria-controls="projects"></button><button id="historyNav" aria-controls="archive"></button></div>
 <div class="sideTitle" id="sideTitle"></div>
@@ -160,7 +172,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><span id="lang" role="group" aria-label="Language / 语言"><button type="button" lang="en" data-language="en">English</button><button type="button" lang="zh-CN" data-language="zh">中文</button></span></div>
-<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 4.4</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div><button id="helpStart" type="button"></button></header>
+<header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 4.5</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div><button id="helpStart" type="button"></button></header>
 <div id="dailyWork" hidden></div>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
 <div class="walkHead"><span id="walkStep"></span><button id="dismiss" type="button">×</button></div>
@@ -242,4 +254,4 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </details><div id="report"></div>
 <section id="reportFeedback" class="transient" hidden></section>
 </main>
-<script src="/ai_setup.js"></script><script src="/guided.js"></script><script src="/followup.js"></script><script src="/ui.js"></script></html>
+<script src="/ai_setup.js"></script><script src="/guided.js"></script><script src="/followup.js"></script><script src="/delivery.js"></script><script src="/ui.js"></script></html>

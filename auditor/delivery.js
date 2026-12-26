@@ -1,0 +1,205 @@
+// Only structured status counts and text explicitly composed for the recipient reach the paper.
+function deliveryTopic(row,refs){
+  const counts=row.counts
+  const stages={verified:t('verified','已核实'),pending:t('awaiting review','待核实'),
+    more:t('more evidence requested','需补充'),missing:t('not received','未收到')}
+  const material=Object.entries(stages).filter(([key])=>counts[key])
+    .map(([key,name])=>name+' '+counts[key]).join(' · ')
+  const title=followupLibrary()[row.topic]?.title||t('Follow-up','跟进事项')
+  return {title:[row.name,row.started?.slice(0,10),title,refs].filter(Boolean).join(' · '),
+    reply:row.answered?t('Response recorded','已记录回复'):row.sent?t('Awaiting reply','待客户回复'):t('No dispatch recorded','未登记发送'),
+    material:material||t('No materials registered','未登记材料')}
+}
+
+function deliverySection(paper,rows,tasks,records,short){
+  const statuses={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}
+  const saved=tasks.flatMap((task,i)=>records[task.key]?[{id:followupId(i),title:task.title,...records[task.key]}]:[])
+  if(!saved.length&&!rows.length)return
+  const section=add(paper,'div',null,'deliveryUpdate')
+  const resolved=saved.filter(r=>r.state==='resolved').length
+  const heading=add(section,'h2',t('Client responses and actions','客户回复与整改进度'))
+  if(saved.length){
+    add(section,'p',t('Resolved among saved tasks','已登记任务中已解决')+'   '+resolved+' / '+saved.length+
+      t('   ·   Linked retests ','   ·   已关联复测 ')+saved.filter(r=>r.retest).length,'progressNote')
+  }
+  if(short){
+    heading.remove()
+    if(rows.length)add(section,'p',t('Follow-up topics · ','跟进主题 · ')+rows.length+t('   /   Replies recorded · ','   /   已记录回复 · ')+rows.filter(x=>x.answered).length)
+    return
+  }
+  if(rows.length){
+    add(section,'p',t('Client statements and material checks are separate from browser observations.','客户陈述和材料核实结果与浏览器观测分开记录。'))
+    for(const row of rows){
+      const box=add(section,'div',null,'deliveryItem')
+      add(box,'strong',row.title)
+      add(box,'p',row.reply+'   /   '+row.material,'deliveryFacts')
+      if(row.summary)add(box,'p',t('Reviewed summary · ','复核摘要 · ')+row.summary,'publicSummary')
+    }
+  }
+  if(saved.length){
+    add(section,'h3',t('Remediation by finding','各项发现的整改进度'))
+    add(section,'p',t('Only saved updates are listed. A linked retest alone does not establish resolution.','仅列出已保存的更新。关联复测本身不能证明整改完成。'))
+    for(const task of saved){
+      const line=add(section,'div',null,'deliveryTask')
+      add(line,'strong',task.id+'   '+task.title)
+      add(line,'span',[statuses[task.state],task.due&&t('Due ','截止 ')+task.due,task.retest&&t('Retest linked','已关联复测')].filter(Boolean).join(' · '))
+    }
+  }
+}
+
+// The preview and the print target share the same nodes. Discard approval on every edit.
+async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',short=false,portfolio=false,drafts=false}){
+  if(el('deliveryReview'))return
+  el('clientPaper')?.remove()
+  const dialog=add(document.body,'dialog',null,'transient')
+  dialog.id='deliveryReview'
+  dialog.setAttribute('aria-labelledby','deliveryTitle')
+  const top=add(dialog,'div',null,'deliveryTop')
+  const title=add(top,'h2',t('Prepare client report','准备客户报告'))
+  title.id='deliveryTitle'
+  const close=add(top,'button',t('Cancel','取消'))
+  const content=add(dialog,'div',null,'deliveryScroll')
+  const editor=add(content,'div',null,'deliveryEditor')
+  const foot=add(dialog,'div',null,'deliveryControls')
+  const status=add(foot,'small',t('Loading saved records…','正在读取已保存的记录…'))
+  status.setAttribute('role','status')
+  let checking=false
+  close.onclick=()=>dialog.close()
+  dialog.oncancel=e=>{if(checking)e.preventDefault()}
+  dialog.onclose=()=>dialog.remove()
+  dialog.showModal()
+  let data
+  try{data=await load()}catch{
+    status.textContent=t('Cannot read the report. Check local storage and reopen.','无法读取报告，请检查本机存储后重新打开。')
+    return
+  }
+  if(!dialog.open)return
+  const fingerprint=d=>JSON.stringify({...d,generated:null})
+  const initial=fingerprint(data)
+  const intro=short?t('Executive summary only. Includes progress totals without response details or evidence.','仅管理层摘要。包含进度统计，省略回复明细与证据。'):
+    t('Full report. Check policy excerpts, identifiers and any screenshots before sharing.','完整报告。分享前请检查政策摘录、标识符及截图。')
+  add(editor,'p',intro,'deliveryNotice')
+  if(drafts)add(editor,'p',t('Unsaved task changes are excluded. Cancel to save them first.','有尚未保存的整改修改，本次不会纳入。可取消并先保存修改。'),'deliveryWarning')
+  const name=add(add(editor,'label',t('Reviewed by','复核人')),'input')
+  name.id='reviewerName'
+  name.maxLength=64
+  name.autocomplete='off'
+  name.value=reviewer
+  name.placeholder=t('Name or team shown on the report','报告上显示的姓名或团队')
+  const refs=new Map(groups.map(g=>[g.key,g.indices.map(followupId).join(', ')]))
+  const entries=[]
+  if(!portfolio){
+    const n=Object.keys(data.tasks).length
+    add(editor,'p',t('Findings and review tasks · ','发现与核查任务 · ')+tasks.length+t('   /   Saved task updates · ','   /   已登记整改 · ')+n)
+  }
+  if(data.topics.length){
+    add(editor,'h3',t('Client follow-up','客户跟进'))
+    add(editor,'p',short?t('Select topics for the totals.','选择纳入统计的主题。'):
+      t('Select topics and write a client-safe summary where needed. Internal replies, file names and attachments stay private.','选择需要交付的主题，按需填写可对外的摘要。内部回复原文、材料名称和附件不会自动加入。'))
+  }
+  for(const row of data.topics){
+    const item=deliveryTopic(row,portfolio?'#'+row.id.slice(0,16):refs.get(row.topic))
+    const box=add(editor,'div',null,'deliveryTopic')
+    const label=add(box,'label')
+    const pick=add(label,'input')
+    pick.type='checkbox'
+    pick.checked=true
+    label.append(item.title)
+    add(box,'p',item.reply+'   /   '+item.material)
+    let summary
+    if(!short){
+      const privateInfo=add(box,'details')
+      add(privateInfo,'summary',t('Internal records · excluded from PDF','查看内部记录 · 不写入 PDF'))
+      privateInfo.ontoggle=async()=>{
+        if(!privateInfo.open||privateInfo.dataset.loaded)return
+        privateInfo.dataset.loaded='1'
+        const info=add(privateInfo,'div',t('Loading…','正在读取…'))
+        try{
+          const records=await (await archiveRequest('/'+row.id+'/followups')).json()
+          const record=records[row.topic]
+          if(record.revision!==row.revision)throw Error()
+          info.replaceChildren()
+          for(const reply of record.replies)add(info,'p',new Date(reply.recorded).toLocaleDateString()+' · '+reply.text)
+          for(const m of record.materials){
+            const state=!m.received?t('Not received','未收到'):m.review==='verified'?t('Verified','已核实'):
+              m.review==='more'?t('Needs more evidence','需补充'):t('Awaiting review','待核实')
+            add(info,'p',m.name+' · '+state)
+          }
+          if(!info.childElementCount)add(info,'p',t('No reply or materials recorded.','暂无回复和材料。'))
+        }catch{info.textContent=t('Record unavailable or changed. Reopen the report.','记录已变更或不可用，请重新打开报告。')}
+      }
+      summary=add(add(box,'label',t('Client-facing summary (optional)','客户可见摘要（选填）')),'textarea')
+      summary.maxLength=480
+      summary.rows=2
+      summary.placeholder=t('Describe the reply, remaining gaps and agreed next action.','简述客户回复、尚缺的证据和约定的下一步。')
+      pick.onchange=()=>{summary.disabled=!pick.checked}
+    }
+    entries.push({pick,item,summary,answered:row.answered})
+  }
+  const preview=add(foot,'button',t('Preview report →','预览报告 →'))
+  preview.id='previewDelivery'
+  const back=add(foot,'button',t('Edit','返回编辑'))
+  back.id='editDelivery'
+  const approval=add(foot,'label')
+  const confirm=add(approval,'input')
+  confirm.id='approveDelivery'
+  confirm.type='checkbox'
+  approval.append(t('I reviewed this version for accuracy and privacy.','我已核对本版内容及隐私信息。'))
+  const submit=add(foot,'button',portfolio?t('Open client PDF view','打开客户报告'):t('Print / Save PDF','打印 / 另存为 PDF'))
+  submit.id='printDelivery'
+  let paper
+  function edit(){
+    paper?.remove()
+    title.textContent=t('Prepare client report','准备客户报告')
+    editor.hidden=preview.hidden=false
+    back.hidden=approval.hidden=submit.hidden=true
+    confirm.checked=false
+    status.hidden=false
+    status.textContent=t('Edits apply to this export only. No message will be sent.','编辑仅用于本次导出，系统不会发送消息。')
+    content.scrollTop=0
+    preview.disabled=!name.value.trim()
+  }
+  name.oninput=()=>{preview.disabled=!name.value.trim()}
+  back.onclick=edit
+  confirm.onchange=()=>{submit.disabled=!confirm.checked}
+  preview.onclick=()=>{
+    if(!name.value.trim())return
+    const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:e.summary?.value.trim()}))
+    paper=build(data,rows)
+    add(paper.querySelector('.coverBand'),'div',t('Reviewed by · ','复核人 · ')+name.value.trim()+'   /   '+new Date().toLocaleDateString(document.documentElement.lang),'reviewStamp')
+    paper.classList.add('draftPaper')
+    for(const link of paper.querySelectorAll('a'))link.inert=true
+    content.append(paper)
+    title.textContent=t('Review before sharing','交付前核对')
+    editor.hidden=preview.hidden=status.hidden=true
+    back.hidden=approval.hidden=submit.hidden=false
+    confirm.checked=false
+    submit.disabled=true
+    content.scrollTop=0
+    back.focus()
+  }
+  submit.onclick=async()=>{
+    if(!confirm.checked||checking)return
+    const w=portfolio?window.open('','_blank'):null
+    if(portfolio&&!w){status.hidden=false;status.textContent=t('Allow a local report tab.','请允许打开本地报告标签页。');return}
+    if(w)w.opener=null
+    checking=close.disabled=back.disabled=confirm.disabled=submit.disabled=true
+    try{
+      const fresh=await load()
+      if(initial!==fingerprint(fresh))throw Error('changed')
+      await Promise.all([...paper.querySelectorAll('img')].map(img=>img.decode()))
+      paper.classList.remove('draftPaper')
+      for(const link of paper.querySelectorAll('a'))link.inert=false
+      dialog.close()
+      send(paper,w)
+    }catch(e){
+      w?.close()
+      confirm.checked=false
+      status.hidden=false
+      status.textContent=e.message==='changed'?t('Records changed. Cancel and reopen to review the latest version.','记录已变更，请取消后重新打开，核对最新版本。'):
+        t('Unable to verify the report. Reopen and retry.','暂时无法复核报告，请重新打开后重试。')
+    }finally{checking=close.disabled=back.disabled=confirm.disabled=false}
+  }
+  edit()
+  name.focus()
+}

@@ -35,7 +35,9 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.4 development build, open **Client questions → Replies & materials** to record sent dates, reply summaries and redacted files. [Follow up locally](docs/guide.md#replies-and-materials)
+In the 4.5 development build, choose **Review client PDF** to check findings, summarize client replies and review material verification and saved remediation progress. Confirm the preview before printing. [Client report guide](docs/guide.md#client-pdf-reports--客户-pdf-报告)
+
+Open **Client questions → Replies & materials** to record sent dates, reply summaries and redacted files. [Follow up locally](docs/guide.md#replies-and-materials)
 
 **Needs your attention** brings overdue client tasks, authorization issues and retests to the home screen. Choose a row to resume work. Opening a row never starts a website visit. [Daily workflow](docs/guide.md#daily-work)
 
@@ -84,7 +86,9 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.4 开发版支持 **客户核查清单 → 回复与材料**，可登记发送日期、追加回复、收集脱敏材料并在首页跟进。[操作说明](docs/guide.md#回复与材料)
+4.5 开发版支持 **交付复核 / PDF**。核对审计发现，填写脱敏的客户回复摘要，检查材料核实结果和已保存的整改进度，再确认导出。[客户报告说明](docs/guide.md#client-pdf-reports--客户-pdf-报告)
+
+打开 **客户核查清单 → 回复与材料**，可登记发送日期、追加回复、收集脱敏材料并在首页跟进。[操作说明](docs/guide.md#回复与材料)
 
 首页的 **需要你跟进** 汇总逾期整改、客户授权和复测事项。点击即可回到对应位置，不会自动访问客户网站。[日常工作](docs/guide.md#日常工作)
 

@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.4.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.5.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1387,7 +1387,7 @@ function followUpSheet(root,items){
     add(tr,'th','A'+String(i+1).padStart(2,'0')+'   '+page+topic).scope='row'
     add(tr,'td')
     add(tr,'td',x.due||'')
-    add(tr,'td',x.retest?'#'+x.retest.slice(0,16):'')
+    add(tr,'td',x.retest===true?t('Retest linked','已关联复测'):x.retest?'#'+x.retest.slice(0,16):'')
   }
   add(sheet,'small',t('Use the item number to find the corresponding evidence in this report. A retest link alone does not confirm resolution.',
     '请按事项编号回查本报告中的证据。仅有关联复测记录，仍需人工确认整改结果。'))
@@ -1457,11 +1457,23 @@ function portfolioView(root,client){
     portfolioCharts(panel,d,trend)
     add(panel,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
     button.disabled=false
-    button.onclick=()=>{
-      const w=window.open('','_blank')
-      if(!w){summary.textContent=t('Allow a local report tab.','请允许打开本地报告标签页。');return}
-      w.opener=null
-      const doc=w.document, body=doc.body
+    button.onclick=()=>reviewDelivery({
+      portfolio:true,
+      load:()=>projectAPI('/clients/'+client.id+'/report'),
+      send:(paper,w)=>{
+        const doc=w.document
+        doc.title=paper.printTitle
+        doc.documentElement.lang=paper.printLang
+        for(const css of paper.printStyles)add(doc.head,'style',css)
+        doc.body.className='delivery'
+        add(doc.body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
+        doc.body.append(...paper.childNodes)
+      },
+      build:buildPortfolio
+    })
+    function buildPortfolio(d,rows){
+      const doc=document.implementation.createHTMLDocument()
+      const body=doc.createElement('div')
       doc.title='AI Privacy Auditor · '+d.name
       doc.documentElement.lang=t('en','zh-CN')
       add(doc.head,'style',`
@@ -1506,10 +1518,9 @@ function portfolioView(root,client){
         @media screen{html{background:#e9eff2}body{padding:36px;background:white;box-shadow:0 8px 28px #17344b14}}
         @media screen and (max-width:600px){body{padding:16px}.stats{grid-template-columns:1fr 1fr}button{float:none;margin-bottom:12px}}
       `)
-      add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.4',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.5',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -1567,7 +1578,13 @@ function portfolioView(root,client){
         add(a,'div',t('Suggested team · ','建议责任团队 · ')+owner,'taskRole')
         add(a,'p',t('Next step · ','下一步 · ')+[specific,rule.action].filter(Boolean).join(' '),'action')
       }
+      deliverySection(body,rows,[],{},false)
       followUpSheet(body,entries)
+      // The review dialog adopts the paper, so retain the print-only stylesheet separately.
+      body.printStyles=[...doc.querySelectorAll('style')].map(node=>node.textContent)
+      body.printTitle=doc.title
+      body.printLang=doc.documentElement.lang
+      return body
     }
   }).catch(()=>{summary.textContent=t('Report unavailable. Refresh the workspace.','暂时无法生成报告，请刷新工作台。')})
 }
@@ -2806,10 +2823,8 @@ function clientReport(d,locationOf,actions,anchor){
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
-  function printClient(){
-    el('clientPaper')?.remove()
-    const paper=add(document.body,'div')
-    paper.id='clientPaper'
+  function buildPaper(data,rows){
+    const paper=document.createElement('div')
     paper.className='delivery'
     const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
     const badge=d.demo&&d.partial?t('SIMULATED · PARTIAL','模拟示例 · 部分报告'):kind
@@ -2825,6 +2840,7 @@ function clientReport(d,locationOf,actions,anchor){
       }
     }
     executive(paper,true)
+    deliverySection(paper,rows,tasks,data.tasks,fields.short)
     if(!fields.short){
       const appendix=add(paper,'div',null,'appendix')
       add(appendix,'h2',t('Action plan & evidence','整改核查计划与证据'))
@@ -2840,21 +2856,31 @@ function clientReport(d,locationOf,actions,anchor){
       if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
       add(record,'p',t('Match the digest with the saved JSON. It checks text consistency only.','请与留存 JSON 核对摘要值，仅用于确认正文一致性。'))
       evidence(appendix)
-      followUpSheet(appendix,tasks)
+      followUpSheet(appendix,tasks.map(x=>({...x,...data.tasks[x.key]})))
       if(d.pages||include?.checked)pageAppendix(paper,site.pages,include?.checked)
     }
-    if(include)include.checked=false
-    window.addEventListener('afterprint',()=>paper.remove(),{once:true})
-    const images=[...paper.querySelectorAll('img')]
-    if(!images.length)window.print()
-    else Promise.all(images.map(img=>img.decode())).then(()=>{
-      if(paper.isConnected)window.print()
-    }).catch(()=>{paper.remove();alert(t('Image unavailable. Retry without screenshots.','图片不可用，请取消附图后重试。'))})
+    return paper
   }
-  const btn=add(actions,'button',t('Client PDF','客户 PDF'))
+  function printClient(){
+    const id=storedId
+    reviewDelivery({
+      groups:followupGroups(d,tasks),tasks,short:!!fields.short,reviewer:fields.author||'',
+      drafts:!!workLogs.get(d)?.drafts.size,
+      load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
+      build:buildPaper,
+      send:paper=>{
+        if(include)include.checked=false
+        paper.id='clientPaper'
+        document.body.append(paper)
+        window.addEventListener('afterprint',()=>paper.remove(),{once:true})
+        window.print()
+      }
+    })
+  }
+  const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Review client PDF','交付复核 / PDF'))
   btn.id='clientPrint'
   btn.onclick=printClient
-  add(panel,'button',t('Print client report','打印客户报告')).onclick=printClient
+  add(panel,'button',t('Review client report','复核客户报告')).onclick=printClient
   if(tasks.length)anchor(list,'taskList',t('Tasks and retests','任务与复测'))
   const indices=new Map(tasks.map((x,i)=>[x.key,i]))
   function linkTask(box,key){
@@ -3130,7 +3156,7 @@ function render() {
   const a = add(actions,'a',t('Download JSON','下载 JSON 报告'))
   a.download = 'privacy-report.json'
   a.href = download
-  add(actions,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick = () => window.print()
+  add(actions,'button',t('Print audit view','打印审计视图')).onclick = () => window.print()
   function locationOf(n) {
     const page = p.page_starts?.findLast(([start])=>start<=n)?.[1]
     return (page?t('Page '+page+' · ','第 '+page+' 页 · '):'')+t('Line '+n,'第 '+n+' 行')

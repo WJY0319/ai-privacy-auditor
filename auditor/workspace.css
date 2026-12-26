@@ -737,3 +737,39 @@ header #helpStart:hover{background:#064e45}
  .followupFoot:has(#saveFollowup) small{flex-basis:100%}
  #followup #saveFollowup,#followup #markSent{font-size:13px}
 }
+
+/* Review the recipient's copy separately from private working records. */
+#followup .materialReview{width:auto;max-width:100%;margin:0;padding:6px}
+#deliveryReview{width:min(840px,95vw);max-width:95vw;max-height:92dvh;padding:0;border:1px solid var(--line);border-radius:16px;color:var(--ink);overflow:hidden}
+#deliveryReview[open]{display:flex;flex-direction:column}
+#deliveryReview::backdrop{background:#081e33aa}
+.deliveryTop,.deliveryControls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+.deliveryTop h2,.deliveryEditor h3{margin:0;font-size:20px}
+.deliveryScroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:20px 24px;overflow-wrap:anywhere}
+.deliveryControls{border-top:1px solid var(--line);border-bottom:0}
+.deliveryControls :is(small,label){flex:1 1 185px;margin:0;font-size:14px}
+.deliveryControls button:disabled{cursor:not-allowed}
+#previewDelivery,#printDelivery{background:var(--accent);color:white}
+.deliveryEditor label{display:block;font-size:15px;font-weight:620}
+.deliveryEditor input:not([type=checkbox]),.deliveryEditor textarea{width:100%;font:inherit;font-weight:400;padding:10px;border:1px solid #acbfcf;border-radius:8px;color:var(--ink);display:block;margin:5px 0 0}
+.deliveryEditor p{font-size:14px;color:var(--muted)}
+.deliveryEditor .deliveryNotice{margin-top:0}
+.deliveryEditor .deliveryWarning{color:#924510}
+.deliveryTopic{padding:14px;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.deliveryTopic details{font-size:14px;padding:10px 12px;background:#eff6f7;margin:10px 0}
+.deliveryTopic details p{white-space:pre-wrap}
+.draftPaper{font-size:14px;line-height:1.45}
+.draftPaper img{max-width:100%}
+.draftPaper .paperMeta>div,.draftPaper .rankCounts>div,.draftPaper .stats>div{padding:10px;background:#f1f6f9}
+.draftPaper .stats,.draftPaper .paperMeta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.draftPaper .stats small,.draftPaper article small{display:block}
+.draftPaper :is(article,.caseItem,.firstTask,.appendix){border-top:1px solid var(--line);padding:10px 0}
+.draftPaper .entryHeading,.draftPaper .rankCounts{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.draftPaper .rankCounts strong{margin-right:6px}
+@media(max-width:580px){
+ .deliveryTop,.deliveryControls,.deliveryScroll{padding:12px}
+ #deliveryReview button{padding:8px 10px;font-size:13px}
+ .deliveryControls :is(small,label){flex-basis:100%;order:-1}
+ .draftPaper .coverBand h1{font-size:20px}
+ .draftPaper .coverLine{flex-wrap:wrap}
+}
