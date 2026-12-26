@@ -24,6 +24,15 @@ Only saved client tasks appear here. Mark a task resolved and save it to remove 
 
 Local rules select bilingual wording without a model or paid service. The draft omits URLs, policy extracts, customer details, notes and internal advice. Share only redacted materials.
 
+## Replies and materials
+
+1. Open **Client questions → Replies & materials**. Confirm a local save if the report is new. The app never sends emails. Copying a client draft leaves its status unchanged.
+2. After contacting the client, enter the sending date for one question, or select the relevant topics under **For the client** and log them as sent today. Check the confirmation list. This skips previously sent and closed topics.
+3. Add a redacted reply summary and a follow-up date. Each save appends a timestamped reply if you entered one. Add up to 12 material names or internal references per topic. Check **Received** for records held elsewhere, or attach one trusted PDF, PNG or JPEG per save, up to 2 MiB per file. Files are stored in the local database. Format checks do not verify content or safety.
+4. Select **Save follow-up**. Home shows outstanding questions, missing materials, due dates and overdue items. Open a reminder to return to that topic. Reminders appear in the app only. Closing follow-up removes the reminder without resolving remediation. Clear the checkbox to reopen.
+
+Client drafts, reports and JSON omit these private records. Local database encryption is optional. Encrypted backups include replies and files. Deleting the saved report deletes its correspondence and attachments from the active database. Downloaded copies and earlier backups remain separate. To correct a reply, append a clarification.
+
 ## Guided review
 
 1. Choose **Quick website check**, **Client audit** or **Policy review**. The quick form is still available outside the guide.
@@ -222,6 +231,15 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 3. 切换到 **内部整改建议** 查看全部主题的建议负责人、整改方法和复测步骤。点击任务编号可回到原任务，记录客户回复和复测情况。核查问题本身不代表违规。
 
 清单由本地规则匹配中英文模板生成，无需安装模型或付费。客户版省略网址、政策原文、客户资料、内部备注及整改建议。请提醒客户只提供脱敏材料。
+
+### 回复与材料
+
+1. 点击 **客户核查清单 → 回复与材料**。未保存的报告需先确认保存到本机。复制清单不会改变发送状态，系统不会代发邮件。
+2. 通过自己的渠道联系客户后，可逐项填写发送日期。也可以先在 **客户版** 勾选实际发送的事项，再到 **回复与材料** 批量登记为今天已发送。确认窗口会列出问题，已发送和已结束的事项会自动跳过。
+3. 填写下次跟进日期，追加脱敏的回复摘要。每次保存非空摘要都会保留时间，内容有误可另加一条更正。每组问题最多登记 12 项材料。已在其他地方保管的文件可只填名称或内部编号，勾选 **已收到**。也可在本机附加可信的 PDF、PNG 或 JPEG，每份最多 2 MiB，每次保存可新增一份附件。格式检查不验证材料内容或安全性。
+4. 点击 **保存跟进**。首页显示待发送、待客户回复、待补材料、待核对回复，以及今天和逾期提醒。点击即可回到原问题。提醒只在应用内显示。勾选 **结束跟进** 并保存可清除提醒，取消勾选可恢复。整改任务单独管理。
+
+客户文案、审计报告和 JSON 不包含内部回复和附件。本地数据库加密需自行启用。加密备份包含这些记录。删除已存报告会同时删除当前数据库中的相关回复和附件，已下载的副本和旧备份仍需单独管理。
 
 ### 分步审计
 

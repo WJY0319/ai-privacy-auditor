@@ -1,5 +1,11 @@
 # Community release notes
 
+## 4.4.0 (unreleased)
+
+- Log when questions were sent, keep timestamped client replies and track outstanding materials per saved report and topic.
+- Resume open questions from local reminders. Batch logging skips closed and previously sent topics. Nothing is sent externally.
+- Store optional redacted attachments with the report in the local database. Keep correspondence out of audit exports and include it in encrypted backups. Support restoring pre-4.4 backup schemas.
+
 ## 4.3.0 (unreleased)
 
 - Put guided review and the quick form together on the bilingual home screen.

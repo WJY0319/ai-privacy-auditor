@@ -150,7 +150,9 @@ function setupFollowup(d,tasks,openTask,summary){
     const content=add(dialog,'div',null,'followupBody')
     const footer=add(dialog,'div',null,'followupFoot')
     const chosen=()=>groups.filter(g=>!excluded.has(g.key))
+    const leaveTracker=trackQuestions(dialog,tabs,content,footer,groups,chosen,close)
     function view(inside){
+      if(!leaveTracker())return
       ask.setAttribute('aria-pressed',String(!inside))
       internal.setAttribute('aria-pressed',String(inside))
       content.replaceChildren()
@@ -259,5 +261,262 @@ function setupFollowup(d,tasks,openTask,summary){
     internal.onclick=()=>view(true)
     view(false)
     dialog.showModal()
+  }
+}
+
+function reminderText(stage){
+  return {draft:t('Not sent','待发送'),waiting:t('Awaiting reply','待客户回复'),
+    missing:t('Materials needed','待补材料'),review:t('Review reply','待核对回复'),
+    closed:t('Closed','已结束')}[stage]
+}
+
+function openCorrespondence(topic){
+  el('clientQuestions')?.click()
+  const tab=el('trackClient')
+  if(tab){tab.dataset.topic=topic;tab.click()}
+}
+
+function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
+  const tab=add(tabs,'button',t('Replies & materials','回复与材料'))
+  tab.id='trackClient'
+  tab.setAttribute('aria-pressed','false')
+  tabs.insertBefore(tab,el('internalPlan'))
+  let dirty=false,saving=false
+  const leave=()=>!saving&&(!dirty||confirm(t('Discard unsaved follow-up changes?','放弃尚未保存的跟进修改？')))
+  close.onclick=()=>{if(leave())dialog.close()}
+  dialog.oncancel=e=>{if(!leave())e.preventDefault()}
+  const unload=e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}}
+  window.addEventListener('beforeunload',unload)
+  dialog.addEventListener('close',()=>window.removeEventListener('beforeunload',unload))
+  tab.onclick=async()=>{
+    if(tab.getAttribute('aria-pressed')==='true')return
+    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===tab))
+    content.replaceChildren()
+    footer.replaceChildren()
+    footer.hidden=true
+    const panel=add(content,'div',null,'trackPanel')
+    const key=storedId
+    if(!key){
+      add(panel,'p',t('Save this report on this device to record replies, materials and reminders. This never sends a message.','先将报告保存到本机，即可记录回复、收集材料和设置提醒。系统不会发送消息。'))
+      const start=add(panel,'button',t('Save report and continue','保存报告并继续'))
+      start.id='startTracking'
+      start.onclick=async()=>{
+        const topic=chosen()[0]?.key||groups[0].key
+        const reportAtStart=current
+        saving=true
+        start.disabled=true
+        const result=await saveCurrent(true)
+        saving=false
+        start.disabled=false
+        if(current===reportAtStart&&storedId){
+          dialog.close()
+          openCorrespondence(topic)
+        }else if(result!==false)start.textContent=t('Save failed. Retry','保存失败，请重试')
+      }
+      return
+    }
+    const path='/'+key+'/followups'
+    panel.textContent=t('Loading…','正在读取…')
+    let records
+    try{records=await (await archiveRequest(path)).json()}
+    catch{panel.textContent=t('Cannot load records. Reopen this tab to retry.','无法读取记录，请重新打开此标签页。');return}
+    if(!panel.isConnected)return
+    panel.replaceChildren()
+    const select=add(add(panel,'label',t('Question','核查问题')),'select')
+    select.id='trackTopic'
+    const editor=add(panel,'div')
+    footer.hidden=false
+    const actions=add(footer,'div',null,'followupRow')
+    const message=add(actions,'small')
+    message.setAttribute('role','status')
+    const batch=add(actions,'button',t('Log selected as sent','登记已发送'))
+    batch.id='markSent'
+    const save=add(actions,'button',t('Save follow-up','保存跟进'))
+    save.id='saveFollowup'
+    function show(topic,saved=false){
+      dirty=false
+      editor.replaceChildren()
+      select.replaceChildren()
+      for(const g of groups){
+        const rec=records[g.key]
+        const stage=!rec?null:rec.closed?'closed':!rec.sent?'draft':!rec.replies.length?'waiting':
+          rec.materials.some(m=>!m.received)?'missing':'review'
+        select.add(new Option(g.title+(stage?' · '+reminderText(stage):''),g.key))
+      }
+      select.value=topic
+      const pending=chosen().filter(g=>!records[g.key]?.sent&&!records[g.key]?.closed)
+      batch.hidden=!pending.length
+      batch.textContent=t('Log selected as sent ('+pending.length+')','登记所选已发送（'+pending.length+'）')
+      batch.onclick=async()=>{
+        if(dirty){message.textContent=t('Save this item first.','请先保存当前修改。');return}
+        const prompt=t('Already sent these items outside the app? Record today as the sending date for the following client selections. No message will be sent.',
+          '已通过其他渠道发送以下问题？将为客户版中勾选的下列事项登记今天的发送日期。系统不会发送消息。')
+        if(!confirm(prompt+'\n\n'+pending.map(g=>'• '+g.title).join('\n')))return
+        saving=batch.disabled=save.disabled=panel.inert=true
+        try{
+          const r=await archiveRequest(path+'/sent',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({topics:pending.map(g=>g.key)})})
+          const result=await r.json()
+          records=result.records
+          show(topic)
+          message.textContent=t('Logged '+result.count+'. Nothing sent.','已登记 '+result.count+' 项，未发送消息。')
+          refreshWorkspace()
+        }catch{message.textContent=t('Could not save. Please retry.','登记失败，请重试。')}
+        finally{saving=batch.disabled=save.disabled=panel.inert=false}
+      }
+      select.onchange=()=>{if(leave())show(select.value);else select.value=topic}
+      const group=groups.find(g=>g.key===topic)
+      const rec=records[topic]||{revision:0,replies:[],materials:[]}
+      const now=new Date()
+      const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+      add(editor,'p',group.question,'trackQuestion')
+      const dates=add(editor,'div',null,'trackDates')
+      function dateField(id,name,value){
+        const input=add(add(dates,'label',name),'input')
+        input.id=id
+        input.type='date'
+        input.value=value||''
+        return input
+      }
+      const sent=dateField('sentOn',t('Sent on · blank if unsent','发送日期 · 未发留空'),rec.sent)
+      sent.max=today
+      const due=dateField('followDue',t('Follow up on','下次跟进日期'),rec.due)
+      add(editor,'small',t('Record only. Use your usual channel to send. Reminders appear on Home.','仅登记，请自行联系客户。提醒显示在首页。'))
+      if(rec.replies.length){
+        const log=add(editor,'details')
+        add(log,'summary',t('Previous replies','历次回复')+' ('+rec.replies.length+')')
+        for(const r of [...rec.replies].reverse()){
+          add(log,'small',new Date(r.recorded).toLocaleString(document.documentElement.lang))
+          add(log,'p',r.text,'replyEntry')
+        }
+      }
+      const reply=add(add(editor,'label',t('Add a reply summary','新增客户回复摘要')),'textarea')
+      reply.id='clientReply'
+      reply.rows=2
+      reply.maxLength=2000
+      reply.placeholder=t('Omit personal data, passwords and identifiers.','请省略个人信息、密码和身份标识。')
+      const head=add(editor,'div',null,'followupRow')
+      const progress=add(head,'strong')
+      function countMaterials(){
+        const boxes=list.querySelectorAll('input[type=checkbox]')
+        const n=Array.from(boxes).filter(box=>box.checked).length
+        progress.textContent=t('Supporting materials','证明材料')+(boxes.length?t(' · '+n+' of '+boxes.length+' received',' · 已收 '+n+' / '+boxes.length):'')
+      }
+      const plus=add(head,'button',t('+ Add item','＋ 添加材料'))
+      plus.id='addMaterial'
+      add(editor,'small',group.proof)
+      const list=add(editor,'div')
+      list.addEventListener('change',countMaterials)
+      const change=()=>{dirty=true;message.textContent=t('Unsaved changes','有修改尚未保存')}
+      editor.oninput=change
+      editor.onchange=change
+      function material(m={}){
+        const row=add(list,'div',null,'materialRow')
+        const title=add(row,'input')
+        title.maxLength=120
+        title.placeholder=t('Material name or internal reference','材料名称或内部编号')
+        title.setAttribute('aria-label',title.placeholder)
+        title.value=m.name||''
+        const line=add(row,'div',null,'followupRow')
+        const check=add(line,'label')
+        const received=add(check,'input')
+        received.type='checkbox'
+        received.checked=!!m.received
+        check.append(t('Received','已收到'))
+        let token=m.attachment,file
+        function attach(){
+          file=add(row,'input')
+          file.type='file'
+          file.accept='.pdf,.png,.jpeg,.jpg'
+          file.setAttribute('aria-label',t('Optional file','可选附件'))
+          file.onchange=()=>{
+            received.disabled=!!file.files.length
+            if(file.files.length)received.checked=true
+          }
+        }
+        if(token){
+          received.disabled=true
+          const get=add(line,'button',t('Download','下载')+' '+m.kind.toUpperCase())
+          get.onclick=async()=>{
+            try{
+              const r=await archiveRequest(path+'/'+topic+'/file/'+token)
+              const a=document.createElement('a')
+              a.href=URL.createObjectURL(await r.blob())
+              a.download='material.'+m.kind
+              a.click()
+              setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+            }catch{message.textContent=t('File unavailable.','附件不可用。')}
+          }
+        }else attach()
+        const remove=add(line,'button',t('Remove','移除'))
+        remove.onclick=()=>{
+          if(token&&!confirm(t('Remove this material and its attachment on save?','保存后将删除这项材料及附件，确定移除？')))return
+          row.remove();plus.disabled=false;countMaterials();change()
+        }
+        plus.disabled=list.children.length>=12
+        row.read=async()=>{
+          const item={name:title.value.trim(),received:received.checked,attachment:token||null}
+          if(!item.name){title.focus();throw Error('name')}
+          const selected=file?.files[0]
+          if(selected){
+            if(!selected.size||selected.size>2097152)throw Error('size')
+            item.upload=await new Promise((resolve,reject)=>{
+              const reader=new FileReader()
+              reader.onload=()=>resolve(reader.result.split(',')[1])
+              reader.onerror=()=>reject(Error('size'))
+              reader.readAsDataURL(selected)
+            })
+          }
+          return item
+        }
+        return title
+      }
+      rec.materials.forEach(material)
+      countMaterials()
+      plus.onclick=()=>{material().focus();countMaterials();change()}
+      add(editor,'small',t('Optional redacted PDF, PNG or JPEG, up to 2 MiB each. Add one file per save. Only open trusted files.','可选脱敏 PDF、PNG 或 JPEG，单份不超过 2 MiB，每次保存可新增一份附件。只打开可信文件。'))
+      const end=add(editor,'label',null,'trackEnd')
+      const closed=add(end,'input')
+      closed.id='followClosed'
+      closed.type='checkbox'
+      closed.checked=!!rec.closed
+      end.append(t('End follow-up and clear reminder. Remediation stays separate.','结束跟进并移除提醒，不改变整改状态。'))
+      message.textContent=saved?t('Saved locally','已保存到本机'):t('Private · excluded from client exports','仅内部使用，不进入客户导出')
+      content.scrollTop=0
+      save.onclick=async()=>{
+        if(!sent.reportValidity()||!due.reportValidity())return
+        if(!sent.value&&(reply.value.trim()||rec.replies.length)){
+          message.textContent=t('Enter the sending date before recording a reply.','请先填写发送日期，再记录回复。')
+          sent.focus();return
+        }
+        if([...list.querySelectorAll('input[type=file]')].filter(f=>f.files.length).length>1){
+          message.textContent=t('Add one file per save.','请每次只新增一份附件。');return
+        }
+        saving=save.disabled=batch.disabled=true
+        panel.inert=true
+        message.textContent=t('Saving…','正在保存…')
+        try{
+          const materials=await Promise.all([...list.children].map(row=>row.read()))
+          const body={revision:rec.revision,sent:sent.value||null,due:due.value||null,closed:closed.checked,reply:reply.value.trim(),materials}
+          const r=await archiveRequest(path+'/'+topic,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+          records[topic]=await r.json()
+          show(topic,true)
+          refreshWorkspace()
+        }catch(e){
+          message.textContent=({name:t('Enter a material name.','请填写材料名称。'),size:t('Use a file up to 2 MiB.','请选择不超过 2 MiB 的文件。'),
+            409:t('Updated elsewhere. Copy your draft before reopening.','其他页面已更新，请复制草稿后重新打开。'),
+            413:t('Storage limit reached. Save without a file.','超出备份容量，请移除新附件后保存。'),
+            422:t('Check dates and file format.','请核对日期及附件格式。')})[e.message]||t('Save failed. Please retry.','保存失败，请重试。')
+        }finally{panel.inert=false;saving=save.disabled=batch.disabled=false}
+      }
+    }
+    show(groups.find(g=>g.key===tab.dataset.topic)?.key||chosen()[0]?.key||groups[0].key)
+    delete tab.dataset.topic
+  }
+  return ()=>{
+    if(!leave())return false
+    dirty=false
+    tab.setAttribute('aria-pressed','false')
+    return true
   }
 }

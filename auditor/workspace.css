@@ -710,3 +710,30 @@ header #helpStart:hover{background:#064e45}
 @media(max-width:980px){
  body:has(#edit[hidden]) aside{display:flex;align-items:center;justify-content:space-between}
 }
+
+/* Private correspondence uses the same dialog as client drafts. */
+.trackPanel{padding:14px 0 6px}
+.trackPanel label{display:block;font-weight:620;font-size:14px}
+.trackPanel :is(select,input:not([type=checkbox]),textarea){display:block;width:100%;min-width:0;max-width:100%;margin:4px 0 6px;padding:9px 10px;color:var(--ink);font:inherit;font-weight:400;border:1px solid #b6c8d4;border-radius:8px;background:white}
+.trackPanel small{display:block;font-size:13px;line-height:1.5;margin:4px 0 12px}
+.trackDates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.trackDates label{min-width:0}
+.trackQuestion{margin:6px 0 14px;color:#34516b}
+.trackPanel details{margin:8px 0}
+.trackPanel details small{margin:10px 0 0}
+.replyEntry{white-space:pre-wrap;margin:0 0 10px}
+.materialRow{padding:8px 12px;margin:8px 0;border:1px solid var(--line);border-radius:10px;background:#f4f9f8}
+#followup .materialRow button{padding:5px 9px}
+#followup #saveFollowup,#followup #startTracking{background:var(--accent);color:white}
+#saveFollowup,#addMaterial{margin-left:auto}
+.followupFoot:has(#saveFollowup) .followupRow{margin-top:0}
+.followupFoot:has(#saveFollowup) small{flex:1 1 145px}
+#followup:has(#trackClient[aria-pressed=true]){width:min(720px,95vw)}
+@media(max-width:520px){
+ #followup .followupHead button:not(.closeFollowup){padding:7px 5px;font-size:12px}
+ .trackDates{grid-template-columns:1fr;gap:2px}
+}
+@media(max-width:540px){
+ .followupFoot:has(#saveFollowup) small{flex-basis:100%}
+ #followup #saveFollowup,#followup #markSent{font-size:13px}
+}

@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import history, governance
+from . import history, governance, correspondence
 from .history import database, local
 from .scan import public, scan
 from .compare import coverage
@@ -35,6 +35,7 @@ def setup(db):
             id TEXT PRIMARY KEY, host TEXT, started TEXT, body BLOB);
     """)
     governance.tables(db)
+    correspondence.tables(db)
 
 
 @router.post("/clients")
@@ -150,7 +151,8 @@ def overview():
         choices = [dict(id=k, host=h, started=s) for k, h, s in db.execute(
             "SELECT id,host,started FROM choices ORDER BY started DESC")]
         clients = governance.profiles(db)
-    return dict(sites=sites, choices=choices, clients=clients)
+        reminders = correspondence.reminders(db)
+    return dict(sites=sites, choices=choices, clients=clients, reminders=reminders)
 
 
 @router.put("/{key}")

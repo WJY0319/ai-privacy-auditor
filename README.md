@@ -35,7 +35,9 @@ Open **Projects & Cookie history**, add authorized public URLs, select projects 
 
 ## First visit
 
-In the 4.3 development build, **Needs your attention** brings overdue client tasks, authorization issues and retests to the home screen. Choose a row to resume work. Opening a row never starts a website visit. [Daily workflow](docs/guide.md#daily-work)
+In the 4.4 development build, open **Client questions → Replies & materials** to record sent dates, reply summaries and redacted files. [Follow up locally](docs/guide.md#replies-and-materials)
+
+**Needs your attention** brings overdue client tasks, authorization issues and retests to the home screen. Choose a row to resume work. Opening a row never starts a website visit. [Daily workflow](docs/guide.md#daily-work)
 
 Open **Client questions** in a report to select questions and requested materials. Preview or copy the draft, or download a text file. Your team's suggested actions stay separate. [Guide](docs/guide.md#client-questions)
 
@@ -82,7 +84,9 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 ## 中文说明
 
-4.3 开发版首页的 **需要你跟进** 汇总逾期整改、客户授权和复测事项。点击即可回到对应位置，不会自动访问客户网站。[日常工作](docs/guide.md#日常工作)
+4.4 开发版支持 **客户核查清单 → 回复与材料**，可登记发送日期、追加回复、收集脱敏材料并在首页跟进。[操作说明](docs/guide.md#回复与材料)
+
+首页的 **需要你跟进** 汇总逾期整改、客户授权和复测事项。点击即可回到对应位置，不会自动访问客户网站。[日常工作](docs/guide.md#日常工作)
 
 在报告中打开 **客户核查清单**，选择要问的问题和所需材料，预览后复制或下载。内部整改建议单独显示。[操作说明](docs/guide.md#客户核查清单)
 

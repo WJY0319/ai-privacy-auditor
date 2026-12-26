@@ -22,11 +22,12 @@ from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
 from .brief import overview, caution
-from . import __version__, ai_setup, projects, vault
+from . import __version__, ai_setup, projects, vault, correspondence
 
 app = FastAPI(title="AI Privacy Auditor", version=__version__, lifespan=projects.lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(router)
+app.include_router(correspondence.router)
 app.include_router(projects.router)
 app.include_router(vault.router)
 app.include_router(ai_setup.router)

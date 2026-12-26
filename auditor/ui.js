@@ -337,7 +337,7 @@ function consentSummary(runs){
   if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
-  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.3.0',type:'consent-comparison',host:samples[0].host,
+  return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'4.4.0',type:'consent-comparison',host:samples[0].host,
     columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
@@ -1105,6 +1105,16 @@ function filterSites(){
 // Use saved work, never the number of observations, to decide what needs follow-up.
 function workspaceSteps(data,clients){
   const steps=[]
+  const library=followupLibrary()
+  for(const request of data.reminders||[]){
+    const group=library[request.topic]
+    if(!group)continue
+    const reason=(request.overdue?t('Overdue · ','已逾期 · '):request.today?t('Due today · ','今天跟进 · '):'')+reminderText(request.stage)
+    const missing=request.missing?t(request.missing+' outstanding','缺 '+request.missing+' 份材料'):''
+    steps.push({rank:request.overdue?0:request.today?1.5:2.5,client:clients.get(request.client),visit:request,request,
+      name:(request.kind==='demo'?t('Demo · ','模拟示例 · '):'')+(request.name||(request.kind==='pdf'?t('Policy PDF','政策 PDF'):t('Saved review','已保存报告'))),
+      reason,detail:[group.title,missing,request.due].filter(Boolean).join(' · '),label:t('Follow up','跟进回复')})
+  }
   for(const client of clients.values()){
     for(const visit of client.archive){
       for(const task of visit.tasks){
@@ -1130,7 +1140,7 @@ function workspaceSteps(data,clients){
     else if(site.status==='failed')steps.push({...item,rank:4,step:'run',reason:t('Last check failed','上次检查失败'),label:t('Review site settings','检查网站设置')})
     else if(!site.visits.length)steps.push({...item,rank:5,step:'run',reason:t('Ready for first review','尚未开展首次审计'),label:t('Prepare review','准备审计')})
   }
-  return steps.sort((a,b)=>a.rank-b.rank||(a.task?.due||'9999-99-99').localeCompare(b.task?.due||'9999-99-99'))
+  return steps.sort((a,b)=>a.rank-b.rank||(a.task?.due||a.request?.due||'9999-99-99').localeCompare(b.task?.due||b.request?.due||'9999-99-99'))
 }
 
 let homeExpanded=false
@@ -1159,8 +1169,8 @@ function homeView(){
     const info=add(row,'div')
     add(info,'strong',[item.client?.name,item.name].filter(Boolean).join(' · '))
     const date=item.visit?new Date(item.visit.started).toLocaleDateString(document.documentElement.lang):''
-    add(info,'small',[item.reason,item.detail,date&&!item.task?date:''].filter(Boolean).join(' · '))
-    if(item.task?.overdue)row.classList.add('late')
+    add(info,'small',[item.reason,item.detail,date&&!item.task&&!item.request?date:''].filter(Boolean).join(' · '))
+    if(item.task?.overdue||item.request?.overdue)row.classList.add('late')
     const action=add(row,'button',item.label||t('Open report','打开报告'))
     action.setAttribute('aria-label',[action.textContent,...Array.from(info.children,n=>n.textContent)].join(' · '))
     action.onclick=async()=>{
@@ -1183,6 +1193,7 @@ function homeView(){
             alert.setAttribute('role','alert')
           }
         }
+        if(item.request&&storedId===item.visit.id&&!editing)openCorrespondence(item.request.topic)
         return
       }
       selectClient(item.client?.id||'')
@@ -1284,7 +1295,7 @@ const openVisit=(visit,task)=>historyAction(async()=>{
   if(current&&!storedId&&!confirm(t('Replace unsaved report?','替换未保存报告？')))return
   const r=await archiveRequest('/'+visit.id)
   installReport(await r.text(),r.headers.get('X-Review'),visit.id)
-  switchMode(false)
+  switchMode(reportPdf)
   el('projects').open=false
   goTop()
   if(task){
@@ -1498,7 +1509,7 @@ function portfolioView(root,client){
       add(body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
       add(doc.head,'style',el('deliveryStyle').textContent)
       body.className='delivery'
-      coverBand(body,'4.3',t('CLIENT REVIEW','客户复核'),d.name,
+      coverBand(body,'4.4',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
       const stats=add(body,'div',null,'stats')
@@ -1852,7 +1863,7 @@ el('projects').ontoggle=()=>{
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
 setInterval(async()=>{
-  if(document.hidden || document.querySelector('.governForm[open]') || projectLoading || !projectData.sites.some(s=>s.days||s.grant))return
+  if(document.hidden || document.querySelector('.governForm[open]') || projectLoading || (!projectData.reminders?.length&&!projectData.sites.some(s=>s.days||s.grant)))return
   const previous=projectData
   try{
     const next=await projectAPI()
@@ -1999,17 +2010,17 @@ async function refreshHistory(){
 el('archive').ontoggle=()=>{
   if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
 }
-function saveCurrent(){
-  if(!confirm(t('Save the full report including policy text in a local database on this computer?','将含政策正文的完整报告保存至本机数据库？')))return
-  el('archive').open=true
-  historyAction(async()=>{
+async function saveCurrent(resume=false){
+  if(!confirm(t('Save the full report including policy text in a local database on this computer?','将含政策正文的完整报告保存至本机数据库？')))return false
+  if(resume!==true)el('archive').open=true
+  await historyAction(async()=>{
     const report=current
     const r=await archiveRequest('',{method:'POST',headers:{'X-Review':signature,'Content-Type':'application/json'},body:rawReport})
     const {id}=await r.json()
     if(current===report){
       storedId=id
       render()
-      el('archive').scrollIntoView({block:'start'})
+      if(resume!==true)el('archive').scrollIntoView({block:'start'})
     }
     await refreshHistory()
     checked=[id]
@@ -2066,7 +2077,7 @@ function archiveView(){
       goTop()
     })
     add(row,'button',t('Delete','删除'),'remove').onclick=()=>historyAction(async()=>{
-      if(!confirm(t('Delete this report and its task notes? Linked retests will be detached.','永久删除此报告及其整改备注？其他任务对本报告的复测关联也将解除。')+' '+format(s)))return
+      if(!confirm(t('Delete this report, task notes, replies and files? Linked retests will be detached.','永久删除此报告、整改备注、回复和附件？其他任务对本报告的复测关联也将解除。')+' '+format(s)))return
       await archiveRequest('/'+s.id,{method:'DELETE'})
       if(current&&storedId!==s.id&&el('report').querySelector('.taskBar'))render()
       await projectsAction()
