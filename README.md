@@ -39,7 +39,7 @@ In the 5.0 development build, **Guide me** walks through the setup. Switch betwe
 
 Choose **Supplement policy** in a website report to add a policy URL or searchable PDF. Save a new analysis and keep the original visit. [How to check applicability](docs/guide.md#supplement-a-website-report) · [Website checks and limitations](benchmarks/validation46.md)
 
-Choose **Prepare PDF** to check findings, summarize client replies and review material verification and saved remediation progress. Confirm the preview before printing. [Client report guide](docs/guide.md#client-pdf-reports--客户-pdf-报告)
+Open **Client PDF** in step 4. Enter a reviewer, review the preview and confirm before printing. If you recorded client replies, choose what to share first. [Client report guide](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 
 Open **Client questions → Replies & materials** to record sent dates, reply summaries and redacted files. [Follow up locally](docs/guide.md#replies-and-materials)
 
@@ -94,7 +94,7 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 
 可在网站报告中选择 **补充政策**，预览政策网址或本地 PDF，沿用原访问证据重新分析。[如何核实适用范围](docs/guide.md#补充网站报告) · [实测结果与局限](benchmarks/validation46.md)
 
-选择 **准备 PDF 报告**。核对审计发现，填写脱敏的客户回复摘要，检查材料核实结果和已保存的整改进度，再确认导出。[客户报告说明](docs/guide.md#client-pdf-reports--客户-pdf-报告)
+点击第 4 步 **客户 PDF**，填写复核人，核对预览后确认导出。如已登记客户回复，先选择可以交付的内容。[客户报告说明](docs/guide.md#client-pdf-reports--客户-pdf-报告)
 
 打开 **客户核查清单 → 回复与材料**，可登记发送日期、追加回复、收集脱敏材料并在首页跟进。[操作说明](docs/guide.md#回复与材料)
 

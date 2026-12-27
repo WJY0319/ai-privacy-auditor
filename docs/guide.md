@@ -10,10 +10,10 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 
 ## Four steps
 
-1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. Use **Guide me** for client authorization or **Run demo** to practice offline.
+1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. Press Enter to start. If you have already entered a valid address with the default settings, **Guide me → Check one website** takes you to scope confirmation. You can still edit the address before any visit. Use **Guide me** for client authorization or **Run demo** to practice offline.
 2. **Check site**. Wait for the browser to load the page and read the policy. If access fails, check the address or request a copy. A document review alone provides no website observations.
 3. **Review findings**. Read the brief and follow the highlighted next step. Select the task count to see all tasks, or expand **View priority breakdown** to see the chart. Expand other cards for the observation, why it matters and what to ask. **Review first question** opens the recommended topic first. The copy button counts all checked questions. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
-4. **Prepare report**. Choose **Prepare PDF**, then **Full report** for the review team or **Executive summary** for decision makers. Enter the reviewer. For a quick check, you can enter a client name for this PDF or leave it blank. This does not create a client profile. Preview the selected version, check the cover and use the evidence and action list shortcuts when present. Approve this export. Returning to edit clears approval. Choose **Save as PDF** in the print window. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
+4. **Client PDF**. Select step 4 above the decision brief. Enter the reviewer or team. The report updates as you type. Choose **Full report** for evidence and the action list, or **Executive summary** for decision makers. The optional client name applies to this export only. For saved client follow-up or unsaved task edits, check what will be included and select **Preview report**. Review the report, tick the confirmation and choose **Print / Save PDF**. Any edit clears approval. Choose **Save as PDF** in the print window and check your destination folder. The app cannot tell whether you saved the file.
 
 Start with **Key issues**. The badge tells you whether to check first, gather evidence or make a routine check. It sets the order of work and does not establish a violation. Each card suggests a lead, records to request and a way to verify the outcome. Expand **Also check** for additional teams or checks. For an unknown provider, ask the site owner to match the address to a supplier and purpose. Revisit the page and check that the feature still works.
 
@@ -129,10 +129,10 @@ Each task retains its current state, note and one retest link. Edits require an 
 
 ## Client PDF reports / 客户 PDF 报告
 
-Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Select **Prepare PDF** in the decision brief or **Client report / PDF** in the client workspace. After confirmation, choose **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
+Open a website or PDF review, expand **Client details & PDF options**, and optionally enter a client, project, preparer and report reference. For archived client visits, **Use client and site names** fills only blank name fields. Select **Client PDF** in step 4 or **Client report / PDF** in the client workspace. After confirmation, choose **Save as PDF** in the browser. Use A4 and disable browser headers and footers. The original print view remains available.
 
 1. In **Replies & materials**, mark each received item as awaiting review, verified or needing more evidence. Older received items start as awaiting review. Save each update. An attachment alone never verifies a claim.
-2. Enter the reviewer or team name shown on the cover. Choose topics to include. Expand internal records for reference, then write a short, redacted client-facing summary in your own words. Leaving the summary blank shares only the selected topic, reply status and material counts. The original replies, file names, supporting files, remediation notes and individual assignees stay out of the report.
+2. Enter the reviewer or team name shown on the cover. If there are client follow-ups, choose topics to include. Expand internal records for reference, then write a short, redacted client-facing summary in your own words. Leaving the summary blank shares only the selected topic, reply status and material counts. The original replies, file names, supporting files, remediation notes and individual assignees stay out of the report.
 3. Preview the complete content, including any selected screenshots. Check scope, recipients, excerpts and progress. Only saved task changes count. Returning to edit clears approval. If the saved data changes before export, reopen the review. The portfolio opens in a separate local tab after confirmation.
 4. Confirmation is a manual check for this export only. It does not sign the PDF, store a permanent approval log or contact a client. Keep the approved file according to your retention policy. The general print view is separate from this workflow.
 
@@ -144,10 +144,10 @@ The separate client portfolio compares potential discrepancies only across eligi
 
 **Executive summary only** omits the evidence appendix and worksheet. A full report can include hostnames, cookie names, original excerpts, line numbers and PDF page references. Review the file before sharing. Optional fields stay in this tab for this report and are excluded from saved history, JSON and model requests. Neither export includes AI suggestions. No model, subscription or API key is required.
 
-在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。在决策摘要点击 **准备 PDF 报告**，也可从客户工作台打开 **客户综合报告 / PDF**。确认后在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
+在网站或 PDF 复核结果中展开 **客户信息与 PDF 设置**，可选填客户、项目、编制人或机构及报告编号。客户归档报告可点击 **填入客户和网站名称**，仅补全空白名称。点击第 4 步 **客户 PDF**，也可从客户工作台打开 **客户综合报告 / PDF**。确认后在浏览器选择「另存为 PDF」，建议用 A4 并关闭浏览器页眉页脚。原有打印视图仍可使用。
 
 1. 在 **回复与材料** 中，逐份登记“待核实”“已核实”或“需补充”，并保存跟进。旧记录中已收到的材料默认待核实。上传附件不会自动核实内容。
-2. 填写封面显示的复核人或团队。勾选交付主题，按需展开内部记录，用自己的话填写已脱敏的 **客户可见摘要**。留空时，该主题仅显示回复状态与材料分类数量。内部回复原文、材料名称、附件、整改备注及个人责任人不自动导出。
+2. 填写封面显示的复核人或团队。如有跟进记录，勾选交付主题，按需展开内部记录，用自己的话填写已脱敏的 **客户可见摘要**。留空时，该主题仅显示回复状态与材料分类数量。内部回复原文、材料名称、附件、整改备注及个人责任人不自动导出。
 3. 预览时核对客户、范围、引用、整改进度和可选截图。进度仅统计已保存的修改。返回编辑后需重新确认。若导出前数据发生变化，请重新打开复核窗口。客户综合报告经确认后在本机新标签页打开。
 4. 人工确认仅针对本次导出。系统不提供数字签名，不永久保存审批日志，也不会向客户发送报告。请按留存要求保管定稿。普通审计视图打印与客户交付复核分开。
 
@@ -268,10 +268,10 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 ### 四步操作
 
-1. **输入网站**。填写获授权的网址，也可以只输入域名，系统默认补上 HTTPS。客户项目可选 **带我操作**。首次体验可选 **运行内置示例**，无需访问真实网站。
+1. **输入网站**。填写获授权的网址，也可以只输入域名，系统默认补上 HTTPS。按回车即可开始。使用默认设置并填好有效网址后，选择 **带我操作 → 检查一个网站** 可直接核对范围，仍可修改网址，确认前不会访问网站。客户项目可选 **带我操作**。首次体验可选 **运行内置示例**，无需访问真实网站。
 2. **自动检查**。等待系统读取页面和政策。遇到访问限制时先核对地址，或请客户提供政策副本。单独复核文档无法判断网站实际行为。
 3. **核实发现**。先读摘要，按高亮的下一步操作。点击任务数量可查看全部任务，展开 **查看优先级分布** 可查看图表。点击 **查看首项核查问题**，清单会优先显示对应问题和建议负责人。复制按钮上的数字是全部已勾选的问题数。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
-4. **准备报告**。选择 **准备 PDF 报告**。给核查团队选 **完整报告**，给管理层选 **管理层摘要**。填写复核人。快速检查时可选填本次 PDF 的客户名称，不会创建客户档案。预览时先看封面，再按需跳到核查证据或整改清单。确认后在打印窗口选择 **另存为 PDF**。返回编辑后需要重新确认。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
+4. **客户 PDF**。在决策摘要上方点击第 4 步，填写复核人或团队，预览会同步更新。需要证据和整改清单时选 **完整报告**，只看重点时选 **管理层摘要**。客户名称可留空，仅用于本次导出。如果已登记客户跟进或有未保存的整改修改，先核对纳入范围，再点 **预览报告**。核对内容后勾选确认，点击 **打印 / 另存为 PDF**。修改后需要重新确认。在打印窗口选择 **另存为 PDF**，完成后到目标文件夹确认文件是否存在。应用无法判断是否实际保存。
 
 先看 **重点问题**。卡片上的「优先核实」「补充证据」「常规核对」表示核查顺序，不能据此判定违法。每张卡片都列出建议负责人、需要的材料和复核方法。展开 **还需核实** 可查看同一发现涉及的其他工作。例如，遇到未知服务商，先请网站负责人将外部地址与供应商和用途逐一对应，再次访问并确认相关功能正常。
 

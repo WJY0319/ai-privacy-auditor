@@ -48,7 +48,7 @@ function deliverySection(paper,rows,tasks,records,short){
 }
 
 // The preview and the print target share the same nodes. Discard approval on every edit.
-async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
+async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
   if(el('deliveryReview'))return
   el('clientPaper')?.remove()
   const dialog=add(document.body,'dialog',null,'transient')
@@ -59,7 +59,8 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   title.id='deliveryTitle'
   const close=add(top,'button',t('Cancel','取消'))
   const content=add(dialog,'div',null,'deliveryScroll')
-  if(!portfolio)auditSteps(add(content,'div'),4,!!current?.mode)
+  const steps=portfolio?null:add(content,'div')
+  if(steps)auditSteps(steps,4,!!current?.mode)
   const editor=add(content,'div',null,'deliveryEditor')
   const foot=add(dialog,'div',null,'deliveryControls')
   const status=add(foot,'small',t('Loading saved records…','正在读取已保存的记录…'))
@@ -77,6 +78,9 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   if(!dialog.open)return
   const fingerprint=d=>JSON.stringify({...d,generated:null})
   const initial=fingerprint(data)
+  // Replies need a separate selection step before their approved summaries can be previewed.
+  const live=!portfolio&&!data.topics.length&&!drafts
+  dialog.classList.toggle('liveReview',live)
   const formats=add(editor,'div',null,'reportFormats')
   formats.hidden=portfolio
   formats.setAttribute('role','group')
@@ -93,6 +97,9 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
     brief.setAttribute('aria-pressed',String(short))
     intro.textContent=short?t('For decision makers. Includes priorities and totals, without the evidence appendix or detailed replies.','适合管理层。保留核查重点和进度统计，省略证据附录与回复明细。'):
       t('For the review team. Check evidence, identifiers and any screenshots before sharing.','适合核查团队。交付前请检查证据、标识信息和截图。')
+    if(live)intro.textContent=short?
+      t('Priorities and progress only. The evidence appendix is omitted.','只保留核查重点和进度，不含证据附录。'):
+      t('Check evidence and personal details before sharing.','交付前请核对证据和个人信息，包括截图。')
     if(topicHint)topicHint.textContent=short?t('Select topics for the totals.','选择纳入统计的主题。'):
       t('Select topics and write a shareable summary. Internal replies, file names and attachments stay private.','选择需要交付的主题，按需填写可对外的摘要。内部回复、材料名称和附件不会自动加入。')
     for(const node of editor.querySelectorAll('.deliveryTopic details,.deliveryTopic label:has(textarea)'))node.hidden=short
@@ -126,7 +133,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   }
   const refs=new Map(groups.map(g=>[g.key,g.indices.map(followupId).join(', ')]))
   const entries=[]
-  if(!portfolio){
+  if(!portfolio&&!live){
     const n=Object.keys(data.tasks).length
     add(editor,'p',t('Findings and review tasks · ','发现与核查任务 · ')+tasks.length+t('   /   Saved task updates · ','   /   已登记整改 · ')+n)
   }
@@ -208,13 +215,27 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
       t('These edits apply to this export only. Nothing is sent automatically.','仅用于本次导出，系统不会自动发送。')
   }
   back.onclick=()=>{edit();name.focus({preventScroll:true})}
-  confirm.onchange=()=>{submit.disabled=!confirm.checked}
-  preview.onclick=()=>{
-    if(!name.value.trim())return
+  confirm.onchange=()=>{
+    submit.disabled=!confirm.checked||!name.value.trim()
+    if(live){
+      status.hidden=true
+      instructions.hidden=!confirm.checked
+    }
+  }
+  function updateStamp(){
+    const by=name.value.trim()
+    paper.querySelector('.reviewStamp').textContent=by?
+      t('Reviewed by · ','复核人 · ')+by+'   /   '+new Date().toLocaleDateString(document.documentElement.lang):
+      t('Reviewer required before export','导出前需填写复核人')
+  }
+  function renderPaper(){
+    paper?.remove()
+    jumps.replaceChildren()
     const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:short?'':e.summary?.value.trim()}))
     paper=build(data,rows,!!includeProfile?.checked,short,exportClient?.value.trim())
     instructions.hidden=portfolio
-    add(paper.querySelector('.coverBand'),'div',t('Reviewed by · ','复核人 · ')+name.value.trim()+'   /   '+new Date().toLocaleDateString(document.documentElement.lang),'reviewStamp')
+    add(paper.querySelector('.coverBand'),'div',null,'reviewStamp')
+    updateStamp()
     paper.classList.add('draftPaper')
     for(const link of paper.querySelectorAll('a'))link.inert=true
     content.append(paper)
@@ -231,6 +252,10 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
       }
       jumps.hidden=jumps.childElementCount<2
     }
+  }
+  preview.onclick=()=>{
+    if(!name.value.trim())return
+    renderPaper()
     title.textContent=portfolio?t('Review before sharing','交付前核对'):t('Review before saving','保存前核对报告')
     editor.hidden=preview.hidden=status.hidden=true
     back.hidden=approval.hidden=submit.hidden=false
@@ -241,10 +266,11 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
     title.focus({preventScroll:true})
   }
   submit.onclick=async()=>{
-    if(!confirm.checked||checking)return
+    if(!confirm.checked||!name.value.trim()||checking||!paper)return
     const w=portfolio?window.open('','_blank'):null
     if(portfolio&&!w){status.hidden=false;status.textContent=t('Allow a local report tab.','请允许打开本地报告标签页。');return}
     if(w)w.opener=null
+    editor.inert=true
     checking=close.disabled=back.disabled=confirm.disabled=submit.disabled=true
     try{
       const fresh=await load()
@@ -256,12 +282,54 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
       send(paper,w,fresh)
     }catch(e){
       w?.close()
+      if(live)instructions.hidden=true
       confirm.checked=false
       status.hidden=false
       status.textContent=e.message==='changed'?t('Records changed. Cancel and reopen to review the latest version.','记录已变更，请取消后重新打开，核对最新版本。'):
         t('Unable to verify the report. Reopen and retry.','暂时无法复核报告，请重新打开后重试。')
-    }finally{checking=close.disabled=back.disabled=confirm.disabled=false}
+    }finally{editor.inert=false;checking=close.disabled=back.disabled=confirm.disabled=false}
   }
-  edit()
-  name.focus()
+  if(live){
+    steps.remove()
+    editor.prepend(people)
+    title.textContent=t('Review client PDF','核对客户 PDF')
+    title.setAttribute('aria-current','step')
+    const marker=document.createElement('b')
+    marker.textContent='4'
+    marker.setAttribute('aria-label',t('Step 4 of 4','第 4 步，共 4 步'))
+    title.prepend(marker)
+    close.textContent=t('Back','返回发现')
+    close.setAttribute('aria-label',t('Back to findings','返回发现'))
+    preview.hidden=true
+    back.textContent=t('Edit details ↑','修改信息 ↑')
+    back.onclick=()=>{content.scrollTop=0;name.focus({preventScroll:true})}
+    content.onscroll=()=>{back.hidden=content.scrollTop<editor.offsetHeight}
+    back.hidden=true
+    foot.prepend(instructions)
+    instructions.setAttribute('role','status')
+    instructions.textContent=t('Choose Save as PDF in the print window. Turn off headers and footers.',
+      '在打印窗口选择「另存为 PDF」，关闭页眉和页脚。')
+    let approvalCleared=false
+    function invalidate(){
+      if(confirm.checked)approvalCleared=true
+      confirm.checked=false
+      submit.disabled=true
+      confirm.disabled=!name.value.trim()
+      instructions.hidden=true
+      status.hidden=!confirm.disabled&&!approvalCleared
+      status.textContent=confirm.disabled?t('Enter the reviewer or team above.','请先填写上方的复核人或团队。'):
+        t('Report changed. Review it again before confirming.','报告已修改，请重新核对后确认。')
+    }
+    function refresh(){
+      renderPaper()
+      invalidate()
+    }
+    name.oninput=()=>{updateStamp();invalidate()}
+    if(exportClient)exportClient.oninput=()=>{updateClient(paper,exportClient.value.trim());invalidate()}
+    if(includeProfile)includeProfile.onchange=refresh
+    full.onclick=()=>{if(short){chooseFormat(false);refresh()}}
+    brief.onclick=()=>{if(!short){chooseFormat(true);refresh()}}
+    refresh()
+  }else edit()
+  name.focus({preventScroll:true})
 }

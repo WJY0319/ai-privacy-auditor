@@ -55,7 +55,16 @@ function mountGuidedReview(){
       add(b,'strong',name)
       add(b,'small',hint)
     }
-    path('tryWeb',t('Check one website','检查一个网站'),t('Start here for a first review. All you need is an authorized address.','首次体验选这里。只需一个获授权的网址。'),()=>input('web'))
+    const reuse=!pdfMode&&!error&&el('url').value.trim()&&!el('multi').checked&&!el('capture').checked&&
+      !el('assisted').checked&&!el('policyUrl').value.trim()&&
+      !Array.from(el('form').querySelectorAll('fieldset input')).some(box=>box.checked!==box.defaultChecked)
+    path('tryWeb',t('Check one website','检查一个网站'),reuse?
+      t('Review the address you entered and confirm the scope.','核对已填写的网址和检查范围。'):
+      t('Start here for a first review. All you need is an authorized address.','首次体验选这里。只需一个获授权的网址。'),()=>{
+        input('web')
+        // Reuse the same local validation. Only walkRun may visit the site.
+        if(reuse)el('walkNext').click()
+      })
     path('tryClient',t('Client audit','客户审计'),t('Add a client or use a saved permission record.','登记新客户，或使用已有授权。'),clients)
     path('tryPdf',t('Policy review','政策复核'),t('Read a policy URL or a local PDF.','只读政策网页或本地 PDF。'),()=>input('notice'))
     const tour=add(actions,'a',t('Take a tour ↗','查看演示 ↗'))
@@ -323,7 +332,7 @@ function mountGuidedReview(){
     group.onchange()
     add(body,'p',file?t('Only share the report after checking its contents.','分享前请检查报告内容。'):
       t('The site and its providers can see your network address.','网站和资源提供方可见你的网络地址。')+(client?t(' The report is saved locally.','报告会自动保存在本机。'):''),'walkPrivacy')
-    button(actions,'walkBack',t('Back','上一步'),client?clients:()=>input(mode))
+    button(actions,'walkBack',mode==='web'?t('Edit address','修改网址'):t('Back','上一步'),client?clients:()=>input(mode))
     const go=button(actions,'walkRun',client?t('Check and save','检查并归档'):web?t('Start review','确认并开始审计'):t('Review policy','确认并复核政策'),async()=>{
       if(waiting||busy||choiceToken||batchActive)return
       const plan={url,file,source,regions:regions()}

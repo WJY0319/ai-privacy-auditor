@@ -273,7 +273,7 @@ function goTop() {
   // Keep long coverage warnings readable even if the action needs scrolling.
   const overflow=action.getBoundingClientRect().bottom+12-window.innerHeight
   if(overflow<=0)return
-  const stops=[brief.closest('main').getBoundingClientRect().top,el('title').getBoundingClientRect().top-10,brief.getBoundingClientRect().top-10]
+  const stops=[brief.closest('main').getBoundingClientRect().top,el('title').getBoundingClientRect().top-10,el('reviewSteps').getBoundingClientRect().top-8]
   const top=stops.find(y=>y>=overflow)??stops.at(-1)
   window.scrollTo(0,Math.max(0,top))
 }
@@ -3059,7 +3059,10 @@ function auditSteps(container,phase,documentOnly=false){
     const item=add(container,'span')
     item.setAttribute('role','listitem')
     if(i+1===phase)item.setAttribute('aria-current','step')
-    add(item,'b',i+1)
+    const passed=i+1<phase
+    if(passed)item.classList.add('passed')
+    const marker=add(item,'b',passed?'✓':i+1)
+    if(passed)marker.setAttribute('aria-label',t('Previous step','已进行的步骤'))
     item.append(name)
   })
 }
@@ -3121,7 +3124,7 @@ function workChecklist(d,tasks,card,openTask){
     const reviewed=reviewedExports.has(d)&&!unavailable&&(!key||records)&&
       reviewedExports.get(d)===JSON.stringify(records||{topics:[],tasks:{}})
     row(t('Client report','客户报告'),reviewed?t('Last export reviewed here','本次已复核导出稿'):t('Review before export','导出前复核'),reviewed,()=>el('clientPrint').click())
-    title.textContent=t('Work checklist','审计工作清单')+' · '+t(rows.filter(x=>x.done).length+' of '+rows.length+' steps complete','已完成 '+rows.filter(x=>x.done).length+' / '+rows.length+' 个步骤')
+    title.textContent=t('Work checklist','审计工作清单')+' · '+t(rows.filter(x=>x.done).length+' of '+rows.length+' items complete','已完成 '+rows.filter(x=>x.done).length+' / '+rows.length+' 项')
     if(d.demo)title.textContent=t('Example · ','示例 · ')+title.textContent
     add(body,'small',t('Work progress only. Missing records do not establish risk. Approval applies to one export.','仅反映工作进度。未登记不代表存在风险，交付确认仅对当次导出有效。'))
     for(const entry of rows){
@@ -3160,8 +3163,14 @@ function workChecklist(d,tasks,card,openTask){
       hint.textContent=t('Some evidence is missing. Check what was covered before deciding.','部分证据未取得，请先确认哪些内容还没检查。')
       guide(t('Check coverage','查看检查范围'),()=>{panel.open=true;focus('workChecklist')})
     }else if(reviewed){
-      hint.textContent=t('Check that the PDF was saved. If you cancelled printing, reopen the preview to try again.','请确认 PDF 已保存。若刚才取消了打印，可重新预览并导出。')
-      guide(t('Prepare PDF again','重新准备 PDF'),()=>el('clientPrint').click())
+      if(firstOpen){
+        hint.textContent=t('For your next follow-up, review '+followupId(firstOpen.i)+'.',
+          '还有事项需要跟进，建议先核对 '+followupId(firstOpen.i)+'。')
+        guide(t('Review open task','查看待办事项'),()=>openTask(firstOpen.i))
+      }else{
+        hint.textContent=t('Return to the workspace to continue with another review.','可返回工作台，继续其他审计。')
+        guide(t('Back to workspace','返回工作台'),()=>el('edit').click())
+      }
     }else if(records&&!pending&&tasks.length&&resolved===tasks.length&&full&&!missing){
       hint.textContent=t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
@@ -3357,7 +3366,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
     mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
     d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
-    t('Check what to ask. Nothing is sent.','先看要问什么，不会自动发送。'))
+    t('Review questions here. For a PDF, select step 4.','先核对要问客户的问题。准备 PDF 请点第 4 步。'))
   if(mode==='conflict'&&site.highlights.length){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
     first.id='checkFirst'
@@ -3542,6 +3551,17 @@ function clientReport(d,locationOf,actions,anchor){
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
+  function setClient(meta,value){
+    let cell=meta.querySelector('.exportName')
+    if(!value){cell?.remove();return}
+    if(!cell){
+      cell=add(meta,'div',null,'exportName')
+      meta.prepend(cell)
+      add(cell,'small',names.client)
+      add(cell,'div')
+    }
+    cell.lastElementChild.textContent=value
+  }
   function buildPaper(data,rows,includeProfile=false,summaryOnly=false,exportClient){
     const paper=document.createElement('div')
     paper.className='delivery'
@@ -3554,8 +3574,10 @@ function clientReport(d,locationOf,actions,anchor){
       add(paper,'p',t('Reanalysis of the original visit, not a retest. Confirmation covers policy applicability only.','本版基于原访问重新分析，未进行复测。人工核实仅涉及政策适用范围。'),'scopeNote')
     }
     const meta=add(paper,'div',null,'paperMeta')
+    setClient(meta,includeProfile?profile.name:exportClient)
     for(const [key,name] of Object.entries(names)){
-      const value=key==='client'?(includeProfile?profile.name:exportClient):fields[key]?.trim()
+      if(key==='client')continue
+      const value=fields[key]?.trim()
       if(value){
         const cell=add(meta,'div')
         add(cell,'small',name)
@@ -3590,6 +3612,7 @@ function clientReport(d,locationOf,actions,anchor){
     return paper
   }
   function printClient(){
+    el('printReturn')?.remove()
     const id=storedId
     reviewDelivery({
       groups:followupGroups(d,tasks),tasks,short:!!fields.short,reviewer:fields.author||'',
@@ -3597,19 +3620,38 @@ function clientReport(d,locationOf,actions,anchor){
       load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
       clientName:visit&&!fields.client?.trim()?profile.name:'',clientDraft:fields.client||'',
       build:buildPaper,
+      updateClient:(paper,value)=>setClient(paper.querySelector('.paperMeta'),value),
       send:(paper,_window,records)=>{
         reviewedExports.set(d,JSON.stringify(records))
         el('workChecklist')?.refresh()
         if(include)include.checked=false
         paper.id='clientPaper'
         document.body.append(paper)
-        window.addEventListener('afterprint',()=>paper.remove(),{once:true})
+        window.addEventListener('afterprint',()=>{
+          paper.remove()
+          if(current!==d||editing||!btn.isConnected)return
+          const notice=el('printReturn')||add(el('decision'),'div',null,'transient')
+          notice.id='printReturn'
+          notice.setAttribute('role','status')
+          notice.tabIndex=-1
+          notice.textContent=t('Check that the PDF is in your chosen folder. If you cancelled, choose Client PDF to try again.',
+            '请到所选文件夹确认 PDF 是否已保存。如果取消了打印，可点「客户 PDF」重试。')
+          el('reviewSteps').after(notice)
+          notice.focus({preventScroll:true})
+          el('reviewSteps').scrollIntoView({block:'start'})
+        },{once:true})
         window.print()
       }
     })
   }
-  const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Prepare PDF','准备 PDF 报告'))
+  const last=el('reviewSteps').lastElementChild
+  last.replaceChildren()
+  const btn=add(last,'button')
   btn.id='clientPrint'
+  btn.setAttribute('aria-haspopup','dialog')
+  btn.setAttribute('aria-label',t('Step 4 of 4 · Prepare client PDF','第 4 步，共 4 步 · 准备客户 PDF'))
+  add(btn,'b','4')
+  btn.append(t('Client PDF','客户 PDF'))
   workChecklist(d,tasks,el('decision'),openTask)
   const progress=add(el('decision'),'div',null,'reviewProgress transient')
   foot.after(progress)
@@ -3817,6 +3859,7 @@ function readingGuide(nav,entries,d,metrics,plan){
 }
 
 function render() {
+  el('printReturn')?.remove()
   archiveView()
   settings()
   el('web').setAttribute('aria-pressed',String(!pdfMode))
@@ -3849,7 +3892,7 @@ function render() {
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
     title:busy?(pdfMode?t('Reading the policy','正在读取政策'):noticeInProgress?t('Reviewing the policy','正在复核政策'):t('Checking the website','正在检查网站')):pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Review a website','检查网站隐私'),
-    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter an authorized address below or ','输入获授权的网址即可开始。也可以'),
+    intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter an authorized address to review findings and prepare a PDF, or ','输入获授权的网址，核对发现后即可准备 PDF。也可以'),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     assistLabel:t('Assisted visit · one public page in a visible browser','人工辅助 · 在可见浏览器中检查一个公开页面'),
     assistHint:t('Desktop only. No forms or automated verification. Some challenges require blocked requests. This replaces multi-page mode.','仅桌面环境，单页模式。不提交表单或自动验证。部分验证依赖被阻止的请求，可能无法完成。'),
