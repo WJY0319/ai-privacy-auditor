@@ -266,6 +266,16 @@ function revealLine(number) {
 function goTop() {
   window.scrollTo(0,0)
   el('title').focus({preventScroll:true})
+  const brief=el('decision')
+  const action=brief?.querySelector('.decisionFoot .nextPrimary')
+  if(!action||!action.getClientRects().length)return
+  // Start at a complete section, never halfway through the navigation.
+  // Keep long coverage warnings readable even if the action needs scrolling.
+  const overflow=action.getBoundingClientRect().bottom+12-window.innerHeight
+  if(overflow<=0)return
+  const stops=[brief.closest('main').getBoundingClientRect().top,el('title').getBoundingClientRect().top-10,brief.getBoundingClientRect().top-10]
+  const top=stops.find(y=>y>=overflow)??stops.at(-1)
+  window.scrollTo(0,Math.max(0,top))
 }
 let showingExample=false
 let choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
@@ -3078,6 +3088,7 @@ function workChecklist(d,tasks,card,openTask){
   }
   function promote(button){
     originalPrimary.classList.remove('nextPrimary')
+    if(originalPrimary.id==='clientQuestions')originalPrimary.textContent=t('Client questions','客户核查清单')
     if(originalPrimary.id==='checkFirst'||!tasks.length)originalPrimary.hidden=true
     button.classList.add('nextPrimary')
     originalPrimary.before(button)
@@ -3133,6 +3144,14 @@ function decisionCard(d,site,anchor,ranks,openTask){
     const brief=managementBrief(d,site,records||{})
     card.dataset.mode=brief.mode
     card.focusTitle=brief.heading
+    const launch=el('clientQuestions')
+    if(launch){
+      const lead=brief.highlights[0]
+      const check=lead&&!waiting?taskChecks(questions,lead[0])[0]:null
+      launch.dataset.question=check?.key||''
+      launch.textContent=check&&launch.classList.contains('nextPrimary')?
+        t('Review first question','查看首项核查问题'):t('Client questions','客户核查清单')
+    }
     headline.textContent=brief.heading
     advice.hidden=waiting
     advice.textContent=waiting?'':brief.advice
@@ -3242,7 +3261,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
     mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
     d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
-    t('Choose what to ask the client. Nothing is sent automatically.','勾选要向客户核实的问题，系统不会自动发送。'))
+    t('Check what to ask. Nothing is sent.','先看要问什么，不会自动发送。'))
   if(mode==='conflict'&&site.highlights.length){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
     first.id='checkFirst'

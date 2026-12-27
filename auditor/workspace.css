@@ -1005,3 +1005,26 @@ body:has(#projects[open]) :is(#entryPoints,#practice),
 #decision .investigationAdvice,.delivery .leadAction .investigationAdvice{font-weight:650;color:#075e51;line-height:1.5;margin:5px 0}
 #decision:is([data-mode=conflict],[data-mode=limited]) .investigationAdvice,
 .delivery .leadAction:is([data-mode=conflict],[data-mode=limited]) .investigationAdvice{color:#884511}
+
+#followup .questionLead{display:block;color:#075e51;font-weight:650;margin-bottom:4px}
+@media(max-width:680px){
+ main:has(#decision) header{margin:12px 0 8px}
+ main:has(#decision) #reviewSteps{margin-bottom:8px}
+ main:has(#decision) #reviewSteps span{flex-direction:row;justify-content:center;gap:4px}
+ #decision .decisionTop{gap:4px 8px}
+ #decision .decisionTop strong{letter-spacing:0}
+ #decision .decisionTop #clientPrint{padding:4px 0}
+ #decision .decisionFoot{gap:6px;padding:10px 12px;margin-top:10px}
+ #decision .nextHint{gap:0}
+ #followup .linkedQuestion{padding:10px}
+ #followup .requestItem{line-height:1.45}
+ #followup .requestIds{display:inline;margin-left:6px}
+}
+@media(max-width:520px){
+ #decision .decisionTop{display:grid;grid-template-columns:1fr auto;row-gap:0}
+ #decision .decisionTop #clientPrint{grid-area:1/2/3/3;justify-self:end}
+ #decision .decisionTop span{font-size:12px}
+ #decision .nextHint span{font-size:13px}
+ #followup .followupBody>p{margin:8px 0}
+ #followup .followupFoot small{display:block;line-height:1.4}
+}

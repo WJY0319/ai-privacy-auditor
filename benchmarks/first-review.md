@@ -2,6 +2,20 @@
 
 ## 2026-12-27 · Development build 5.0.0
 
+### Can a first-time reviewer act within 30 seconds?
+
+Run `python -m benchmarks.brief_review` with local Chrome and the test dependencies. Add `--output path/to/screens` for screenshots. Each run starts in a fresh workspace and enters a website through the standard form. The scanner uses a local fixture. The benchmark checks the initial viewport before a click can scroll the page. It also checks the question, task number, selection count and keyboard focus on return.
+
+In the simulated case, English and Chinese at 375 × 667 and 1280 × 720 showed the site, first priority, investigation recommendation and main button together. No manual scrolling was needed. One click exposed the supplier question and evidence request for A02. The on-screen decision text through the button contained 73 English words or 120 Chinese reading units (each Han character or alphanumeric sequence counts once). A complete read in 30 seconds would require about 146 words or 240 units per minute, before allowing time to decide and act. This is a reading budget. Browser timing cannot establish comprehension.
+
+**Facilitated check, still pending.** Give a first-time compliance lead the result without explaining the controls. Start the clock when the summary appears. Ask “What would you do first, who would you ask, and when would you investigate further? Show the next step.” Stop when the reviewer answers and opens the correct question. Record elapsed time, mistakes and requests for help. A pass requires all of the following within 30 seconds without prompting.
+
+- Identify the unknown provider as the first issue and ask the site owner for a supplier, address and purpose mapping.
+- Explain why the attempted connection alone cannot establish tracking. Investigate further if the records leave the finding unexplained.
+- Open A02 without sending anything. Keep the default selection unchanged.
+
+**中文试读**。首次使用者看到摘要后开始计时。只问「你会先做什么，找谁核实，什么情况下需要进一步调查？请演示下一步。」记录独立回答并打开对应问题所需的时间。验收时核对是否找对网站负责人、知道要索取地址与供应商及用途的对照表，并能区分连接尝试与实际追踪。若补证后仍有疑点，才建议深入调查。
+
 ### From a typed URL to a saved PDF
 
 Start with a loaded empty workspace. Enter `shop.example.com` using the ordinary website form. The test substitutes an offline browser fixture at the scanner boundary, checks the submitted URL and rejects the demo button route. It does not contact a public site. Confirm that the leading finding shows a contact attempt to metrics.example.org. The operator and purpose remain unknown. Ask for a mapping between external addresses, suppliers and business functions. Do not infer a violation.

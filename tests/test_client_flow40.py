@@ -335,10 +335,14 @@ class ClientFlow(unittest.TestCase):
         p.fill("#client-project", "Private project 927")
         p.click("#clientQuestions")
         self.assertEqual(p.locator(".requestItem input:checked").count(), 5)
+        self.assertEqual(p.input_value(".linkedQuestion input:focus"), "provider")
+        self.assertIn("Site owner", p.inner_text(".linkedQuestion .questionLead"))
+        self.assertIn("5", p.inner_text("#copyQuestions"))
         p.click(".pickQuestions")
         for selector in ("#previewQuestions", "#copyQuestions", "#downloadQuestions"):
             self.assertTrue(p.is_disabled(selector))
         p.check('.requestItem input[value="provider"]')
+        self.assertIn("1", p.inner_text("#copyQuestions"))
         p.click("#previewQuestions")
         draft = p.input_value("#clientDraft")
         for public in ("Simulated example", "A02", "Please provide"):
@@ -362,6 +366,8 @@ class ClientFlow(unittest.TestCase):
         p.click("#clientQuestions")
         self.assertTrue(p.eval_on_selector("#followup", "n=>n.scrollWidth<=n.clientWidth"))
         self.assertEqual(p.locator(".requestItem input:checked").count(), 1)
+        self.assertIn("网站负责人", p.inner_text(".linkedQuestion .questionLead"))
+        self.assertIn("1", p.inner_text("#copyQuestions"))
         p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
         p.click("#copyQuestions")
         p.wait_for_selector("#clientDraft")

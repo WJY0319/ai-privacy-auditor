@@ -138,7 +138,13 @@ function setupFollowup(d,tasks,openTask,summary){
   const shortcut=add(summary,'button',t('Client questions & remediation','客户核查清单与整改建议'),'requestShortcut')
   summary.querySelector('h2').after(shortcut)
   shortcut.setAttribute('aria-haspopup','dialog')
-  launch.onclick=shortcut.onclick=()=>{
+  launch.onclick=()=>openChecklist(launch.classList.contains('nextPrimary')?launch.dataset.question:null)
+  shortcut.onclick=()=>openChecklist()
+  launch.openQuestion=openChecklist
+  function openChecklist(key){
+    // Only reorder the on-screen list. Keep the draft, selections and task IDs intact.
+    const target=groups.find(g=>g.key===key)
+    const display=target?[target,...groups.filter(g=>g!==target)]:groups
     const dialog=add(report,'dialog',null,'followup transient')
     dialog.id='followup'
     dialog.setAttribute('aria-labelledby','followupTitle')
@@ -185,7 +191,7 @@ function setupFollowup(d,tasks,openTask,summary){
         }
         return
       }
-      add(content,'p',t('Select what to ask about. Repeated questions share report references. Check which items still apply before sharing.','勾选需要核查的事项。重复问题已合并，编号对应原报告。分享前请确认哪些事项仍需跟进。'))
+      add(content,'p',t('Only checked items go into the draft.','仅勾选的问题会加入文稿。编号对应报告中的任务。'))
       const controls=add(content,'div',null,'followupRow')
       const count=add(controls,'strong')
       const all=add(controls,'button',null,'pickQuestions')
@@ -214,13 +220,15 @@ function setupFollowup(d,tasks,openTask,summary){
       function update(){
         const selected=chosen()
         count.textContent=t(`${selected.length} of ${groups.length} selected`,`已选 ${selected.length} / ${groups.length} 项`)
+        copy.textContent=t(`Copy (${selected.length})`,`复制已选（${selected.length}）`)
         all.textContent=selected.length===groups.length?t('Clear all','清空选择'):t('Select all','全选')
         copy.disabled=save.disabled=preview.disabled=!selected.length
         text.value=clientRequestText(d,selected)
         status.textContent=t('Local only. No addresses, policy quotes, internal notes or action plans are included.','仅在本机生成。客户版不含网址、政策原文、内部备注和整改建议。')
       }
-      groups.forEach(g=>{
+      display.forEach(g=>{
         const label=add(list,'label',null,'requestItem')
+        if(g===target)label.classList.add('linkedQuestion')
         const check=add(label,'input')
         check.type='checkbox'
         check.checked=!excluded.has(g.key)
@@ -231,6 +239,7 @@ function setupFollowup(d,tasks,openTask,summary){
           update()
         }
         const block=add(label,'span')
+        if(g===target)add(block,'small',t('Suggested lead · ','建议负责人 · ')+g.owner,'questionLead')
         add(block,'strong',g.title)
         add(block,'small',g.indices.map(followupId).join(' · '),'requestIds')
         add(block,'span',g.question)
@@ -269,6 +278,12 @@ function setupFollowup(d,tasks,openTask,summary){
     internal.onclick=()=>view(true)
     view(false)
     dialog.showModal()
+    const linked=content.querySelector('.linkedQuestion')
+    if(linked){
+      linked.querySelector('input').focus({preventScroll:true})
+      const box=content.getBoundingClientRect(),item=linked.getBoundingClientRect()
+      content.scrollTop=Math.max(0,Math.min(item.top-box.top-6,item.bottom-box.bottom+8))
+    }
   }
 }
 
@@ -548,12 +563,7 @@ function trackQuestions(dialog,tabs,content,footer,groups,chosen,close){
 // These shortcuts use the same fixed questions as the client draft. They do not
 // change the selection, expose saved notes or send a request.
 function focusQuestion(key){
-  el('clientQuestions').click()
-  const input=Array.from(document.querySelectorAll('#followup .requestItem input')).find(x=>x.value===key)
-  if(!input)return
-  input.closest('label').classList.add('linkedQuestion')
-  input.focus({preventScroll:true})
-  input.scrollIntoView({block:'center'})
+  el('clientQuestions').openQuestion(key)
 }
 
 function priorityName(rank){
