@@ -863,7 +863,7 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 #decision .actionViews button{transition:none;border:0;background:transparent;color:#355268;font-size:14px;font-weight:600;padding:10px 5px;line-height:1.35;margin:0;box-shadow:none}
 #decision .actionViews button[aria-pressed=true]{background:#096658;color:white;box-shadow:0 1px 4px #17394a22}
 #decision .actionViews button:hover{text-decoration:underline}
-#decision .plainRank,#decision .resolvedFlag{display:inline-block;margin-left:9px;padding:2px 8px;font-size:12px;border-radius:5px;color:#126656;background:#dff3eb}
+#decision .plainRank{display:inline-block;margin-left:9px;padding:2px 8px;font-size:12px;border-radius:5px;color:#126656;background:#dff3eb}
 #decision .plainRank[data-rank="1"]{color:#943927;background:#ffebe6}
 #decision .plainRank[data-rank="2"]{color:#825114;background:#fff0d6}
 #decision .proofHint{display:grid;grid-template-columns:8em minmax(0,1fr);gap:14px;font-size:14px;line-height:1.55;margin:8px 0;color:#28445a}
@@ -932,3 +932,13 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 .previewJumps button{font-size:14px;padding:7px 12px;margin:0}
 #deliveryTitle:focus{outline:none}
 .draftPaper [tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+#decision .decisionMeaning{font-size:15px;line-height:1.6;color:#2b485e;margin:8px 0 0}
+#decision .decisionExtent{margin:7px 0}
+#recovery small{flex-basis:100%;font-size:14px;line-height:1.55;color:#314e63}
+#recovery button{min-height:42px;margin:0}
+#recovery #editAddress,#recovery #showAssisted{color:white;background:var(--accent)}
+.delivery .leadAction{break-inside:avoid}
+.delivery .leadAction strong{display:block;font-size:1.1em;margin-bottom:4px}
+.delivery .leadAction div{color:#27495a;font-weight:400;line-height:1.5}
+.draftPaper .leadAction{background:#eff6f6;border-left:3px solid var(--accent);padding:12px 14px;color:#116952}

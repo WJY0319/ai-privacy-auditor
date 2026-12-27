@@ -2,6 +2,9 @@
 
 ## 5.0.0 (unreleased)
 
+- Show a plain-language takeaway in the decision brief and client PDF. Refresh the first open finding and chart after a task is resolved. Keep original evidence and identifiers in the full appendix.
+- Keep advanced settings closed after a failed quick check. Offer address correction or a shortcut to assisted settings when relevant, without starting a second visit.
+
 - Add a client name directly to a single quick-review export, jump to supporting evidence and open tasks in preview, and reopen PDF preparation after cancelling print. [URL-to-PDF rehearsal](benchmarks/first-review.md#from-a-typed-url-to-a-saved-pdf)
 
 - Follow three setup steps before starting a review. Remove URL query strings and fragments with an explicit local action and check the address before visiting.

@@ -2655,16 +2655,38 @@ function reviewOrder(d,tasks){
 function plainTaskTitle(d,x){
   return taskRow(d,x.key)?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
 }
-function decisionHighlights(d,tasks){
+function decisionHighlights(d,tasks,records={}){
   const candidates=reviewOrder(d,tasks)
   const seen=new Set(), selected=[]
   for(const {i,x,group} of candidates){
-    if(seen.has(group))continue
+    if(records[x.key]?.state==='resolved'||seen.has(group))continue
     selected.push([i,x])
     seen.add(group)
     if(selected.length===3)break
   }
   return selected
+}
+// Only use structured evidence. Keep raw hosts and client notes out of the takeaway.
+function reviewTakeaway(d,decision,lead){
+  if(decision.caution)return decision.caution
+  if(!lead)return t('Check the policy date and the pages covered. An empty list cannot establish compliance.',
+    '请核对政策日期和检查范围。没有待办事项也不能证明网站合规。')
+  const row=taskRow(d,lead.key)
+  if(lead.key.endsWith('wording'))return t('The pages show different policy wording. Confirm which version applies to each page.',
+    '不同页面的政策表述有差异，请确认每个页面适用的版本。')
+  if(d.mode==='notice'||d.mode==='pdf')return t('Only the policy was reviewed. Ask the responsible team how the stated practices work in real use.',
+    '本次只读了政策，实际做法还需向负责人核实。')
+  if(lead.rank===1)return t('What the page did may differ from the policy. Check the same feature and consent choice before requesting a change.',
+    '页面行为与政策表述可能有差异。请先核对是否使用了相同功能、作出了相同的同意选择。')
+  if(row?.status==='服务未识别')return t('Ask the site owner to match the external address to a supplier and a website feature. A connection attempt alone does not prove tracking.',
+    '请网站负责人把外部地址与供应商、网站功能逐一对应。尝试连接不代表发生了追踪。')
+  if(row?.topic==='数据保留')return t('The policy describes retention. A visit cannot confirm whether data and backups are deleted on time.',
+    '政策提到了保存期限，但访问网页无法确认数据和备份是否按时删除。')
+  if(row?.cookies)return t('Cookies are small records stored in the browser. One visit cannot show what changes after accepting or refusing.',
+    'Cookie 是网站保存在浏览器里的信息。一次访问无法确认同意或拒绝后会有什么变化。')
+  if(row?.requests)return t('The page tried to contact an external address. Confirm what the service does and which policy wording covers it.',
+    '页面尝试连接外部地址。请核对相关服务的用途，以及政策如何说明这项用途。')
+  return t('Check the source and confirm the actual practice before deciding on changes.','请对照原文核实实际做法，再决定是否需要整改。')
 }
 function decisionPlan(d,site){
   const {tasks,pages}=site
@@ -2695,7 +2717,7 @@ function decisionPlan(d,site){
   }[mode]
   const extent=d.mode==='pdf'?t(`Policy PDF · ${d.policy.pages} pages · No website visit`,`政策 PDF · ${d.policy.pages} 页 · 未访问网站`):
     documents?t('Policy text only · No website activity observed','仅复核政策文字 · 未观测网站行为'):
-    d.pages?site.summary:t(`One visit · Contact attempted with ${d.services.hosts.length} external hosts · Cookies: ${d.cookies.length}`,`本次访问尝试连接 ${d.services.hosts.length} 个外部地址，观察到 ${d.cookies.length} 项 Cookie`)
+    d.pages?site.summary:t(`The page tried to reach ${d.services.hosts.length} external ${d.services.hosts.length===1?'address':'addresses'} · Cookies observed: ${d.cookies.length}`,`尝试连接的外部地址 ${d.services.hosts.length} 个 · 观察到 Cookie ${d.cookies.length} 项`)
   return {mode,heading,extent,caution,counts}
 }
 
@@ -2959,6 +2981,7 @@ function workChecklist(d,tasks,card,openTask){
       button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
     }
     const firstOpen=reviewOrder(d,tasks).find(({x})=>records?.tasks[x.key]?.state!=='resolved')
+    card.updateMeaning(firstOpen?.x)
     const total=card.querySelector('.reviewCount')
     total.textContent=unavailable?t('Saved progress unavailable','未能读取已保存的进度'):key&&!records?t('Loading progress…','正在读取进度…'):
       tasks.length?t((tasks.length-resolved)+(tasks.length-resolved===1?' open task':' open tasks'),(tasks.length-resolved)+' 项待核实'):t('No tasks generated','未生成核查任务')
@@ -3033,7 +3056,8 @@ function workChecklist(d,tasks,card,openTask){
 
 function decisionCard(d,site,anchor,ranks,openTask){
   const {tasks}=site
-  const {mode,heading,extent,caution,counts}=decisionPlan(d,site)
+  const decision=decisionPlan(d,site)
+  const {mode,heading,extent,caution}=decision
   const card=add(report,'section',null,'decision transient')
   el('reviewSteps').after(card)
   anchor(card,'decision',t('Decision brief','决策摘要'))
@@ -3045,7 +3069,8 @@ function decisionCard(d,site,anchor,ranks,openTask){
   const extentLine=add(card,'p',null,'decisionExtent')
   add(extentLine,'strong',null,'reviewCount')
   add(extentLine,'span',extent)
-  if(caution)add(card,'p',caution,'decisionCaution')
+  const takeaway=add(card,'p',reviewTakeaway(d,decision,site.highlights[0]?.[1]),caution?'decisionCaution':'decisionMeaning')
+  card.updateMeaning=lead=>{takeaway.textContent=reviewTakeaway(d,decision,lead)}
   supplementPanel(card,d)
   if(!d.supplement&&!d.demo&&d.mode!=='notice'&&d.mode!=='pdf'&&d.final_host&&(!d.policy.text||d.policy.truncated||d.comparison?.coverage==='short')){
     const gap=add(card,'div',null,'evidenceRecovery')
@@ -3059,29 +3084,45 @@ function decisionCard(d,site,anchor,ranks,openTask){
     else add(gap,'button',t('Review policy separately','单独复核政策')).onclick=()=>guidedReview.alternative(d.policy.error==='pdf_link'?'pdf':'notice')
   }
   const breakdown=add(card,'div',null,'priorityChart')
-  const total=counts.reduce((a,b)=>a+b,0)
-  const ring=add(breakdown,'div',null,'priorityRing')
-  ring.setAttribute('aria-hidden','true')
-  if(total){
-    ring.style.setProperty('--first',100*counts[0]/total+'%')
-    ring.style.setProperty('--second',100*(counts[0]+counts[1])/total+'%')
-  }else ring.classList.add('empty')
-  add(ring,'b',total)
-  add(ring,'small',t(total===1?'task':'tasks','项任务'))
-  const countsBox=add(breakdown,'div',null,'rankCounts')
-  ranks.forEach((name,i)=>{
-    const cell=add(countsBox,'div')
-    cell.dataset.rank=i+1
-    add(cell,'strong',counts[i])
-    add(cell,'span','P'+(i+1)+' · '+name)
-  })
+  function drawChart(counts){
+    breakdown.replaceChildren()
+    const total=counts.reduce((a,b)=>a+b,0)
+    const ring=add(breakdown,'div',null,'priorityRing')
+    ring.setAttribute('aria-hidden','true')
+    if(total){
+      ring.style.setProperty('--first',100*counts[0]/total+'%')
+      ring.style.setProperty('--second',100*(counts[0]+counts[1])/total+'%')
+    }else ring.classList.add('empty')
+    add(ring,'b',total)
+    add(ring,'small',t(total===1?'task':'tasks','项任务'))
+    const countsBox=add(breakdown,'div',null,'rankCounts')
+    ranks.forEach((name,i)=>{
+      const cell=add(countsBox,'div')
+      cell.dataset.rank=i+1
+      add(cell,'strong',counts[i])
+      add(cell,'span','P'+(i+1)+' · '+name)
+    })
+  }
   const questions=followupGroups(d,tasks)
   if(questions.length){
     const rows=add(card,'ol')
     actionViews(card,d,tasks,questions,rows,breakdown,openTask)
     card.append(rows)
     if(!tasks.length)add(rows,'li',t('Some pages were unavailable. Confirm the approved entry points with the client.','部分页面未能访问，请向客户确认获授权的入口。'))
-    for(const [i,x] of site.highlights){
+    let lastResolved
+    card.refreshPriorities=records=>{
+      const closed=new Set(tasks.filter(x=>records?.tasks[x.key]?.state==='resolved').map(x=>x.key))
+      const key=JSON.stringify([...closed])
+      if(key===lastResolved)return
+      lastResolved=key
+      const open=tasks.filter(x=>!closed.has(x.key))
+      drawChart([1,2,3].map(rank=>open.filter(x=>x.rank===rank).length))
+      if(!tasks.length)return
+      rows.replaceChildren()
+      if(!open.length)add(rows,'li',t('See Priorities for completed tasks and their evidence.','可在“整改顺序”中查看已解决的任务和相关证据。'))
+      for(const [i,x] of decisionHighlights(d,tasks,records?.tasks))drawHighlight(i,x)
+    }
+    function drawHighlight(i,x){
       const row=taskRow(d,x.key)
       const [owner,question]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),x.action]
       const item=add(rows,'li')
@@ -3092,9 +3133,6 @@ function decisionCard(d,site,anchor,ranks,openTask){
       add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
       const rank=add(desc,'span',priorityName(x.rank),'plainRank')
       rank.dataset.rank=x.rank
-      const done=add(desc,'span',t('Resolved','已解决'),'resolvedFlag')
-      done.dataset.index=i
-      done.hidden=true
       const explanation=first?desc:add(desc,'details',null,'findingDetails')
       if(!first)add(explanation,'summary',t('Why this matters and what to ask','查看原因与核查问题'))
       const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
@@ -3116,9 +3154,8 @@ function decisionCard(d,site,anchor,ranks,openTask){
     card.append(breakdown)
   }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
   const foot=add(card,'div',null,'decisionFoot')
-  const context=card.querySelector('.decisionCaution')||card.querySelector('.decisionExtent')
-  context.after(foot)
-  add(card,'small',t('Priorities at review time. They do not indicate violations or current task status.','按审计时的证据排序，不代表违法或当前整改进度。'))
+  takeaway.after(foot)
+  add(card,'small',t('Priority sets the order of review. Closing a task preserves the original evidence.','优先级只表示核查顺序。任务解决后仍保留原始证据。'))
   const hint=add(foot,'div',null,'nextHint')
   add(hint,'strong',t('Next step','下一步'))
   add(hint,'span',!tasks.length?t('Check source coverage before closing this review.','核对原文和覆盖范围后再结束审计。'):
@@ -3210,46 +3247,50 @@ function clientReport(d,locationOf,actions,anchor){
     partial:t('Incomplete text','正文不完整'),short:t('Short text · check source','正文较短 · 核对来源'),
     missing:t('No text available','无可用正文')})[d.comparison.coverage]||t('Check source manually','人工核对来源')
   const taskId=i=>'A'+String(i+1).padStart(2,'0')
-  const countText=(n,word)=>n+' '+word+(n===1?'':'s')
-  function executive(root,print){
+  function executive(root,print,records={}){
+    const highlights=print?decisionHighlights(d,tasks,records):site.highlights
     if(print){
       add(root,'h2',d.pages?t('Site review priorities','所选页面核查优先级'):t('Executive summary','管理层摘要'))
-      add(root,'p',d.mode==='notice'?t('Review tasks · ','文字核查任务 · ')+tasks.length:d.pages?site.summary:pdf?t(countText(d.policy.pages,'source page')+' · '+countText(tasks.length,'review task'),'原始文档 '+d.policy.pages+' 页 · '+tasks.length+' 项核查任务'):
-        t(countText(d.services.hosts.length,'cross-site host')+' · '+countText(d.cookies.length,'cookie')+' · '+countText(tasks.length,'review task'),
-          d.services.hosts.length+' 个跨站主机 · '+d.cookies.length+' 项 Cookie · '+tasks.length+' 项核查任务'))
+      const remaining=tasks.filter(x=>records[x.key]?.state!=='resolved')
+      const decision=decisionPlan(d,{...site,tasks:remaining,highlights})
+      const finished=tasks.length&&!remaining.length
+      add(root,'p',decision.extent,'reviewExtent')
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
-      const decision=decisionPlan(d,site)
-      add(root,'p',decision.heading+(decision.caution?' · '+decision.caution:''),'leadAction')
-      const distribution=add(root,'div',null,'riskReadout')
-      printBar(distribution,decision.counts,tasks.length)
-      const counts=add(distribution,'div',null,'rankCounts')
-      ranks.forEach((name,i)=>{
-        const cell=add(counts,'div')
-        add(cell,'strong',String(decision.counts[i]))
-        add(cell,'span','P'+(i+1)+' · '+name)
-      })
-      add(distribution,'p',legend,'rankLegend')
+      const lead=add(root,'div',null,'leadAction')
+      add(lead,'strong',finished?t('All recorded tasks are resolved','已登记任务均已解决'):decision.heading)
+      add(lead,'div',reviewTakeaway(d,decision,highlights[0]?.[1]))
+      if(remaining.length){
+        const distribution=add(root,'div',null,'riskReadout')
+        printBar(distribution,decision.counts,remaining.length)
+        const counts=add(distribution,'div',null,'rankCounts')
+        ranks.forEach((name,i)=>{
+          const cell=add(counts,'div')
+          add(cell,'strong',String(decision.counts[i]))
+          add(cell,'span','P'+(i+1)+' · '+name)
+        })
+        add(distribution,'p',t('Open tasks by review priority','按核查顺序列出未解决事项'),'rankLegend')
+      }
     }else{
       add(root,'h2',t('What to request and who to ask','向谁核实、索取什么材料'))
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
       add(root,'p',legend,'rankLegend')
     }
-    if(!tasks.length)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
-    else{
+    if(!tasks.length&&!print)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
+    if(highlights.length){
       if(print)add(root,'h3',t('First actions and suggested teams','建议先做与责任团队'))
-      for(const [i,x] of site.highlights){
+      for(const [i,x] of highlights){
         const line=add(root,'div',null,'firstTask')
         const promptRow=taskRow(d,x.key)
         let heading=x.title+' · '+x.reason
         if(promptRow?.status==='服务未识别') heading=plainTaskTitle(d,x)+' · '+t('Identify the operator','确认地址由谁运营')
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
-        add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+heading)
+        add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading))
         if(print){
           const [owner,question]=promptRow?reviewPrompt(promptRow):[t('Policy owner','政策负责人'),x.action]
           const reading=add(line,'p')
           add(reading,'span',owner+'   /   ','taskRole')
           reading.append(question)
-          if(i===site.highlights[0][0]){
+          if(i===highlights[0][0]){
             const first=followupGroups(d,tasks).find(g=>g.indices.includes(i))
             if(first)add(line,'p',t('Suggested evidence · ','建议核对材料 · ')+first.proof,'firstEvidence')
           }
@@ -3318,7 +3359,7 @@ function clientReport(d,locationOf,actions,anchor){
         add(cell,'div',value)
       }
     }
-    executive(paper,true)
+    executive(paper,true,data.tasks)
     deliverySection(paper,rows,tasks,data.tasks,summaryOnly)
     if(!summaryOnly){
       const appendix=add(paper,'div',null,'appendix')
@@ -3621,7 +3662,7 @@ function render() {
   status.textContent = t('Real visits expose your network address to the site and its resource providers.','真实访问会向目标站及其资源提供方暴露你的网络地址。')
   if (pdfMode) status.textContent=t('The JSON export contains the extracted text. Review it before sharing.','导出的 JSON 包含提取正文，分享前请先检查。')
   if (busy) status.textContent = t('Collecting evidence…','正在提取证据…')
-  if (error) status.textContent = accessMessage(error)||({
+  if (error) status.textContent = (!pdfMode&&accessMessage(error))||({
     invalid:t('Cannot read this PDF. Check the file format.','无法读取，请检查 PDF 文件格式。'),
     pages:t('Limit: 100 pages.','文件超过 100 页。'),
     encrypted:t('Encrypted PDFs are unsupported.','暂不支持加密 PDF。'),
@@ -3638,6 +3679,28 @@ function render() {
   recovery.replaceChildren()
   recovery.hidden=!error||busy||resultMode||pdfMode||error===429
   if(!recovery.hidden){
+    if(error!=='http_429'&&error!=='challenge'){
+      const correct=add(recovery,'button',t('Edit address','修改网址'))
+      correct.id='editAddress'
+      correct.onclick=()=>{
+        if(noticeInProgress)el('advanced').open=el('noticeMode').open=true
+        const field=el(noticeInProgress?'noticeUrl':'url')
+        field.focus()
+        field.select()
+        field.scrollIntoView({block:'center'})
+      }
+    }
+    if(error==='challenge'&&!noticeInProgress&&browserReady!==false){
+      const assist=add(recovery,'button',t('Show assisted review settings','查看人工辅助设置'))
+      assist.id='showAssisted'
+      assist.onclick=()=>{
+        el('advanced').open=true
+        el('assisted').focus()
+        el('accessModes').scrollIntoView({block:'center'})
+      }
+    }
+    add(recovery,'small',t('A policy review checks wording only. It cannot tell you which services the website contacts.',
+      '只复核政策可以查看文字内容，无法确认网站实际连接了哪些服务。'))
     add(recovery,'button',t('Use a policy URL','改用政策网址')).onclick=()=>guidedReview.alternative('notice')
     add(recovery,'button',t('Use a local PDF','改用本地 PDF')).onclick=()=>guidedReview.alternative('pdf')
   }
@@ -4102,10 +4165,7 @@ async function run(demo,revised=false,notice=false,guide=null) {
     if(!r.ok){
       const detail=(await r.json().catch(()=>({}))).detail
       error=(pdfMode&&r.status===422||accessMessage(detail))?detail:r.status
-      if(!guide&&!pdfMode&&!demo){
-        el('advanced').open=el('noticeMode').open=true
-        if(!notice&&data.policy_url)el('noticeUrl').value=data.policy_url
-      }
+      if(!guide&&!pdfMode&&!demo&&!notice&&data.policy_url&&!el('noticeUrl').value)el('noticeUrl').value=data.policy_url
     }
     else {
       if(data.capture){

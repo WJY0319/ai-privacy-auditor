@@ -577,7 +577,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       panel.hidden=id!==which
       el('view-'+id).setAttribute('aria-pressed',String(!panel.hidden))
     }
-    chart.hidden=which!=='focus'||!tasks.length
+    chart.hidden=which!=='focus'||!remaining.length
     if(which==='materials')drawMaterials()
     if(which==='plan')drawPlan()
   }
@@ -678,9 +678,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
   card.updateActions=(records,unavailable)=>{
     data=records
     failed=unavailable
-    highlights.querySelectorAll('[data-index]').forEach(node=>{
-      node.hidden=!resolved(Number(node.dataset.index))
-    })
+    card.refreshPriorities(records)
     show(briefViews.get(d)||'focus')
   }
 }

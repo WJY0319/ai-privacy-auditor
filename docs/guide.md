@@ -17,6 +17,10 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 
 In the decision brief, start with **Key issues**. For an unknown provider, use **What to request** to find the supplier list and the person to ask. Check **Replies & materials** before asking again. **Priorities** groups open tasks by review urgency. Use the same A-number to check the evidence, record progress and see how to retest. Resolved tasks are collapsed at the end.
 
+The decision brief and PDF summary prioritize open tasks. After saving a resolution, look under **Priorities** for closed tasks. The full PDF keeps original evidence under the same A-number. Closing every task does not establish compliance.
+
+If a quick check fails, use **Edit address** to correct the original URL. For a verification page, **Show assisted review settings** brings the option into view. It does not enable it or retry. Follow the site owner's instructions. If requests are limited, wait before trying again.
+
 The open task count and checklist steps measure different things. A step such as reading the policy may be complete while several findings still need answers. The next action uses local records. Check evidence gaps, review received materials and compare any linked retest before closing the relevant task. No recommendation starts another visit or approves a report automatically.
 
 The counts cover this version's recorded work only. They do not measure compliance. A short or missing policy remains a gap. A received document still needs verification. The home **To-do list** leads to saved follow-ups, client tasks and authorization reminders.
@@ -266,6 +270,10 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 4. **准备报告**。选择 **准备 PDF 报告**。给核查团队选 **完整报告**，给管理层选 **管理层摘要**。填写复核人。快速检查时可选填本次 PDF 的客户名称，不会创建客户档案。预览时先看封面，再按需跳到核查证据或整改清单。确认后在打印窗口选择 **另存为 PDF**。返回编辑后需要重新确认。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
 
 在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
+
+决策摘要和 PDF 首页优先展示尚未解决的事项。保存整改状态后，可在 **整改顺序** 中查看已解决的任务，完整 PDF 附录保留原编号和证据。全部任务已解决也不能证明网站合规。
+
+快速检查失败时，可选择 **修改网址** 返回原输入框。遇到验证页面时，**查看人工辅助设置** 只会定位到对应选项，不会自动开启或重试。请遵循网站负责人的授权要求。遇到限流时，请先暂停访问。
 
 “待核实”统计尚未解决的事项，“审计工作清单”统计已完成的步骤。例如，政策已经读取，仍可能有几项用途需要向客户确认。下一步建议依据本机记录生成。按提示补齐证据、查阅收到的材料，或对照复测结果。系统不会根据建议自动访问网站或批准交付。
 
