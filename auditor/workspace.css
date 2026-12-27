@@ -866,8 +866,14 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 #decision .plainRank{display:inline-block;margin-left:9px;padding:2px 8px;font-size:12px;border-radius:5px;color:#126656;background:#dff3eb}
 #decision .plainRank[data-rank="1"]{color:#943927;background:#ffebe6}
 #decision .plainRank[data-rank="2"]{color:#825114;background:#fff0d6}
-#decision .proofHint{display:grid;grid-template-columns:8em minmax(0,1fr);gap:14px;font-size:14px;line-height:1.55;margin:8px 0;color:#28445a}
-#decision .proofHint strong{font-size:14px;color:#315568}
+#decision .findingSummary{margin:10px 0 0}
+#decision .findingSummary dt:last-of-type{color:var(--muted)}
+#decision .handoff{display:grid;grid-template-columns:8em minmax(0,1fr);gap:7px 14px;font-size:14px;line-height:1.6;margin:7px 0;color:#28445a}
+#decision .handoff dt{font-weight:600;color:var(--muted)}
+#decision .handoff dd{margin:0;overflow-wrap:anywhere}
+#decision .handoff .leadTeam{font-weight:650;color:#075e51}
+#decision .handoff .verifyFix{border-left:3px solid #78bcac;padding-left:10px}
+#decision .resolutionNote{display:block;color:#43586a;line-height:1.6}
 #decision .actionRows{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 #decision .actionRows p{font-size:14px;margin:7px 0;color:#304b61}
 #decision .actionRows article{padding:14px 0;border-top:1px solid var(--line)}
@@ -885,7 +891,8 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 #decision .doneTasks{padding:12px 0;border-top:1px solid var(--line)}
 @media(max-width:680px){
  #decision li .decisionID{display:inline-block;margin-left:6px}
- #decision .proofHint{grid-template-columns:1fr;gap:3px}
+ #decision .handoff,#decision .findingSummary{grid-template-columns:minmax(0,1fr);gap:2px}
+ #decision .handoff dt,#decision .findingSummary dt{font-size:13px;margin-top:6px}
  #decision .actionViews button{font-size:13px;min-height:44px;padding:5px 2px}
  #decision .actionRows button{min-height:40px}
 }

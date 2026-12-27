@@ -23,27 +23,27 @@ function followupLibrary(){
       t('When does the statement excluding this activity apply? Are any features or user choices exceptions?','政策中关于不开展某项活动的说明在什么情况下适用？哪些功能或用户选择属于例外？'),
       t('The full clause, applicable exceptions and a redacted record of the same scenario.','完整条款、例外条件及相同场景的脱敏操作记录。'),privacy,
       t('Check that the same purpose and conditions apply. If a mismatch is confirmed, align the configuration and the approved notice.','先核对用途和条件。若确认不一致，请协调修正配置与政策表述。'),
-      t('Repeat the same choice and verify the clause and the resulting activity together.','在相同选择下复测，对照条款核实实际行为。')),
+      t('Repeat the same choice. Check that the observed behavior matches the applicable clause, including any exceptions.','在相同选择下复测，确认实际行为与适用条款及例外条件一致。')),
     provider:item(t('External service provider','外部服务商'),
       t('For each external address listed in the report, who operates it and which feature needs it?','请逐一说明报告中相关外部地址由谁运营、用于哪项网站功能。'),
       t('A list matching each address to a supplier, feature and business purpose.','外部地址、供应商、网站功能和业务用途的对照表。'),t('Site owner','网站负责人'),
       t('Trace the component that makes the request. Record its owner and remove it only if confirmed unnecessary.','查明哪个组件发起请求，补全负责人信息，确认无用途后再移除。'),
-      t('Repeat the visit. Match remaining addresses to the supplier list and verify the feature still works.','再次访问，核对剩余地址与供应商清单，并确认网站功能正常。')),
+      t('Revisit the page. Each remaining address should match a supplier and purpose on the supplier list, and the feature should still work.','再次访问页面。每个仍在使用的地址都应能对应到供应商和用途，相关功能也应正常运行。')),
     cookies:item(t('Cookie choices','Cookie 与用户选择'),
       t('Which cookies are essential, and which are set before a choice, after rejection or after acceptance?','哪些 Cookie 是必需的？选择前、拒绝后和同意后分别会写入哪些 Cookie？'),
       t('A table of names, purposes and lifetimes in all three states. Exclude cookie values.','三种状态下的名称、用途与有效期对照表，请勿提供 Cookie 值。'),web,
       t('If optional cookies start outside the approved conditions, correct their triggers and expiry settings.','如可选 Cookie 在约定条件之外写入，请调整启用条件及有效期。'),
-      t('Use a fresh browser session for each choice and compare the names and lifetimes.','分别用全新会话复测三种状态，核对名称和有效期。')),
+      t('Start fresh for each choice. Check that only the expected cookies appear before a choice, after rejection and after acceptance, with the agreed lifetimes.','每次使用无历史记录和 Cookie 的独立浏览环境。选择前、拒绝后和同意后出现的 Cookie 及其有效期都应与约定一致。')),
     tracking:item(t('Analytics and advertising','访问分析与广告'),
       t('Which actions, if any, are recorded for analytics or advertising, and when does recording begin?','哪些操作会被用于访问分析或广告？若有记录，从何时开始？'),
       t('A list of recorded actions and the settings that enable them. Omit visitor identifiers.','记录的操作清单和启用条件设置，请移除访客标识。'),web,
       t('Distinguish loading a tool from sending events. If events start too early, adjust when recording begins.','区分加载工具和发送行为记录。若确认记录过早，请调整启用条件。'),
-      t('Repeat the same action before a choice, after rejection and after acceptance. Compare what is sent.','在选择前、拒绝后和同意后重复同一操作，对比发送内容。')),
+      t('Repeat the action before a choice, after rejection and after acceptance. Check that activity is sent only under the agreed conditions.','在选择前、拒绝后和同意后重复同一操作，确认只在约定条件下发送行为记录。')),
     retention:item(t('Retention and deletion','保存期限与删除'),
       t('For each data type, when does the retention period start and when are backups deleted?','各类数据的保存期限从何时起算？备份何时删除？'),
       t('The retention schedule and one redacted example of a completed deletion, including backup expiry.','保存期限表和一份已完成删除的脱敏记录，含备份到期情况。'),data,
       t('Resolve gaps between the approved schedule, deletion jobs and backup settings.','核对批准的期限表、删除任务与备份设置，修正已确认的差异。'),
-      t('Follow one test record through a full deletion cycle. Browser evidence alone cannot verify this.','跟踪一条测试记录的完整删除周期。仅靠浏览器无法验证。')),
+      t('Check that a test record and its backups were deleted on schedule. Use deletion records, not the browser alone.','核对删除记录，确认一条测试数据及其备份均按各自期限删除。仅靠浏览器无法验证。')),
     recipients:item(t('Recipients and sharing','接收方与共享'),
       t('Which organizations receive which data fields, and for what purpose?','哪些机构接收哪些数据字段？分别用于什么目的？'),
       t('A recipient and field list with the relevant agreement excerpts.','接收方与字段清单、相关协议摘录。'),privacy,
@@ -99,6 +99,14 @@ function followupGroups(d,tasks){
   const result=[...groups.values()]
   if(d.pages?.some(page=>!page.report))result.unshift({key:'access',...library.access,indices:[]})
   return result
+}
+
+// A group may have been created by an earlier task. Order by this task's
+// evidence needs, independently of the order of the client questionnaire.
+function taskChecks(groups,index){
+  const order=['source','conflict','provider']
+  const weight=g=>order.includes(g.key)?order.indexOf(g.key):order.length
+  return groups.filter(g=>g.indices.includes(index)).sort((a,b)=>weight(a)-weight(b))
 }
 
 const followupSelections=new WeakMap()
@@ -639,7 +647,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
     for(const {x,i} of ordered)(resolved(i)?closed:buckets[x.rank]).push(i)
     function task(parent,i){
       const x=tasks[i]
-      const group=groups.find(g=>g.indices.includes(i))
+      const checks=taskChecks(groups,i)
       const row=add(parent,'article',null,'priorityTask')
       row.dataset.task=x.key
       const head=add(row,'div',null,'actionTitle')
@@ -648,11 +656,15 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       if(state)add(head,'small',resolved(i)?t('Resolved','已解决'):state.state==='active'?t('In progress','处理中'):t('Pending','待处理'),'actionState')
       const source=taskRow(d,x.key)
       add(row,'p',source?findingSummary(source)[0]:x.reason)
-      if(!resolved(i)){
-        add(row,'p',(group?group.owner+' · ':'')+(group?.fix||x.action),'actionFix')
-        if(group){
+      if(resolved(i)){
+        add(row,'small',state.retest?t('Retest linked. Check the result in the task.','已关联复测记录，请在任务中核对结果。'):
+          t('Marked resolved without a linked retest. Check the supporting records.','已标记解决，未关联复测记录。请核对处理依据。'),'resolutionNote')
+      }else{
+        if(!checks.length)add(row,'p',x.action,'actionFix')
+        for(const group of checks){
+          add(row,'p',group.owner+' · '+group.fix,'actionFix')
           const detail=add(row,'details')
-          add(detail,'summary',t('How to check the fix','如何复测'))
+          add(detail,'summary',t('How to check the fix','如何复测')+(checks.length>1?' · '+group.title:''))
           add(detail,'p',group.retest)
         }
       }

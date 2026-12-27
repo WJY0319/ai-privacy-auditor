@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Show suggested owners, evidence to request and verification steps directly on finding cards. Keep additional checks available for the same task and distinguish resolved tasks with and without a linked retest.
+
 - Give each review stage one prominent action. Keep workspace shortcuts in one place, show progress during checks and open the task list from the count in the brief. Expand the priority chart on demand.
 
 - Show a plain-language takeaway in the decision brief and client PDF. Refresh the first open finding and chart after a task is resolved. Keep original evidence and identifiers in the full appendix.

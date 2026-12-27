@@ -198,7 +198,7 @@ class Interface(unittest.TestCase):
                     page.locator('#jump a[href="#findings"][aria-current=location]').wait_for()
                     finding=page.locator('.finding').first
                     self.assertEqual(page.locator('#decision li:first-child .findingSummary dt').all_text_contents(),
-                                     ['What we found','Why it matters','Next step'])
+                                     ['What we found','Why check'])
                     self.assertEqual(finding.locator('.findingSummary dd').count(),3)
                     self.assertFalse(finding.locator('.extra').is_visible())
                     self.assertFalse(page.locator('#technicalBody').is_visible())

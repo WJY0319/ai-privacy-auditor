@@ -15,7 +15,9 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 3. **Review findings**. Read the brief and follow the highlighted next step. Select the task count to see all tasks, or expand **View priority breakdown** to see the chart. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
 4. **Prepare report**. Choose **Prepare PDF**, then **Full report** for the review team or **Executive summary** for decision makers. Enter the reviewer. For a quick check, you can enter a client name for this PDF or leave it blank. This does not create a client profile. Preview the selected version, check the cover and use the evidence and action list shortcuts when present. Approve this export. Returning to edit clears approval. Choose **Save as PDF** in the print window. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
 
-In the decision brief, start with **Key issues**. For an unknown provider, use **What to request** to find the supplier list and the person to ask. Check **Replies & materials** before asking again. **Priorities** groups open tasks by review urgency. Use the same A-number to check the evidence, record progress and see how to retest. Resolved tasks are collapsed at the end.
+Start with **Key issues**. The badge tells you whether to check first, gather evidence or make a routine check. It sets the order of work and does not establish a violation. Each card suggests a lead, records to request and a way to verify the outcome. Expand **Also check** for additional teams or checks. For an unknown provider, ask the site owner to match the address to a supplier and purpose. Revisit the page and check that the feature still works.
+
+Check **Replies & materials** before requesting more. In **Priorities**, use the same A-number to open the task and record the actual owner. Expand **Resolved** to see whether a retest is linked. Review its result before accepting the fix.
 
 The decision brief and PDF summary prioritize open tasks. After saving a resolution, look under **Priorities** for closed tasks. The full PDF keeps original evidence under the same A-number. Closing every task does not establish compliance.
 
@@ -269,7 +271,9 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 3. **核实发现**。先读摘要，按高亮的下一步操作。点击任务数量可查看全部任务，展开 **查看优先级分布** 可查看图表。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
 4. **准备报告**。选择 **准备 PDF 报告**。给核查团队选 **完整报告**，给管理层选 **管理层摘要**。填写复核人。快速检查时可选填本次 PDF 的客户名称，不会创建客户档案。预览时先看封面，再按需跳到核查证据或整改清单。确认后在打印窗口选择 **另存为 PDF**。返回编辑后需要重新确认。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
 
-在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
+先看 **重点问题**。卡片上的「优先核实」「补充证据」「常规核对」表示核查顺序，不能据此判定违法。每张卡片都列出建议负责人、需要的材料和复核方法。展开 **还需核实** 可查看同一发现涉及的其他工作。例如，遇到未知服务商，先请网站负责人将外部地址与供应商和用途逐一对应，再次访问并确认相关功能正常。
+
+索取材料前先查看 **回复与材料**。在 **整改顺序** 中按相同的 A 编号打开任务，登记实际负责人。展开 **已解决** 可查看是否关联了复测记录。验收前仍需核对记录中的实际结果。
 
 决策摘要和 PDF 首页优先展示尚未解决的事项。保存整改状态后，可在 **整改顺序** 中查看已解决的任务，完整 PDF 附录保留原编号和证据。全部任务已解决也不能证明网站合规。
 

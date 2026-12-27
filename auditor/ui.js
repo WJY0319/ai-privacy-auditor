@@ -3143,7 +3143,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     }
     function drawHighlight(i,x){
       const row=taskRow(d,x.key)
-      const [owner,question]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),x.action]
+      const checks=taskChecks(questions,i)
       const item=add(rows,'li')
       const desc=add(item,'div')
       const title=plainTaskTitle(d,x)
@@ -3153,22 +3153,33 @@ function decisionCard(d,site,anchor,ranks,openTask){
       const rank=add(desc,'span',priorityName(x.rank),'plainRank')
       rank.dataset.rank=x.rank
       const explanation=first?desc:add(desc,'details',null,'findingDetails')
-      if(!first)add(explanation,'summary',t('Why this matters and what to ask','查看原因与核查问题'))
+      if(!first)add(explanation,'summary',t('See why, who to ask and how to verify','查看原因、建议负责人和复核方法'))
       const impact=x.key.endsWith('coverage')?t('Missing sections may contain relevant terms.','缺失的部分可能包含关键条款。'):
           x.key.endsWith('wording')?t('Different pages may apply different terms.','不同页面可能适用不同条款。'):
-          t('A clause may only apply to certain data or features.','这项条款可能只适用于特定数据或功能。')
-      showSummary(explanation,row?findingSummary(row):[x.reason,impact,owner+' · '+question])
+          t('The wording alone cannot confirm what happens in practice. ','仅凭政策表述，无法确认实际执行情况。')+x.action
+      const policyFact=x.key.endsWith('wording')?t('This page and the main page show different policy text.','本页与主页面的政策文字不同。'):x.reason
+      const [fact,reason]=row?findingSummary(row):[policyFact,impact]
+      const facts=add(explanation,'dl',null,'findingSummary')
+      add(facts,'dt',t('What we found','发现了什么'))
+      add(facts,'dd',fact)
+      add(facts,'dt',t('Why check','为什么要核实'))
+      add(facts,'dd',reason)
+      for(const [index,group] of checks.entries()){
+        const section=index?add(explanation,'details',null,'findingDetails'):explanation
+        if(index)add(section,'summary',t('Also check · ','还需核实 · ')+group.title)
+        const handoff=add(section,'dl',null,'handoff')
+        add(handoff,'dt',t('Suggested lead','建议负责人'))
+        add(handoff,'dd',group.owner,'leadTeam')
+        add(handoff,'dt',t('Ask for','需要的材料'))
+        add(handoff,'dd',group.proof,'proofHint')
+        add(handoff,'dt',t('How to verify','如何确认解决'))
+        add(handoff,'dd',group.retest,'verifyFix')
+        const ask=add(section,'button',t('View client question','查看客户问题'),'askFinding')
+        ask.onclick=()=>focusQuestion(group.key)
+      }
       const jump=add(item,'button',t('Evidence ↗','查看依据 ↗'))
       jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
       jump.onclick=()=>openTask(i)
-      const related=questions.filter(group=>group.indices.includes(i))
-      if(related.length){
-        const proof=add(explanation,'div',null,'proofHint')
-        add(proof,'strong',t('What to request','建议索取'))
-        add(proof,'div',related[0].proof)
-        const ask=add(explanation,'button',t('View client question','查看客户问题'),'askFinding')
-        ask.onclick=()=>focusQuestion(related[0].key)
-      }
     }
     card.append(chartPanel)
   }else chartPanel.remove()
