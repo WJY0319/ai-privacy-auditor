@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Give each review stage one prominent action. Keep workspace shortcuts in one place, show progress during checks and open the task list from the count in the brief. Expand the priority chart on demand.
+
 - Show a plain-language takeaway in the decision brief and client PDF. Refresh the first open finding and chart after a task is resolved. Keep original evidence and identifiers in the full appendix.
 - Keep advanced settings closed after a failed quick check. Offer address correction or a shortcut to assisted settings when relevant, without starting a second visit.
 

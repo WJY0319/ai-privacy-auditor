@@ -25,7 +25,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media print{
- aside,#welcome,#entryPoints,.toolbar,.controls,.trace,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ aside,#welcome,#practice,#entryPoints,.toolbar,.controls,.trace,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
  .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
@@ -228,11 +228,11 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <label><input type="checkbox" checked value="CN"><span id="CN"></span></label></fieldset>
 <button type="button" id="revision"></button></details></form>
 <div id="auditProgress" hidden></div><p id="status" role="status"></p><div id="recovery" hidden></div>
+<div id="practice"><span id="practiceHint"></span><button id="demo" type="button"></button></div>
 <div id="entryPoints">
 <button id="tryProject" type="button" aria-controls="projects"></button>
 <button id="tryTasks" type="button" aria-controls="dailyWork"></button>
 <button id="tryHistory" type="button" aria-controls="archive"></button>
-<button id="demo" type="button"></button>
 </div>
 
 <div id="dailyWork" hidden></div>

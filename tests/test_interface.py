@@ -180,7 +180,7 @@ class Interface(unittest.TestCase):
                             page.request.delete(page.url+'history/'+entry['id'],headers={'X-History':'1'})
 
                     page.reload()
-                    self.assertEqual(page.locator('#entryPoints button svg[aria-hidden=true]').count(), 4)
+                    self.assertEqual(page.locator('#entryPoints button svg[aria-hidden=true], #demo svg[aria-hidden=true]').count(), 4)
                     page.wait_for_function("document.getElementById('connection').textContent.includes('Start Ollama and retry.')")
                     if os.environ.get('AUDITOR_CAPTURE') == '1':
                         page.screenshot(path='docs/start.png')
@@ -246,7 +246,9 @@ class Interface(unittest.TestCase):
                     self.assertEqual(page.locator('#brief article').count(), 4)
                     self.assertEqual(page.locator('#reviewAll').count(), 0)
                     self.assertEqual(page.locator('.rankCounts strong').all_text_contents(), ['0', '4', '1'])
+                    page.click('#decision .chartPanel summary')
                     self.assertEqual(page.inner_text('.priorityRing b'), '5')
+                    page.click('#decision .chartPanel summary')
                     self.assertEqual(page.locator('.priorityRing').evaluate(
                         "e=>['--first','--second'].map(k=>e.style.getPropertyValue(k))"), ['0%', '80%'])
                     self.assertEqual(page.evaluate('''() => {

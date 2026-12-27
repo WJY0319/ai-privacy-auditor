@@ -2274,8 +2274,21 @@ function auditScope(){
 }
 el('form').addEventListener('input',auditScope)
 el('form').addEventListener('change',auditScope)
+// Keep one set of workspace shortcuts across desktop and narrow layouts.
+const wideHome=matchMedia('(min-width: 851px)')
+function positionShortcuts(){
+  const shortcuts=el('entryPoints')
+  const focused=shortcuts.contains(document.activeElement)?document.activeElement:null
+  if(wideHome.matches)el('dashboardNav').parentElement.before(shortcuts)
+  else el('dailyWork').before(shortcuts)
+  if(focused)focused.focus({preventScroll:true})
+}
+wideHome.addEventListener('change',positionShortcuts)
+positionShortcuts()
 function onboarding(hidden){
   el('entryPoints').hidden=hidden
+  el('practice').hidden=hidden||pdfMode||!!choiceToken||browserReady===false
+  el('practiceHint').textContent=t('Want to practice first?','想先熟悉流程？')
   el('demo').disabled=hidden||!!choiceToken||browserReady===false
 
   el('helpStart').hidden=hidden
@@ -3024,7 +3037,7 @@ function workChecklist(d,tasks,card,openTask){
   }
   function promote(button){
     originalPrimary.classList.remove('nextPrimary')
-    if(originalPrimary.id==='checkFirst')originalPrimary.hidden=true
+    if(originalPrimary.id==='checkFirst'||!tasks.length)originalPrimary.hidden=true
     button.classList.add('nextPrimary')
     originalPrimary.before(button)
   }
@@ -3067,7 +3080,11 @@ function decisionCard(d,site,anchor,ranks,openTask){
   add(top,'span',(d.demo?t('Simulated · ','模拟数据 · '):'')+new Date(d.started_utc).toLocaleDateString(document.documentElement.lang))
   add(card,'h2',heading)
   const extentLine=add(card,'p',null,'decisionExtent')
-  add(extentLine,'strong',null,'reviewCount')
+  const count=add(extentLine,tasks.length?'button':'strong',null,'reviewCount')
+  if(tasks.length){
+    count.setAttribute('aria-controls','taskList')
+    count.title=t('View all review tasks','查看全部核查任务')
+  }
   add(extentLine,'span',extent)
   const takeaway=add(card,'p',reviewTakeaway(d,decision,site.highlights[0]?.[1]),caution?'decisionCaution':'decisionMeaning')
   card.updateMeaning=lead=>{takeaway.textContent=reviewTakeaway(d,decision,lead)}
@@ -3083,7 +3100,9 @@ function decisionCard(d,site,anchor,ranks,openTask){
     }
     else add(gap,'button',t('Review policy separately','单独复核政策')).onclick=()=>guidedReview.alternative(d.policy.error==='pdf_link'?'pdf':'notice')
   }
-  const breakdown=add(card,'div',null,'priorityChart')
+  const chartPanel=add(card,'details',null,'chartPanel')
+  add(chartPanel,'summary',t('View priority breakdown','查看优先级分布'))
+  const breakdown=add(chartPanel,'div',null,'priorityChart')
   function drawChart(counts){
     breakdown.replaceChildren()
     const total=counts.reduce((a,b)=>a+b,0)
@@ -3106,7 +3125,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
   const questions=followupGroups(d,tasks)
   if(questions.length){
     const rows=add(card,'ol')
-    actionViews(card,d,tasks,questions,rows,breakdown,openTask)
+    actionViews(card,d,tasks,questions,rows,chartPanel,openTask)
     card.append(rows)
     if(!tasks.length)add(rows,'li',t('Some pages were unavailable. Confirm the approved entry points with the client.','部分页面未能访问，请向客户确认获授权的入口。'))
     let lastResolved
@@ -3151,8 +3170,8 @@ function decisionCard(d,site,anchor,ranks,openTask){
         ask.onclick=()=>focusQuestion(related[0].key)
       }
     }
-    card.append(breakdown)
-  }else add(card,'p',t('Confirm the official policy and the review scope. An empty task list cannot establish compliance.','请核对官方政策和审计范围。任务清单为空无法证明合规。'))
+    card.append(chartPanel)
+  }else chartPanel.remove()
   const foot=add(card,'div',null,'decisionFoot')
   takeaway.after(foot)
   add(card,'small',t('Priority sets the order of review. Closing a task preserves the original evidence.','优先级只表示核查顺序。任务解决后仍保留原始证据。'))
@@ -3162,14 +3181,14 @@ function decisionCard(d,site,anchor,ranks,openTask){
     mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
     mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
     d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
-    t('Select questions for the client and check which records to request.','打开客户核查清单，勾选需要确认的问题和材料。'))
+    t('Choose what to ask the client. Nothing is sent automatically.','勾选要向客户核实的问题，系统不会自动发送。'))
   if(mode==='conflict'&&site.highlights.length){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
     first.id='checkFirst'
     first.className='nextPrimary'
     first.onclick=()=>openTask(site.highlights[0][0])
   }
-  const more=add(foot,'button',tasks.length?t(`All review tasks (${tasks.length})`,`全部核查任务（${tasks.length}）`):t('Review sources','核对来源'))
+  const more=tasks.length?count:add(foot,'button',t('Review sources','核对来源'))
   more.onclick=()=>{
     if(!tasks.length)showTechnical(true)
     const target=tasks.length?report.querySelector('.executive details'):el('quotes')
@@ -3336,6 +3355,10 @@ function clientReport(d,locationOf,actions,anchor){
   decisionCard(d,site,anchor,ranks,openTask)
   setupFollowup(d,tasks,openTask,summary)
   const foot=el('decision').querySelector('.decisionFoot')
+  if(!foot.querySelector('button')){
+    const review=add(foot,'button',t('Review tasks','查看核查任务'))
+    review.onclick=()=>el('decision').querySelector('.reviewCount').click()
+  }
   const primary=foot.querySelector('.nextPrimary')||el('clientQuestions')||foot.querySelector('button')
   primary.classList.add('nextPrimary')
   foot.querySelector('.nextHint').after(primary)
@@ -3602,6 +3625,7 @@ function render() {
   feedbackPanel(!!resultMode)
   onboarding(busy || !!resultMode)
   el('form').hidden = !!resultMode
+  document.body.classList.toggle('reviewBusy',busy)
   auditSteps(el('reviewSteps'),busy?2:resultMode?3:1,resultMode?!!current.mode:pdfMode||busy&&noticeInProgress)
 
   el('sideTitle').hidden = !resultMode
@@ -3621,7 +3645,7 @@ function render() {
     feedback:t('Report a problem on GitHub · Remove private data first ↗','在 GitHub 反馈问题 · 请先移除个人信息 ↗'),
     fileLabel:t('Choose a trusted PDF','选择可信的 PDF 政策文件'),
     fileHint:t('Text PDFs only · 10 MiB · 100 pages · No OCR. Processed in memory on this device.','仅限文字型 PDF，最多 10 MiB、100 页。仅在本机内存中处理，不含扫描识别。'),
-    title:pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Review a website','检查网站隐私'),
+    title:busy?(pdfMode?t('Reading the policy','正在读取政策'):noticeInProgress?t('Reviewing the policy','正在复核政策'):t('Checking the website','正在检查网站')):pdfMode?t('Privacy policy review','隐私政策文档复核'):t('Review a website','检查网站隐私'),
     intro:pdfMode?t('Local document · No website visit','本地文档 · 不访问网站'):t('Enter an authorized address below or ','输入获授权的网址即可开始。也可以'),
     discoverPages:t('Suggest pages from this URL','从此网址发现页面'),
     assistLabel:t('Assisted visit · one public page in a visible browser','人工辅助 · 在可见浏览器中检查一个公开页面'),
@@ -3646,7 +3670,8 @@ function render() {
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始审计'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
-  if(!resultMode&&!pdfMode){
+  if(busy)el('intro').textContent=''
+  if(!busy&&!resultMode&&!pdfMode){
     const client=add(el('intro'),'button',t('start a client review','开始客户审计'))
     client.id='startClient'
     client.disabled=busy||!!choiceToken||batchActive
@@ -3661,7 +3686,7 @@ function render() {
   status.className=busy?'busy':error?'error':''
   status.textContent = t('Real visits expose your network address to the site and its resource providers.','真实访问会向目标站及其资源提供方暴露你的网络地址。')
   if (pdfMode) status.textContent=t('The JSON export contains the extracted text. Review it before sharing.','导出的 JSON 包含提取正文，分享前请先检查。')
-  if (busy) status.textContent = t('Collecting evidence…','正在提取证据…')
+  if (busy) status.textContent = ''
   if (error) status.textContent = (!pdfMode&&accessMessage(error))||({
     invalid:t('Cannot read this PDF. Check the file format.','无法读取，请检查 PDF 文件格式。'),
     pages:t('Limit: 100 pages.','文件超过 100 页。'),

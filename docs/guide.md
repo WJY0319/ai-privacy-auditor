@@ -12,7 +12,7 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 
 1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. Use **Guide me** for client authorization or **Run demo** to practice offline.
 2. **Check site**. Wait for the browser to load the page and read the policy. If access fails, check the address or request a copy. A document review alone provides no website observations.
-3. **Review findings**. Read the first card. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
+3. **Review findings**. Read the brief and follow the highlighted next step. Select the task count to see all tasks, or expand **View priority breakdown** to see the chart. Expand other cards for the observation, why it matters and what to ask. **View client question** highlights the relevant question without changing selections or sending anything. In **Work checklist**, select a row to review the source, track materials or open tasks. Confirm an extracted policy only after checking the publisher, date and scope. This saves a separate version without another visit. Prior replies and task progress stay with the original.
 4. **Prepare report**. Choose **Prepare PDF**, then **Full report** for the review team or **Executive summary** for decision makers. Enter the reviewer. For a quick check, you can enter a client name for this PDF or leave it blank. This does not create a client profile. Preview the selected version, check the cover and use the evidence and action list shortcuts when present. Approve this export. Returning to edit clears approval. Choose **Save as PDF** in the print window. The tab remembers the last reviewed export for this open report. It cannot tell whether you printed or sent it.
 
 In the decision brief, start with **Key issues**. For an unknown provider, use **What to request** to find the supplier list and the person to ask. Check **Replies & materials** before asking again. **Priorities** groups open tasks by review urgency. Use the same A-number to check the evidence, record progress and see how to retest. Resolved tasks are collapsed at the end.
@@ -93,7 +93,7 @@ Read **What we found**, **Why it matters** and **Next step** for the first item 
 
 The report has four linked sections. **Decision brief** gives the scope and priorities. **Key findings** compares observations with policy wording. Use **Open task** beside a finding to reach its original number in **Action plan**. Expand the evidence to locate the matching request or cookie in **Technical evidence**. For text-only reviews, use the policy excerpts and source lines instead.
 
-Start with the **One-minute brief** under the site or document title. Check the scope and any missing evidence before assigning work. P1, P2 and P3 count tasks at the time of the audit, including tasks later resolved. The brief highlights up to three items. Within a priority, missing sources, policy differences, unknown providers and unverifiable claims come first. Similar observations across pages can share a highlight. Select **Evidence** to open the original task by number, or **All review tasks** to clear task filters and see the full list. Suggested teams are not automatically assigned.
+Start with the **One-minute brief** under the site or document title. Check the scope and any missing evidence before assigning work. P1, P2 and P3 count tasks at the time of the audit, including tasks later resolved. The brief highlights up to three items. Within a priority, missing sources, policy differences, unknown providers and unverifiable claims come first. Similar observations across pages can share a highlight. Select **Evidence** to open the original task by number, or the task count to clear task filters and see the full list. Suggested teams are not automatically assigned.
 
 Open **How to read the numbers and priorities** below the counters. The first actions identify whom to ask and which records to request for each browser observation. Select **Evidence** to check the original references and record follow-up work. Expand the questions beside the service, request and cookie sections for definitions. These reading aids stay in the workspace and do not change exported evidence.
 
@@ -266,7 +266,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 1. **输入网站**。填写获授权的网址，也可以只输入域名，系统默认补上 HTTPS。客户项目可选 **带我操作**。首次体验可选 **运行内置示例**，无需访问真实网站。
 2. **自动检查**。等待系统读取页面和政策。遇到访问限制时先核对地址，或请客户提供政策副本。单独复核文档无法判断网站实际行为。
-3. **核实发现**。先读第一张卡片，再按需展开其他发现。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
+3. **核实发现**。先读摘要，按高亮的下一步操作。点击任务数量可查看全部任务，展开 **查看优先级分布** 可查看图表。点击 **查看客户问题** 会定位到关联问题，保留原有勾选，不会发送消息。打开 **审计工作清单**，可核对政策、查看材料或处理整改任务。若已提取政策，可直接核对发布方、日期和适用范围。确认后生成新版本，无需重新访问网站。原回复和整改记录留在原报告中。
 4. **准备报告**。选择 **准备 PDF 报告**。给核查团队选 **完整报告**，给管理层选 **管理层摘要**。填写复核人。快速检查时可选填本次 PDF 的客户名称，不会创建客户档案。预览时先看封面，再按需跳到核查证据或整改清单。确认后在打印窗口选择 **另存为 PDF**。返回编辑后需要重新确认。当前页面只记录已复核导出稿，不能判断是否实际打印或发送。
 
 在决策摘要中，先看 **重点问题**。例如遇到“服务商待确认”，切到 **所需材料**，找到网站负责人和供应商对照表。先查 **回复与材料**，避免重复索取。再到 **整改顺序**，按相同的 A 编号找到任务，查看复测方法并记录进度。已解决的任务收在末尾。
@@ -369,7 +369,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 报告目录分为四层。**决策摘要** 说明范围和优先级。**重点发现** 对照观测与政策，点击「查看任务」即可按原编号进入 **整改计划**。展开证据可直接定位 **技术证据** 里的请求或 Cookie 记录。仅复核文档时，可按摘录和行号查找政策原文。
 
-先看网站或文档标题下的 **一分钟决策摘要**，核对检查范围和证据缺口，再安排工作。P1、P2、P3 统计审计当时生成的任务，包含后来已解决的事项。摘要最多列出三项，同级优先展示来源缺失、政策差异、服务商未知和无法验证的事项。多个页面的相似观测可合并展示。点击 **查看依据** 可按原编号定位，点击 **全部核查任务** 会清除任务筛选并展示完整清单。建议负责人仅供参考，系统不会自动派单。
+先看网站或文档标题下的 **一分钟决策摘要**，核对检查范围和证据缺口，再安排工作。P1、P2、P3 统计审计当时生成的任务，包含后来已解决的事项。摘要最多列出三项，同级优先展示来源缺失、政策差异、服务商未知和无法验证的事项。多个页面的相似观测可合并展示。点击 **查看依据** 可按原编号定位，点击任务数量 会清除任务筛选并展示完整清单。建议负责人仅供参考，系统不会自动派单。
 
 展开数字下方的 **如何理解上面的数字和核查优先级**。管理层摘要会针对观测结果提示可以询问谁、索取哪些材料。点击 **查看依据** 核对原始记录并跟进任务。在服务、请求和 Cookie 板块展开相应问题即可查看术语解释。阅读提示仅在工作台显示，不改写导出证据。
 

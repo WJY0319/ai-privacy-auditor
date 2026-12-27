@@ -733,6 +733,18 @@ class ClientFlow(unittest.TestCase):
             self.assertEqual(visit.await_count, 2)
             self.assertFalse(self.errors)
 
+    def test_home_shortcuts_follow_viewport_and_keep_focus(self):
+        p = self.page
+        p.set_viewport_size({"width": 1280, "height": 900})
+        p.focus("aside #tryHistory")
+        for width, container in ((375, "main"), (1280, "aside")):
+            p.set_viewport_size({"width": width, "height": 812})
+            p.wait_for_selector(f"{container} #tryHistory:focus", timeout=3000)
+            self.assertTrue(p.is_hidden(".workspaceNav"))
+            self.assertTrue(p.is_visible("#practice #demo"))
+            self.assertEqual(p.locator("#entryPoints").count(), 1)
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
     def test_four_steps_and_finding_shortcut(self):
         p = self.page
         p.set_viewport_size({"width": 375, "height": 812})
@@ -748,13 +760,22 @@ class ClientFlow(unittest.TestCase):
         checking = []
 
         def capture_step(route):
-            checking.append(p.inner_text(active))
+            checking.append((p.inner_text(active), p.is_visible("#form"), p.is_visible("#auditProgress")))
             route.fallback()
 
         p.route("**/audit", capture_step, times=1)
         p.click("#demo")
         p.wait_for_selector("#decision", timeout=35000)
-        self.assertIn("Check site", checking[0])
+        self.assertIn("Check site", checking[0][0])
+        self.assertEqual(checking[0][1:], (False, True))
+        self.assertEqual(p.locator("#decision .decisionFoot .nextPrimary:visible").count(), 1)
+        self.assertFalse(p.is_visible("#decision .priorityChart"))
+        p.click(".chartPanel summary")
+        self.assertTrue(p.is_visible("#decision .priorityChart"))
+        p.click(".chartPanel summary")
+        p.click("button.reviewCount")
+        self.assertTrue(p.locator("#taskList").evaluate("e=>e.open"))
+        p.click("#taskList summary")
         self.assertIn("Review findings", p.inner_text(active))
         self.assertEqual(p.locator("#decision li .findingSummary").count(), 3)
         p.locator("#decision .askFinding").first.click()

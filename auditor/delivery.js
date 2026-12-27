@@ -186,7 +186,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
   const confirm=add(approval,'input')
   confirm.id='approveDelivery'
   confirm.type='checkbox'
-  approval.append(t('I reviewed this version for accuracy and privacy.','我已核对本版内容及隐私信息。'))
+  approval.append(t('I checked the content and privacy of this report.','我已核对报告内容和隐私信息。'))
   const submit=add(foot,'button',portfolio?t('Open client PDF view','打开客户报告'):t('Print / Save PDF','打印 / 另存为 PDF'))
   submit.id='printDelivery'
   let paper
@@ -207,7 +207,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
     status.textContent=preview.disabled?t('Enter a reviewer or team name to preview.','请填写复核人或团队名称后预览。'):
       t('These edits apply to this export only. Nothing is sent automatically.','仅用于本次导出，系统不会自动发送。')
   }
-  back.onclick=edit
+  back.onclick=()=>{edit();name.focus({preventScroll:true})}
   confirm.onchange=()=>{submit.disabled=!confirm.checked}
   preview.onclick=()=>{
     if(!name.value.trim())return
@@ -231,7 +231,7 @@ async function reviewDelivery({load,build,send,groups=[],tasks=[],reviewer='',cl
       }
       jumps.hidden=jumps.childElementCount<2
     }
-    title.textContent=t('Review before sharing','交付前核对')
+    title.textContent=portfolio?t('Review before sharing','交付前核对'):t('Review before saving','保存前核对报告')
     editor.hidden=preview.hidden=status.hidden=true
     back.hidden=approval.hidden=submit.hidden=false
     confirm.checked=false

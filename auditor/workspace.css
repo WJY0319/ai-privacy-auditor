@@ -942,3 +942,54 @@ header #helpStart:hover{background:#edf8f4;color:#07594c}
 .delivery .leadAction strong{display:block;font-size:1.1em;margin-bottom:4px}
 .delivery .leadAction div{color:#27495a;font-weight:400;line-height:1.5}
 .draftPaper .leadAction{background:#eff6f6;border-left:3px solid var(--accent);padding:12px 14px;color:#116952}
+
+/* First review: one filled action, quieter navigation and optional details. */
+body:has(#entryPoints:not([hidden])):not(:has(#projects[open])) .workspaceNav,
+body:has(#projects[open]) :is(#entryPoints,#practice),
+.reviewBusy :is(#form,#localSettings,#dailyWork,.workspaceNav,#status:empty){display:none}
+#lang button[aria-pressed=true]{background:#e1f1ed;color:#095649}
+#lang button[aria-pressed=false]{color:#526a7d}
+#practice{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:16px 0;color:var(--muted);font-size:14px}
+#practice #demo{display:inline-flex;align-items:center;gap:6px;border:none;background:transparent;color:var(--accent);margin:0;padding:6px 4px}
+#practice #demo small,#entryPoints button small{display:none}
+#practice #demo svg,#entryPoints button svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;padding:0;background:transparent;flex:none}
+#practice #demo:hover,#decision button.reviewCount:hover,#decision #clientPrint:hover{text-decoration:underline;text-underline-offset:4px}
+#entryPoints{display:flex;gap:5px;margin:12px 0;flex-direction:column}
+#entryPoints :is(#tryProject,#tryHistory,#tryTasks){display:flex;align-items:center;justify-content:flex-start;gap:11px;padding:12px;border:0;background:transparent;box-shadow:none;color:#e0edf3}
+#entryPoints :is(#tryProject,#tryHistory,#tryTasks):hover{background:#21495c}
+#entryPoints button strong{font-size:14px;font-weight:550}
+#entryPoints button svg{color:#91deca}
+#localSettings:not([open])>summary{color:var(--muted);font-size:14px;font-weight:500}
+#auditProgress:not([hidden]){background:white;border:1px solid var(--line);padding:clamp(18px,4vw,34px);border-radius:14px}
+#auditProgress strong{font-size:17px}
+#auditProgress progress{margin:18px 0}
+#decision .decisionFoot{border:0;border-radius:10px;padding:14px 16px;background:#edf7f4;margin:16px 0 12px}
+#decision .nextHint strong{font-size:14px;color:#07584c}
+#decision .nextHint span{color:#345367}
+#decision .decisionFoot button.nextPrimary{min-height:44px;padding:10px 18px}
+#decision button.reviewCount{border:0;cursor:pointer;line-height:1.5;font-weight:600}
+#decision button.reviewCount:after{content:" ↗";font-size:13px}
+#decision #clientPrint,#decision .decisionFoot button:not(.nextPrimary){border:0;color:#076858;background:none;box-shadow:none;font-size:14px;padding:8px}
+#decision .actionViews,.reportFormats{background:transparent;border-radius:0;padding:0;border-bottom:1px solid var(--line);gap:10px}
+#decision .actionViews button,.reportFormats button{color:#4c6477;padding:10px 3px;border-radius:0;border-bottom:3px solid transparent}
+#decision .actionViews button[aria-pressed=true],.reportFormats button[aria-pressed=true]{background:transparent;box-shadow:none;color:#075e51;border-bottom-color:currentColor}
+#decision li:first-child{background:white;padding:10px 0;border:0}
+#decision .chartPanel{margin:10px 0}
+#decision .chartPanel>summary{font-size:14px;padding:8px 0}
+#decision .workChecklist{padding:0;background:transparent;margin:0}
+#decision .workChecklist summary{font-weight:500;color:#455e71;padding:8px 0}
+#deliveryReview .auditSteps{display:flex;margin-bottom:10px}
+#deliveryReview .auditSteps [aria-current=step]{flex-direction:row;gap:8px;padding:0;border:0;font-size:14px}
+#deliveryReview .auditSteps>:not([aria-current=step]){display:none}
+#deliveryReview .deliveryTop button,#editDelivery,.previewJumps button{background:transparent;color:#3f586c;border:0}
+#deliveryReview .previewJumps button{font-size:14px;text-decoration:underline;text-underline-offset:4px;padding:4px 8px}
+#deliveryReview .deliveryControls button:disabled{opacity:1;background:#e5ebef;border-color:transparent;color:#52667a}
+#deliveryReview .deliveryControls:has(#approveDelivery:not(:checked)) label:not([hidden]){background:#eaf6f2;border-radius:8px;color:#0b5c4e;padding:10px;cursor:pointer}
+@media(max-width:850px){
+ #entryPoints{flex-direction:row;flex-wrap:wrap;gap:0 12px;border-top:1px solid var(--line);padding-top:8px}
+ #entryPoints :is(#tryProject,#tryHistory,#tryTasks){width:auto;padding:10px 2px;gap:6px;color:#364f65}
+ #entryPoints :is(#tryProject,#tryHistory,#tryTasks):hover{background:#e6eff3}
+ #entryPoints button svg{color:#166d61;width:16px;height:16px}
+ #decision .actionViews{gap:3px}
+ #decision .decisionFoot{padding:13px}
+}
