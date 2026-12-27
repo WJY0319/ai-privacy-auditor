@@ -881,6 +881,31 @@ class ClientFlow(unittest.TestCase):
         self.assertFalse(self.errors)
         visit.assert_awaited_once()
 
+    def test_management_brief_follows_evidence_and_remaining_tasks(self):
+        cases = self.page.evaluate('''() => {
+          const d={mode:'notice',policy:{text:'policy'},comparison:{coverage:'extracted'}}
+          const pages=[{report:d}]
+          function brief(ranks, done=[], gaps=false, pending=false){
+            const tasks=ranks.map((rank,i)=>({key:'excerpt:'+i,rank}))
+            const progress={tasks:Object.fromEntries(done.map(i=>[tasks[i].key,{state:'resolved'}])),
+              topics:pending?[{counts:{pending:1}}]:[]}
+            const result=managementBrief(d,{tasks,pages:gaps?[...pages,{error:'blocked'}]:pages},progress)
+            return [result.mode,result.advice,result.meaning,result.counts]
+          }
+          return [brief([1,2,3]), brief([1,2,3],[0]), brief([1,2,3],[0,1]),
+            brief([1],[0]), brief([1],[0],true), brief([],[]), brief([2],[0],false,true),
+            brief([1],[],true)]
+        }''')
+        self.assertEqual([x[0] for x in cases], [
+            "conflict", "clarify", "routine", "closed", "limited", "empty", "limited", "conflict"])
+        self.assertIn("Investigate now", cases[0][1])
+        self.assertEqual(cases[1][3], [0, 1, 1])
+        self.assertIn("routine review", cases[1][1])
+        self.assertIn("closure evidence", cases[3][1])
+        self.assertIn("Pages unavailable", cases[4][2])
+        self.assertIn("outstanding records", cases[6][1])
+        self.assertIn("Pages unavailable", cases[7][2])
+
     def test_decision_materials_and_priorities(self):
         p = self.page
         p.on("dialog", lambda dialog: dialog.accept())
@@ -929,6 +954,9 @@ class ClientFlow(unittest.TestCase):
         saved.locator(".taskControls button").first.click()
         p.wait_for_selector("#brief-plan .doneTasks")
         self.assertIn("4 open tasks", p.inner_text(".reviewCount"))
+        advice = p.inner_text("#decision .investigationAdvice")
+        self.assertIn("3 need evidence", advice)
+        self.assertIn("1 needs routine review", advice)
         self.assertIn("A04", p.locator("#brief-focus .decisionID").first.text_content())
         self.assertEqual(p.text_content("#decision .priorityRing b"), "4")
         self.assertIn("backups", p.inner_text(".decisionMeaning"))
@@ -941,6 +969,8 @@ class ClientFlow(unittest.TestCase):
         self.assertNotIn("A02", " ".join(p.locator(".draftPaper .firstTask").all_inner_texts()))
         self.assertIn("A02", p.inner_text(".draftPaper .appendix"))
         self.assertIn("backups", p.inner_text(".draftPaper .leadAction"))
+        self.assertEqual(advice, p.inner_text(".draftPaper .investigationAdvice"))
+        self.assertNotIn("733", p.inner_text(".draftPaper .leadAction"))
         self.assertEqual(p.locator(".draftPaper .rankCounts strong").all_text_contents(), ["0", "3", "1"])
         p.keyboard.press("Escape")
         self.assertNotIn("A02", p.inner_text("#brief-plan .priorityGroup"))
@@ -1003,6 +1033,7 @@ class ClientFlow(unittest.TestCase):
         p.click("#demo")
         p.wait_for_selector("#clientPrint", timeout=35000)
         self.assertIn("5 open tasks", p.inner_text(".reviewCount"))
+        self.assertIn("4 need evidence", p.inner_text("#decision .investigationAdvice"))
         p.click("#clientPrint")
         p.click("#briefFormat")
         p.fill("#reviewerName", "Sample team")

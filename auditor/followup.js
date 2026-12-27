@@ -577,8 +577,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
   function show(which){
     briefViews.set(d,which)
     const remaining=ordered.filter(({i})=>!resolved(i))
-    const focusTitle=tasks.length&&!remaining.length?t('All recorded tasks are resolved','已登记任务均已解决'):
-      remaining.length&&resolved(ordered[0].i)?t('Next to review · ','下一项待核实 · ')+plainTaskTitle(d,remaining[0].x):original
+    const focusTitle=card.focusTitle||original
     heading.textContent=which==='materials'?t('Check what you have before asking for more','先核对已有材料，再请客户补充'):
       which==='plan'&&remaining.length?t('Review open tasks in priority order','按优先顺序核对未解决的任务'):focusTitle
     for(const [id,,panel] of views){

@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Align the on-screen executive summary and client PDF. Show which issue to check first and when to investigate further. Refresh the recommendation as tasks close, while keeping missing pages and outstanding evidence visible.
+
 - Show suggested owners, evidence to request and verification steps directly on finding cards. Keep additional checks available for the same task and distinguish resolved tasks with and without a linked retest.
 
 - Give each review stage one prominent action. Keep workspace shortcuts in one place, show progress during checks and open the task list from the count in the brief. Expand the priority chart on demand.

@@ -1000,3 +1000,8 @@ body:has(#projects[open]) :is(#entryPoints,#practice),
  #decision .actionViews{gap:3px}
  #decision .decisionFoot{padding:13px}
 }
+
+/* Keep the investigation recommendation readable without adding a second action. */
+#decision .investigationAdvice,.delivery .leadAction .investigationAdvice{font-weight:650;color:#075e51;line-height:1.5;margin:5px 0}
+#decision:is([data-mode=conflict],[data-mode=limited]) .investigationAdvice,
+.delivery .leadAction:is([data-mode=conflict],[data-mode=limited]) .investigationAdvice{color:#884511}

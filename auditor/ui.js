@@ -2734,6 +2734,47 @@ function decisionPlan(d,site){
   return {mode,heading,extent,caution,counts}
 }
 
+// The screen and printable summary use the same open tasks and aggregate
+// material counts. Never copy internal notes or assigned names into the brief.
+function managementBrief(d,site,progress={}){
+  const records=progress.tasks||{}
+  const remaining=site.tasks.filter(x=>records[x.key]?.state!=='resolved')
+  const highlights=decisionHighlights(d,site.tasks,records)
+  const decision=decisionPlan(d,{...site,tasks:remaining,highlights})
+  const [urgent,unclear,routine]=decision.counts
+  const pending=progress.topics?.some(({counts:c})=>c.pending||c.missing||c.more)
+  const finished=site.tasks.length>0&&!remaining.length
+  const lead=highlights[0]?.[1]
+  let {heading,mode}=decision
+  let advice
+  if(urgent){
+    advice=t(`Investigate now · ${urgent} possible policy ${urgent===1?'mismatch':'mismatches'}`,`建议优先调查 · ${urgent} 项行为可能与政策不一致`)
+  }else if(decision.caution){
+    advice=t('Investigation decision pending · Evidence is incomplete','证据不完整，暂时无法判断是否需要深入调查。')
+  }else if(unclear){
+    const other=routine?t(`, ${routine} ${routine===1?'needs':'need'} routine review`,`，${routine} 项常规核对`):''
+    advice=t(`${unclear} ${unclear===1?'needs':'need'} evidence${other}. Investigate if questions remain after checking the records.`,
+      `${unclear} 项需补充证据${other}。若补证后仍有疑点，再深入调查。`)
+    if(lead?.topic==='数据保留')heading=t('Check when data and backups are deleted','先核对数据和备份是否按期删除')
+  }else if(pending){
+    mode='limited'
+    heading=t('Review outstanding evidence','先核对尚未确认的材料')
+    advice=t('Decide whether to investigate after checking the outstanding records.','材料尚未核实，补齐并核对后再决定是否调查。')
+  }else if(finished){
+    mode='closed'
+    heading=t('All recorded tasks are marked resolved','已登记任务均已标记解决')
+    advice=t('Check closure evidence before ending the review.','结案前请核对处理依据和复测结果。')
+  }else if(remaining.length){
+    advice=t('Routine review only. Investigate if the facts differ from the policy.','建议常规核对。若实际做法与政策不符，再深入调查。')
+  }else{
+    advice=t('No specific issue flagged. Confirm the scope before ruling out further investigation.','未发现明确的调查线索，请先确认检查范围。')
+  }
+  const meaning=finished&&!decision.caution?
+    t('Task status alone does not confirm that fixes worked.','任务状态本身不能证明整改有效。'):
+    reviewTakeaway(d,decision,lead)
+  return {...decision,mode,heading,advice,meaning,highlights,remaining}
+}
+
 function resetTaskFilters(list,d){
   const log=workLogs.get(d)
   if(log)log.filter=log.rank=log.page=''
@@ -2946,6 +2987,7 @@ function workChecklist(d,tasks,card,openTask){
   function draw(records,unavailable=false){
     if(!panel.isConnected||current!==d||storedId!==key)return
     body.replaceChildren()
+    card.updateMeaning(records,unavailable||!!key&&!records)
     card.updateActions?.(records,unavailable)
     const rows=[]
     const row=(name,state,done,action)=>rows.push({name,state,done,action})
@@ -2994,7 +3036,6 @@ function workChecklist(d,tasks,card,openTask){
       button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
     }
     const firstOpen=reviewOrder(d,tasks).find(({x})=>records?.tasks[x.key]?.state!=='resolved')
-    card.updateMeaning(firstOpen?.x)
     const total=card.querySelector('.reviewCount')
     total.textContent=unavailable?t('Saved progress unavailable','未能读取已保存的进度'):key&&!records?t('Loading progress…','正在读取进度…'):
       tasks.length?t((tasks.length-resolved)+(tasks.length-resolved===1?' open task':' open tasks'),(tasks.length-resolved)+' 项待核实'):t('No tasks generated','未生成核查任务')
@@ -3076,9 +3117,9 @@ function decisionCard(d,site,anchor,ranks,openTask){
   anchor(card,'decision',t('Decision brief','决策摘要'))
   card.dataset.mode=mode
   const top=add(card,'div',null,'decisionTop')
-  add(top,'strong',t('ONE-MINUTE BRIEF','一分钟决策摘要'))
+  add(top,'strong',t('EXECUTIVE SUMMARY','管理层摘要'))
   add(top,'span',(d.demo?t('Simulated · ','模拟数据 · '):'')+new Date(d.started_utc).toLocaleDateString(document.documentElement.lang))
-  add(card,'h2',heading)
+  const headline=add(card,'h2',heading)
   const extentLine=add(card,'p',null,'decisionExtent')
   const count=add(extentLine,tasks.length?'button':'strong',null,'reviewCount')
   if(tasks.length){
@@ -3086,8 +3127,17 @@ function decisionCard(d,site,anchor,ranks,openTask){
     count.title=t('View all review tasks','查看全部核查任务')
   }
   add(extentLine,'span',extent)
-  const takeaway=add(card,'p',reviewTakeaway(d,decision,site.highlights[0]?.[1]),caution?'decisionCaution':'decisionMeaning')
-  card.updateMeaning=lead=>{takeaway.textContent=reviewTakeaway(d,decision,lead)}
+  const advice=add(card,'p',null,'investigationAdvice')
+  const takeaway=add(card,'p',null,caution?'decisionCaution':'decisionMeaning')
+  card.updateMeaning=(records,waiting)=>{
+    const brief=managementBrief(d,site,records||{})
+    card.dataset.mode=brief.mode
+    card.focusTitle=brief.heading
+    headline.textContent=brief.heading
+    advice.hidden=waiting
+    advice.textContent=waiting?'':brief.advice
+    takeaway.textContent=brief.meaning
+  }
   supplementPanel(card,d)
   if(!d.supplement&&!d.demo&&d.mode!=='notice'&&d.mode!=='pdf'&&d.final_host&&(!d.policy.text||d.policy.truncated||d.comparison?.coverage==='short')){
     const gap=add(card,'div',null,'evidenceRecovery')
@@ -3277,18 +3327,19 @@ function clientReport(d,locationOf,actions,anchor){
     partial:t('Incomplete text','正文不完整'),short:t('Short text · check source','正文较短 · 核对来源'),
     missing:t('No text available','无可用正文')})[d.comparison.coverage]||t('Check source manually','人工核对来源')
   const taskId=i=>'A'+String(i+1).padStart(2,'0')
-  function executive(root,print,records={}){
-    const highlights=print?decisionHighlights(d,tasks,records):site.highlights
+  function executive(root,print,progress={}){
+    const decision=print?managementBrief(d,site,progress):null
+    const highlights=print?decision.highlights:site.highlights
     if(print){
       add(root,'h2',d.pages?t('Site review priorities','所选页面核查优先级'):t('Executive summary','管理层摘要'))
-      const remaining=tasks.filter(x=>records[x.key]?.state!=='resolved')
-      const decision=decisionPlan(d,{...site,tasks:remaining,highlights})
-      const finished=tasks.length&&!remaining.length
+      const {remaining}=decision
       add(root,'p',decision.extent,'reviewExtent')
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
       const lead=add(root,'div',null,'leadAction')
-      add(lead,'strong',finished?t('All recorded tasks are resolved','已登记任务均已解决'):decision.heading)
-      add(lead,'div',reviewTakeaway(d,decision,highlights[0]?.[1]))
+      lead.dataset.mode=decision.mode
+      add(lead,'strong',decision.heading)
+      add(lead,'div',decision.advice,'investigationAdvice')
+      add(lead,'div',decision.meaning)
       if(remaining.length){
         const distribution=add(root,'div',null,'riskReadout')
         printBar(distribution,decision.counts,remaining.length)
@@ -3307,7 +3358,8 @@ function clientReport(d,locationOf,actions,anchor){
     }
     if(!tasks.length&&!print)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
     if(highlights.length){
-      if(print)add(root,'h3',t('First actions and suggested teams','建议先做与责任团队'))
+      const groups=print?followupGroups(d,tasks):[]
+      if(print)add(root,'h3',t('First actions and suggested teams','优先事项与建议负责团队'))
       for(const [i,x] of highlights){
         const line=add(root,'div',null,'firstTask')
         const promptRow=taskRow(d,x.key)
@@ -3316,12 +3368,13 @@ function clientReport(d,locationOf,actions,anchor){
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
         add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading))
         if(print){
-          const [owner,question]=promptRow?reviewPrompt(promptRow):[t('Policy owner','政策负责人'),x.action]
+          const [first]=taskChecks(groups,i)
+          const owner=first?.owner||t('Policy owner','政策负责人')
+          const question=first?.question||x.action
           const reading=add(line,'p')
           add(reading,'span',owner+'   /   ','taskRole')
           reading.append(question)
           if(i===highlights[0][0]){
-            const first=followupGroups(d,tasks).find(g=>g.indices.includes(i))
             if(first)add(line,'p',t('Suggested evidence · ','建议核对材料 · ')+first.proof,'firstEvidence')
           }
         }else if(promptRow){
@@ -3393,7 +3446,7 @@ function clientReport(d,locationOf,actions,anchor){
         add(cell,'div',value)
       }
     }
-    executive(paper,true,data.tasks)
+    executive(paper,true,data)
     deliverySection(paper,rows,tasks,data.tasks,summaryOnly)
     if(!summaryOnly){
       const appendix=add(paper,'div',null,'appendix')
