@@ -530,6 +530,7 @@ for(const [id,action] of Object.entries({beginChoice:'start',cancelChoice:'cance
 
 el('edit').onclick = () => {
   if (busy || choiceToken) return
+  if(editing)pausedReview=''
   const onDashboard=el('projects').open
   el('projects').open=false
   editing = !!current && (onDashboard || !editing)
@@ -1113,6 +1114,11 @@ function filterSites(){
   el('noSites').hidden=visible>0||(!hasSites&&!!activeClient)
   el('noSites').textContent=projectData.sites.length?t('No matching projects. Clear the search or choose All.','没有匹配的项目，请清空搜索或选择全部。'):t('Add an authorized URL above, then run your first check to establish a baseline.','在上方添加获授权网址，首次检查后即可建立对比基线。')
 }
+function savedReviewName(visit){
+  const kind={demo:t('Demo','示例'),pdf:t('Policy PDF','政策 PDF'),notice:t('Policy only','仅政策'),
+    revision:t('Policy update','政策补充版'),assisted:t('Assisted visit','人工辅助')}[visit.kind]
+  return [kind,visit.host].filter(Boolean).join(' · ')||t('Saved review','已保存报告')
+}
 // Use saved work, never the number of observations, to decide what needs follow-up.
 function workspaceSteps(data,clients){
   const steps=[]
@@ -1124,19 +1130,21 @@ function workspaceSteps(data,clients){
     const missing=request.missing?t(request.missing+' outstanding','缺 '+request.missing+' 份材料'):''
     steps.push({rank:request.overdue?0:request.today?1.5:2.5,client:clients.get(request.client),visit:request,request,
       name:(request.kind==='demo'?t('Demo · ','模拟示例 · '):'')+(request.name||(request.kind==='pdf'?t('Policy PDF','政策 PDF'):t('Saved review','已保存报告'))),
-      reason,detail:[group.title,missing,request.due].filter(Boolean).join(' · '),label:t('Follow up','跟进回复')})
+      reason,detail:[group.title,missing].filter(Boolean).join(' · '),label:t('Follow up','跟进回复')})
   }
-  for(const client of clients.values()){
-    for(const visit of client.archive){
-      for(const task of visit.tasks){
-        const reason=task.overdue?t('Overdue','已逾期'):task.linked?t('Retest linked','已关联复测'):t('Open task','整改未完成')
-        const topic=task.topic==='coverage'?t('Policy coverage','政策完整性'):
-          task.topic==='wording'?t('Policy versions','政策版本'):task.topic?label(task.topic):''
-        const caption=task.linked?t('Verify retest','核对复测结果'):t('Continue task','继续整改')
-        steps.push({rank:task.overdue?0:task.linked?2:3,client,visit,task,label:caption,
-          name:visit.name,reason,detail:[topic,task.owner,task.due].filter(Boolean).join(' · ')})
-      }
+  function appendTasks(visit,client){
+    for(const task of visit.tasks){
+      const reason=task.overdue?t('Overdue','已逾期'):task.linked?t('Retest linked','已关联复测'):t('Open task','整改未完成')
+      const topic=task.topic==='coverage'?t('Policy coverage','政策完整性'):
+        task.topic==='wording'?t('Policy versions','政策版本'):task.topic?label(task.topic):''
+      const caption=task.linked?t('Verify retest','核对复测结果'):t('Continue task','继续整改')
+      steps.push({rank:task.overdue?0:task.linked?2:3,client,visit,task,label:caption,
+        name:visit.name||savedReviewName(visit),reason,detail:[topic,task.owner].filter(Boolean).join(' · ')})
     }
+  }
+  for(const visit of data.independent||[])appendTasks(visit)
+  for(const client of clients.values()){
+    for(const visit of client.archive)appendTasks(visit,client)
     if(!client.archive.length&&!data.sites.some(s=>s.grant?.client===client.id))
       steps.push({rank:6,client,reason:t('No website yet','尚未添加网站'),label:t('Add website','添加网站')})
   }
@@ -1151,10 +1159,11 @@ function workspaceSteps(data,clients){
     else if(site.status==='failed')steps.push({...item,rank:4,step:'run',reason:t('Last check failed','上次检查失败'),label:t('Review site settings','检查网站设置')})
     else if(!site.visits.length)steps.push({...item,rank:5,step:'run',reason:t('Ready for first review','尚未开展首次审计'),label:t('Prepare review','准备审计')})
   }
-  return steps.sort((a,b)=>a.rank-b.rank||(a.task?.due||a.request?.due||'9999-99-99').localeCompare(b.task?.due||b.request?.due||'9999-99-99'))
+  const demo=item=>Number(item.visit?.kind==='demo')
+  return steps.sort((a,b)=>demo(a)-demo(b)||a.rank-b.rank||(a.task?.due||a.request?.due||'9999-99-99').localeCompare(b.task?.due||b.request?.due||'9999-99-99'))
 }
 
-let homeExpanded=false
+let homeExpanded=false, pausedReview=''
 function homeView(){
   const panel=el('dailyWork')
   panel.hidden=true
@@ -1185,22 +1194,44 @@ function homeView(){
   const recent=steps.length?[]:projectData.sites.filter(s=>s.visits.length)
     .map(s=>({client:clients.get(s.grant?.client),name:s.name,visit:s.visits[0]}))
     .sort((a,b)=>Date.parse(b.visit.started)-Date.parse(a.visit.started))
+  if(!steps.length&&projectData.recent){
+    const visit=projectData.recent
+    if(visit.kind!=='demo'||!recent.length){
+      recent.push({name:savedReviewName(visit),visit,independent:true})
+      recent.sort((a,b)=>Date.parse(b.visit.started)-Date.parse(a.visit.started))
+    }
+  }
   const items=steps.length?steps:recent
   if(!items.length)return
   panel.hidden=false
   const head=add(panel,'div',null,'dailyHeading')
-  add(head,'h2',steps.length?t('Needs your attention','需要你跟进'):t('Recent project reports','最近的项目报告'))
-  if(items.length>3){
+  add(head,'h2',steps.length?t('Needs your attention','需要你跟进'):
+    recent.some(x=>x.independent)?t('Continue a saved review','继续已保存的审计'):t('Recent project reports','最近的项目报告'))
+  if(items.length>1){
     const more=add(head,'button',homeExpanded?t('Show less','收起'):t('View all ('+items.length+')','查看全部（'+items.length+'）'))
     more.setAttribute('aria-expanded',String(homeExpanded))
     more.onclick=()=>{homeExpanded=!homeExpanded;homeView();panel.querySelector('button')?.focus()}
   }
-  for(const item of items.slice(0,homeExpanded?items.length:3)){
+  const names=new Set(), repeated=new Set()
+  for(const item of steps){
+    if(!item.task||item.client)continue
+    if(names.has(item.name))repeated.add(item.name)
+    names.add(item.name)
+  }
+  for(const item of items.slice(0,homeExpanded?items.length:1)){
     const row=add(panel,'div',null,'dailyRow')
     const info=add(row,'div')
     add(info,'strong',[item.client?.name,item.name].filter(Boolean).join(' · '))
-    const date=item.visit?new Date(item.visit.started).toLocaleDateString(document.documentElement.lang):''
-    add(info,'small',[item.reason,item.detail,date&&!item.task&&!item.request?date:''].filter(Boolean).join(' · '))
+    const date=item.visit?.started?new Date(item.visit.started).toLocaleString(document.documentElement.lang,
+      {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):''
+    const details=add(info,'small',[item.reason,item.detail].filter(Boolean).join(' · '))
+    const due=item.task?.due||item.request?.due
+    if(due){
+      details.append(' · ')
+      add(details,'time',due,'dueDate').dateTime=due
+    }
+    if(date&&!item.request&&(!item.task||!item.client&&repeated.has(item.name)))
+      add(details,'time',date).dateTime=item.visit.started
     if(item.task?.overdue||item.request?.overdue)row.classList.add('late')
     const action=add(row,'button',item.label||t('Open report','打开报告'))
     action.setAttribute('aria-label',[action.textContent,...Array.from(info.children,n=>n.textContent)].join(' · '))
@@ -1274,6 +1305,7 @@ function dashboard(){
   select.setAttribute('aria-label',t('Filter projects','筛选项目'))
   el('edit').hidden=!current&&!el('projects').open
   if(el('projects').open)el('edit').textContent=t('+  New review','＋  新建审计')
+  else if(editing&&pausedReview&&pausedReview===storedId)el('edit').textContent=t('Saved locally · Back to report','已保存 · 返回报告')
   else if(current)el('edit').textContent=editing?t('← Back to report','← 返回报告'):t('← Workspace','← 返回工作台')
   if(el('projects').open)el('where').textContent=t('Workspace  /  Clients & projects','工作台  /  客户与项目')
   else el('where').textContent=current&&!editing?t('Workspace  /  Report','工作台  /  审计报告'):t('Workspace  /  Home','工作台  /  首页')
@@ -2070,7 +2102,11 @@ el('archive').ontoggle=()=>{
   if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
 }
 async function saveCurrent(resume=false){
-  if(!confirm(t('Save the full report including policy text in a local database on this computer?','将含政策正文的完整报告保存至本机数据库？')))return false
+  let prompt=t('Save this report, including the policy text, on this computer?', '将这份报告和政策正文保存到本机？')
+  if(Object.keys(evidenceImages).length)prompt+='\n\n'+t(
+    'Saved reports exclude screenshot images. To keep them, cancel and save the JPEG files before leaving.',
+    '本地报告不保存截图。如需保留，请先取消，在页面证据中保存 JPEG，再离开报告。')
+  if(!confirm(prompt))return false
   if(resume!==true)el('archive').open=true
   await historyAction(async()=>{
     const report=current
@@ -2295,7 +2331,7 @@ function positionShortcuts(){
   const shortcuts=el('entryPoints')
   const focused=shortcuts.contains(document.activeElement)?document.activeElement:null
   if(wideHome.matches)el('dashboardNav').parentElement.before(shortcuts)
-  else el('dailyWork').before(shortcuts)
+  else el('overview').before(shortcuts)
   if(focused)focused.focus({preventScroll:true})
 }
 wideHome.addEventListener('change',positionShortcuts)
@@ -2340,8 +2376,24 @@ function remediation(list,d,tasks){
   const area=add(list,'div',null,'taskBar')
   list.insertBefore(area,list.children[1])
   if(!baseline){
-    add(area,'p',t('Save this report locally to track work and compare a later review.','将本份报告保存到本机后，可记录整改并对照后续复测。'))
-    add(area,'button',t('Save report to track tasks','保存报告并跟踪整改')).onclick=saveCurrent
+    const hint=add(area,'p',t('Save the report locally to edit task status and notes here.','将报告保存到本机后，就能在这里记录整改状态和备注。'))
+    const track=add(area,'button',t('Save report to track tasks','保存报告并跟踪整改'))
+    track.onclick=async()=>{
+      if(loadingHistory||busy)return
+      track.disabled=true
+      const saved=await saveCurrent(true)
+      track.disabled=false
+      if(saved===false||current!==d||editing)return
+      if(!storedId){
+        hint.setAttribute('role','alert')
+        hint.textContent=el('notice').textContent
+        return
+      }
+      const reopened=el('taskList')
+      reopened.dataset.focusTask=list.dataset.focusTask||tasks[0].key
+      reopened.open=true
+      reopened.scrollIntoView({block:'start'})
+    }
     return
   }
   const path='/'+baseline+'/tasks'
@@ -2399,7 +2451,10 @@ function remediation(list,d,tasks){
         count.textContent=t('Resolved ','已解决 ')+total('resolved')+' / '+total('')
         rootItems.forEach((node,i)=>{node.hidden=!matches(tasks[i])||(!!log.filter&&state(tasks[i])!==log.filter)})
       }
-      filter.onchange=()=>{log.filter=filter.value;update()}
+      const filteredBack=add(area,'button',t('Saved · Back to workspace','已保存 · 返回工作台'),'taskBack')
+      filteredBack.hidden=true
+      filteredBack.onclick=()=>el('edit').click()
+      filter.onchange=()=>{filteredBack.hidden=true;log.filter=filter.value;update()}
       update()
       tasks.forEach((x,i)=>{
         const item=rootItems[i]
@@ -2431,6 +2486,9 @@ function remediation(list,d,tasks){
         later.value=edit.retest||''
         selectors.push(later)
         const save=add(controls,'button',t('Save task','保存整改'))
+        const back=add(controls,'button',t('Back to workspace','返回工作台'),'taskBack')
+        back.hidden=true
+        back.onclick=()=>el('edit').click()
         const status=add(controls,'small')
         status.setAttribute('role','status')
         const proof=add(item,'div',null,'retestProof')
@@ -2440,6 +2498,7 @@ function remediation(list,d,tasks){
         }
         function dirty(){
           Object.assign(edit,{state:state.value,owner:owner.value,due_date:due.value||null,note:note.value,retest:later.value||null})
+          back.hidden=true
           log.drafts.set(x.key,edit)
           status.textContent=t('Unsaved','尚未保存')
         }
@@ -2534,11 +2593,15 @@ function remediation(list,d,tasks){
             el('workChecklist')?.refresh()
             Object.assign(edit,record)
             log.drafts.delete(x.key)
-            if(grant)refreshWorkspace()
+            back.hidden=false
+            refreshWorkspace()
             const result=controls.querySelector('.runResult')
             if(result)result.textContent=''
             stamp()
             update()
+            // Changing state may remove the saved row from the current filter.
+            filteredBack.hidden=!item.hidden
+            if(item.hidden&&list.open)filteredBack.focus()
             if(el('archive').open&&!loadingHistory)historyAction(refreshHistory)
             if(!area.isConnected&&current===d&&storedId===baseline)render()
           }catch(e){
@@ -3462,6 +3525,7 @@ function clientReport(d,locationOf,actions,anchor){
   remediation(list,d,tasks)
   function openTask(i){
     const target=list.querySelectorAll('.caseItem')[i]
+    if(!storedId)list.dataset.focusTask=tasks[i].key
     if(target.hidden||!list.querySelector('#taskRank'))resetTaskFilters(list,d)
     list.open=true
     target.tabIndex=-1
@@ -3547,7 +3611,30 @@ function clientReport(d,locationOf,actions,anchor){
   const btn=add(el('decision').querySelector('.decisionTop'),'button',t('Prepare PDF','准备 PDF 报告'))
   btn.id='clientPrint'
   workChecklist(d,tasks,el('decision'),openTask)
-  foot.after(el('workChecklist'))
+  const progress=add(el('decision'),'div',null,'reviewProgress transient')
+  foot.after(progress)
+  progress.append(el('workChecklist'))
+  if(!storedId){
+    const pause=add(progress,'button',t('Save for later','保存并稍后继续'))
+    pause.id='saveForLater'
+    pause.onclick=async()=>{
+      if(loadingHistory||busy)return
+      pause.disabled=true
+      const saved=await saveCurrent(true)
+      pause.disabled=false
+      if(current!==d||editing||saved===false)return
+      if(storedId){
+        el('archive').open=false
+        pausedReview=storedId
+        el('edit').click()
+        el('edit').focus({preventScroll:true})
+      }else{
+        const failure=progress.querySelector('[role=alert]')||add(progress,'small')
+        failure.setAttribute('role','alert')
+        failure.textContent=el('notice').textContent
+      }
+    }
+  }else add(progress,'small',t('Saved locally','已保存到本机'))
   btn.onclick=printClient
   add(panel,'button',t('Review client report','复核客户报告')).onclick=printClient
   if(tasks.length)anchor(list,'taskList',t('Tasks and retests','任务与复测'))

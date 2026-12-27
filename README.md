@@ -43,7 +43,7 @@ Choose **Prepare PDF** to check findings, summarize client replies and review ma
 
 Open **Client questions → Replies & materials** to record sent dates, reply summaries and redacted files. [Follow up locally](docs/guide.md#replies-and-materials)
 
-**Needs your attention** brings overdue client tasks, authorization issues and retests to the home screen. Choose a row to resume work. Opening a row never starts a website visit. [Daily workflow](docs/guide.md#daily-work)
+Choose **Save for later** to pause a review. Home highlights one priority across client work, standalone website checks and PDF reviews. **Continue task** reopens the saved task without visiting the website again. [Daily workflow](docs/guide.md#daily-work)
 
 Open **Client questions** in a report to select questions and requested materials. Preview or copy the draft, or download a text file. Your team's suggested actions stay separate. [Guide](docs/guide.md#client-questions)
 

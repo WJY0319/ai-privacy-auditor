@@ -41,7 +41,7 @@ class ClientFlow(unittest.TestCase):
                 return route.abort()
             if url.path in ("/models", "/ai/device"):
                 return route.fulfill(status=503, json={})
-            headers = {k: v for k, v in request.headers.items() if k in ("content-type", "x-history", "x-review")}
+            headers = {k: v for k, v in request.headers.items() if k in ("content-type", "x-history", "x-review", "x-evidence")}
             r = client.request(request.method, url.path + ("?" + url.query if url.query else ""), headers=headers, content=request.post_data_buffer)
             route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", "text/plain"),
                           headers={"x-review": r.headers.get("x-review", "")})
@@ -269,6 +269,29 @@ class ClientFlow(unittest.TestCase):
         self.assertNotIn("30 days", draft)
         self.assertNotIn("External service provider", draft)
         self.assertEqual([g["code"] for g in result.value.json()["legal_review"]["groups"]], ["AU"])
+        p.keyboard.press("Escape")
+        p.click("button.reviewCount")
+        track = p.locator("#taskList .taskBar button").first
+        p.once("dialog", lambda dialog: dialog.accept())
+        p.route("**/history", lambda route: route.fulfill(status=503), times=1)
+        track.click()
+        p.wait_for_selector(".taskBar [role=alert]")
+        self.assertTrue(track.is_enabled())
+        p.once("dialog", lambda dialog: dialog.accept())
+        track.click()
+        p.wait_for_selector(".taskControls select:focus")
+        self.assertFalse(p.is_visible("#archive[open]"))
+        p.locator(".taskBar select").first.select_option("pending")
+        task = p.locator(".caseItem").filter(has_text="30 days").first
+        task.locator(".taskControls select").first.select_option("active")
+        task.locator(".taskControls button").first.click()
+        p.click(".taskBar .taskBack:focus")
+        p.wait_for_selector(".dailyRow:has-text('Continue task')")
+        p.reload()
+        p.locator(".dailyRow").filter(has_text="Policy PDF").locator("button").click()
+        p.wait_for_selector(".taskControls select:focus")
+        self.assertEqual(task.locator(".taskControls select").first.input_value(), "active")
+        self.assertIn("No website visit", p.inner_text("#decision"))
         self.assertFalse(self.errors)
 
     def test_guided_client(self):
@@ -391,6 +414,59 @@ class ClientFlow(unittest.TestCase):
         self.assertNotIn("secret-927", draft)
         self.assertFalse(self.errors)
 
+    def test_pause_resume_and_finish_independent_task(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 667})
+        visits = []
+        p.on("request", lambda r: visits.append(r.url) if r.url.endswith("/audit") else None)
+        p.click("#advancedTitle")
+        p.click("#batchTitle")
+        p.check("#capture")
+        p.click("#demo")
+        p.wait_for_selector("#saveForLater", timeout=35000)
+        prompts = []
+        def cancel(dialog):
+            prompts.append(dialog.message)
+            dialog.dismiss()
+        p.once("dialog", cancel)
+        p.click("#saveForLater")
+        self.assertIn("JPEG", prompts[0])
+        self.assertTrue(p.is_visible("#decision"))
+        self.assertTrue(p.is_enabled("#saveForLater"))
+        p.once("dialog", lambda dialog: dialog.accept())
+        p.click("#saveForLater")
+        p.wait_for_selector(".dailyRow button")
+        self.assertIn("Saved locally", p.inner_text("#edit"))
+        p.reload()
+        p.wait_for_selector(".dailyRow button")
+        self.assertIn("Demo", p.inner_text("#dailyWork"))
+        self.assertLess(p.locator(".dailyRow button").bounding_box()["y"], 500)
+        p.click(".dailyRow button")
+        p.click("button.reviewCount")
+        task = p.locator(".caseItem").filter(has_text="180 days").first
+        task.locator(".taskControls select").first.select_option("active")
+        task.locator("textarea").fill("Private note 384")
+        task.locator("input[type=date]").fill("2000-01-01")
+        task.locator(".taskControls button").first.click()
+        task.locator(".taskBack").click()
+        p.wait_for_selector(".dailyRow.late")
+        p.reload()
+        p.wait_for_selector(".dailyRow.late")
+        self.assertNotIn("384", p.inner_text("#dailyWork"))
+        p.click("#lang button[aria-pressed=false]")
+        self.assertIn("已逾期", p.inner_text("#dailyWork"))
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        p.click(".dailyRow button")
+        p.wait_for_selector(".taskControls select:focus")
+        self.assertEqual(task.locator("textarea").input_value(), "Private note 384")
+        task.locator(".taskControls select").first.select_option("resolved")
+        task.locator(".taskControls button").first.click()
+        task.locator(".taskBack").click()
+        p.locator(".dailyRow").filter(has_text="打开报告").wait_for()
+        self.assertFalse(p.is_visible(".dailyRow.late"))
+        self.assertEqual(len(visits), 1)
+        self.assertFalse(self.errors)
+
     def test_home_follows_authorization_task_and_resolution(self):
         p = self.page
         self.assertTrue(p.is_hidden("#dailyWork"))
@@ -447,19 +523,21 @@ class ClientFlow(unittest.TestCase):
         p.evaluate("""() => {
           const tasks=[{topic:'收集',due:'2099-01-01'},{linked:true},{overdue:true,due:'2000-01-01'}]
           projectData={clients:[{name:'A',id:'1',archive:[{id:'a',name:'Store',tasks}]}],
+            independent:[{id:'demo',kind:'demo',tasks:[{overdue:true,due:'1999-01-01'}]}],
             sites:[{name:'Old site',visits:[],grant:{client:'1',state:'expired'}},
                    {name:'New site',visits:[],grant:{client:'1',state:'active'}}]}
           homeView()
         }""")
         rows = p.locator(".dailyRow")
-        self.assertEqual(rows.count(), 3)
+        self.assertEqual(rows.count(), 1)
         self.assertIn("Overdue", rows.nth(0).inner_text())
+        p.click(".dailyHeading button")
+        self.assertEqual(rows.count(), 6)
+        self.assertIn("Demo", rows.last.inner_text())
         self.assertIn("Authorization expired", rows.nth(1).inner_text())
         self.assertIn("Verify retest", rows.nth(2).inner_text())
         p.click(".dailyHeading button")
-        self.assertEqual(rows.count(), 5)
-        p.click(".dailyHeading button")
-        self.assertEqual(rows.count(), 3)
+        self.assertEqual(rows.count(), 1)
         self.assertFalse(self.errors)
 
     def test_reply_material_and_home_reminder(self):
@@ -519,7 +597,9 @@ class ClientFlow(unittest.TestCase):
         p.locator(".followupFoot small").filter(has_text="已保存到本机").wait_for()
         p.keyboard.press("Escape")
         p.click("#edit")
-        p.wait_for_selector("#dailyWork", state="hidden")
+        p.locator(".dailyRow").filter(has_text="打开报告").wait_for()
+        self.assertNotIn("待补材料", p.inner_text("#dailyWork"))
+        self.assertNotIn("744", p.inner_text("#dailyWork"))
         self.assertFalse(self.errors)
 
     def test_delivery_requires_approval_and_fresh_records(self):

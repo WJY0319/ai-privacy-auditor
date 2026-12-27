@@ -25,7 +25,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
  .law{break-before:page}#legal ~ section{padding:2mm 0;margin:1mm 0}#status{margin:2mm 0}.detail{break-inside:auto}
 }
 @media print{
- aside,#welcome,#practice,#entryPoints,.toolbar,.controls,.trace,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
+ aside,#welcome,#practice,#entryPoints,#dailyWork,.toolbar,.controls,.trace,.filters,.back,.toggle,.hint,.new,.export,#intro,footer,nav,.modes,details,dialog{display:none!important}
  .brief article{break-inside:avoid}.brief article .trace{display:inline!important;border:none;padding:0 6px}
  .metrics{display:flex;gap:6mm;font-size:9pt;margin:3mm 0}.metrics strong{margin-right:2mm}
  .finding[hidden],.finding .extra[hidden]{display:block!important}
@@ -188,6 +188,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 </aside>
 <main>
 <div class="toolbar"><span id="where"></span><span id="lang" role="group" aria-label="Language / 语言"><button type="button" lang="en" data-language="en">English</button><button type="button" lang="zh-CN" data-language="zh">中文</button></span></div>
+<div id="dailyWork" hidden></div>
 <header><div class="eyebrow">AI PRIVACY AUDITOR　 /　 5.0</div><h1 id="title" tabindex="-1"></h1><div id="intro"></div><button id="helpStart" type="button"></button></header>
 <div id="reviewSteps"></div>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
@@ -237,7 +238,6 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 <button id="tryHistory" type="button" aria-controls="archive"></button>
 </div>
 
-<div id="dailyWork" hidden></div>
 <div id="overview" hidden></div>
 <details id="projects"><summary id="projectTitle"></summary>
 <button id="projectBack"></button><p id="projectHelp"></p><div id="clientDesk"></div><form id="projectForm">

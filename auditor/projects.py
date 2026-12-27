@@ -186,7 +186,9 @@ def overview():
             "SELECT id,host,started FROM choices ORDER BY started DESC")]
         clients = governance.profiles(db)
         reminders = correspondence.reminders(db)
-    return dict(sites=sites, choices=choices, clients=clients, reminders=reminders)
+        independent, recent = governance.independent_work(db)
+    return dict(sites=sites, choices=choices, clients=clients, reminders=reminders,
+                independent=independent, recent=recent)
 
 
 @router.put("/{key}")

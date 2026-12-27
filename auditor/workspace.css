@@ -1047,3 +1047,30 @@ body:has(#projects[open]) :is(#entryPoints,#practice),
 #pageEvidence .coverageGap{border-left:3px solid #b76b19;background:#fff9ef;scroll-margin-top:18px}
 #walkActions.walkRecovery + #walkBody{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 #walkActions.walkRecovery #walkRun:disabled{display:none}
+
+/* One item to resume, before the new review form. */
+#dailyWork:not([hidden]){margin:18px 0 12px;border-left:4px solid #12816e;padding:14px 20px;background:#f5fbf9;box-shadow:none}
+#dailyWork .dailyHeading{padding:0}
+#dailyWork .dailyHeading h2{font-size:15px;color:#075e51}
+#dailyWork .dailyHeading button{flex:none;margin:0;background:transparent;color:#315667}
+#dailyWork .dailyRow{padding:10px 0 0;border-top:0}
+#dailyWork .dailyRow+.dailyRow{margin-top:10px;border-top:1px solid var(--line)}
+#dailyWork .dailyRow>div{min-width:0}
+#dailyWork .dailyRow .dueDate{white-space:nowrap}
+#dailyWork .dailyRow time:not(.dueDate){display:block;color:#486477}
+#dailyWork .dailyRow button{margin:0;min-height:42px;background:white;border:1px solid #95c6bd;color:#075e51}
+#dailyWork .dailyHeading+.dailyRow button{background:var(--accent);color:white;border-color:var(--accent)}
+#dailyWork .dailyRow button:hover{background:#074e44;color:white}
+main:has(#dailyWork .dailyRow) #start{background:white;border:1px solid #98bbb4;color:#075e51}
+main:has(#dailyWork .dailyRow) #form:focus-within #start,main:has(#dailyWork .dailyRow) #start:hover{background:var(--accent);color:white}
+main:has(#dailyWork .dailyRow) #form #start:disabled{background:#edf3f2;color:#52667a;border-color:#d4dfdf;opacity:1}
+#decision .reviewProgress{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#decision .reviewProgress details[open]{flex-basis:100%}
+#decision #saveForLater,.taskControls .taskBack{margin:0;padding:8px 0;background:transparent;color:#076858;border:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+#decision .reviewProgress [role=alert]{color:#98381d}
+@media(max-width:680px){
+ #dailyWork:not([hidden]){padding:12px;margin:12px 0}
+ #dailyWork .dailyRow{gap:8px}
+ #dailyWork .dailyRow button{font-size:13px;max-width:40%}
+ #dailyWork .dailyRow small{font-size:13px}
+}

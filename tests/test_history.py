@@ -78,6 +78,27 @@ class Remediation(unittest.TestCase):
                                                 citations=[dict(quote=quote)])]))
         return report
 
+    def test_independent_work_exposes_only_resumption_metadata(self):
+        c = self.client
+        first = self.store(self.baseline(quote="Private quotation"))
+        pdf = self.baseline("2026-02-01", host="")
+        pdf.update(mode="pdf", overview=[dict(topic="数据保留")])
+        second = self.store(pdf)
+        for key, task in [(first, "row:0"), (second, "excerpt:0")]:
+            r = c.put(f"/history/{key}/tasks/{task}", json=dict(
+                state="active", note="Private note", owner="Private owner", revision=0, due_date="2000-01-01"))
+            self.assertEqual(r.status_code, 200)
+        data = c.get("/projects").json()
+        self.assertEqual(data["recent"]["id"], second)
+        self.assertEqual(data["recent"]["kind"], "pdf")
+        self.assertEqual({s["id"] for s in data["independent"]}, {first, second})
+        for saved in data["independent"]:
+            self.assertTrue(saved["tasks"][0]["overdue"])
+            self.assertEqual(saved["tasks"][0]["topic"], "数据保留")
+        self.assertNotIn("Private", str(data))
+        c.delete("/history/" + second)
+        self.assertEqual(c.get("/projects").json()["recent"]["id"], first)
+
     def test_edit_compare_and_delete(self):
         c = self.client
         first = self.store(self.baseline())

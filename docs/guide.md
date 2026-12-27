@@ -54,9 +54,9 @@ The update compares the new main-page policy with the saved requests and cookies
 
 Start a client review with **Guide me**. For one authorized URL, use the quick form. Open **Run demo** to practice offline. In the decision brief, follow **Next step** to review the evidence or prepare questions. **Workspace** returns you home. Save changes before opening another report.
 
-Home shows up to three actions initially. Expand the list for the rest. Overdue client tasks come first, then authorization issues, linked retests and other open client tasks. Failed visits and initial setup also appear. Opening a row only brings up the relevant form, saved report or task. Confirm the scope before starting a visit.
+To pause an unsaved review, choose **Save for later** in the decision brief and confirm local storage of the report, including the policy text. Save task edits separately. Download any screenshots you need as JPEG files before leaving. With no outstanding work, home offers the latest independent review and the latest report for each project. Find older reviews in **Saved reports**.
 
-Only saved client tasks appear here. Mark a task resolved and save it to remove it. Independent reviews remain accessible in **Saved reports**. When the queue is empty, home offers the latest saved review for each project with visits. Names, owners and dates may be visible when sharing your screen.
+Home highlights one action. Use **View all** to see the rest. Overdue work comes first, followed by authorization issues, retests, reminders and other open work. Demo tasks appear after real work. **Continue task** opens the saved task without revisiting the website. This also works for standalone website and PDF reviews. Mark a task resolved, save it and choose **Back to workspace** to see what remains. Client names, owners and dates may be visible when sharing your screen.
 
 ## Client questions
 
@@ -115,13 +115,13 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 ## Remediation & retests / 整改任务与复测
 
-1. Save a review locally. Open **Remediation & retests** under the executive summary. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
+1. Open **Remediation & retests** under the executive summary. If prompted, choose **Save report to track tasks** to continue in place. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
 2. For an archived client visit, choose **Retest & compare** on the task. The app checks authorization again, visits the approved URL and saves a new report. Check the comparison before saving the task. For other reviews, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
 3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
 
 Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted by default. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
 
-1. 保存审计报告后，在管理层摘要下展开 **整改任务与复测**。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
+1. 在管理层摘要下展开 **整改任务与复测**。首次记录时，按提示选择 **保存报告并跟踪整改**，即可在原处继续。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
 2. 客户归档报告可在任务内点击 **复测并比对**。系统重新检查授权，访问获授权的网址并保存新报告。核对证据后，点击 **保存整改** 才会关联复测。其他报告可重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
 3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
 
@@ -316,9 +316,9 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 客户项目用 **带我操作**，单页检查可直接输入获授权的网址。首次体验可先 **运行内置示例**。打开报告后，按决策摘要中的 **下一步** 核对证据或整理客户问题。点击 **返回工作台** 可处理其他事项。换报告前请先保存修改。
 
-首页先列出三项待办，可展开查看全部。逾期整改优先，其次是授权异常、已关联复测和其他未完成的客户任务。检查失败、待首次审计和待添加网站也会显示。点击只会定位至对应表单、报告或任务，确认范围后再手动检查。
+需要中途离开时，在未保存报告的管理层摘要点击 **保存并稍后继续**，确认将含政策正文的报告保存到本机。整改修改需单独保存。如需保留截图，请在离开前另存为 JPEG。没有待办时，首页可打开最近一份独立报告和各项目的最新报告。更早的记录可在 **历史报告** 中查找。
 
-整改待办来自客户归档报告中已保存的任务。选择“已解决”并保存后，该项会移出待办。独立保存的报告请从 **历史报告** 打开。没有待办时，首页列出各项目最近一次报告。共享屏幕时请留意首页可能显示客户名、负责人和日期。
+首页先显示一项优先工作，其余可点 **查看全部**。优先显示逾期事项，其次是授权异常、复测、跟进提醒等。示例待办排在实际工作之后。普通网址检查和 PDF 复核中保存的整改也会显示。点击 **继续整改** 直接定位到原任务，不会重新访问网站。选择“已解决”并保存后，点 **返回工作台** 查看剩余待办。共享屏幕时请留意首页可能显示客户名、负责人和日期。
 
 ### 客户核查清单
 

@@ -88,6 +88,41 @@ def task_topic(report, key):
     return rows[int(index)].get("topic", "未识别")
 
 
+def task_topics(db, sid, tasks):
+    if not tasks:
+        return
+    try:
+        report = history.read(db, sid)
+        for task in tasks:
+            task["topic"] = task_topic(report, task["task"])
+    except (HTTPException, KeyError, IndexError, ValueError, TypeError):
+        # A damaged or older snapshot must not hide unrelated records.
+        pass
+
+
+def independent_work(db):
+    """Include explicitly tracked work outside client archives, without notes or names."""
+    today = date.today().isoformat()
+    reports = {}
+    for sid, started, kind, host, task, due, linked in db.execute("""
+        SELECT s.id,s.started,s.kind,s.host,r.task,r.due_date,r.retest IS NOT NULL
+        FROM remediation r JOIN snapshots s ON r.baseline=s.id
+        LEFT JOIN evidence_scope e ON e.snapshot=s.id
+        WHERE e.snapshot IS NULL AND r.state!='resolved'
+        ORDER BY s.started DESC,r.task"""):
+        visit = reports.setdefault(sid, dict(id=sid, started=started, kind=kind, host=host, tasks=[]))
+        visit["tasks"].append(dict(task=task, due=due, overdue=bool(due and due < today), linked=bool(linked)))
+    for sid, visit in reports.items():
+        task_topics(db, sid, visit["tasks"])
+    recent = db.execute("""
+        SELECT s.id,s.started,s.kind,s.host FROM snapshots s
+        LEFT JOIN visits v ON v.snapshot=s.id
+        LEFT JOIN evidence_scope e ON e.snapshot=s.id
+        WHERE v.snapshot IS NULL AND e.snapshot IS NULL
+        ORDER BY s.kind='demo',s.started DESC,s.rowid DESC LIMIT 1""").fetchone()
+    return list(reports.values()), (dict(zip(("id", "started", "kind", "host"), recent)) if recent else None)
+
+
 def profiles(db):
     result = []
     today = date.today().isoformat()
@@ -107,14 +142,7 @@ def profiles(db):
             FROM evidence_scope e JOIN snapshots s ON s.id=e.snapshot
             LEFT JOIN remediation r ON r.baseline=e.snapshot WHERE e.client=?
             GROUP BY e.snapshot ORDER BY s.started DESC""", (today, key)):
-            if sid in work:
-                try:
-                    report = history.read(db, sid)
-                    for task in work[sid]:
-                        task["topic"] = task_topic(report, task["task"])
-                except (HTTPException, KeyError, IndexError, ValueError, TypeError):
-                    # A damaged or older snapshot must not hide unrelated client records.
-                    pass
+            task_topics(db, sid, work.get(sid))
             archive.append(dict(id=sid, project=project, name=title, url=url, started=started,
                                 tasks=work.get(sid, []), tracked=count, overdue=overdue, linked=verified))
         result.append(dict(id=key, name=name, contact=contact, notes=notes, archive=archive))
