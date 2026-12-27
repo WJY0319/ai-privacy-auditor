@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Show the reason for an incomplete visit beside a suggested action. Guide reviewers to correct the address, use a local policy copy, supplement the original visit or inspect missing pages without an automatic retry.
+
 - Bring the summary and next action into view on short screens. Open the recommended question first and show the suggested lead and number of questions selected for copying.
 
 - Align the on-screen executive summary and client PDF. Show which issue to check first and when to investigate further. Refresh the recommendation as tasks close, while keeping missing pages and outstanding evidence visible.

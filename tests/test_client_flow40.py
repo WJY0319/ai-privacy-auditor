@@ -600,7 +600,7 @@ class ClientFlow(unittest.TestCase):
 
     def test_guided_limit_to_pdf(self):
         p = self.page
-        p.set_viewport_size({"width": 375, "height": 812})
+        p.set_viewport_size({"width": 375, "height": 667})
         calls = []
 
         def limit(route):
@@ -616,6 +616,16 @@ class ClientFlow(unittest.TestCase):
         p.wait_for_selector("#walkPdf")
         self.assertIn("429", p.inner_text("#walkError"))
         self.assertTrue(p.is_disabled("#walkRun"))
+        self.assertEqual(p.get_attribute("#walkActions .recoveryPrimary", "id"), "walkPdf")
+        self.assertFalse(p.is_visible("#walkNotice"))
+        self.assertIn("wording only", p.inner_text("#walkError"))
+        self.assertTrue(p.evaluate("""() => {
+            const dialog = document.querySelector('#welcome').getBoundingClientRect()
+            const message = document.querySelector('#walkError').getBoundingClientRect()
+            const action = document.querySelector('#walkPdf').getBoundingClientRect()
+            return message.top >= dialog.top && action.top >= message.bottom &&
+                   action.bottom <= Math.min(dialog.bottom, innerHeight)
+        }"""))
         p.click("#walkPdf")
         self.assertEqual(p.get_attribute("#source-pdf", "aria-pressed"), "true")
         self.assertEqual(len(calls), 1)
@@ -649,6 +659,7 @@ class ClientFlow(unittest.TestCase):
             p.click("#start")
             p.wait_for_selector("#recovery button")
             self.assertIn("页面不存在", p.inner_text("#status"))
+            self.assertEqual(p.get_attribute("#recovery .recoveryPrimary", "id"), "editAddress")
             self.assertFalse(p.locator("#advanced").evaluate("e=>e.open"))
             p.click("#editAddress")
             self.assertTrue(p.is_visible("#url:focus"))
@@ -676,6 +687,71 @@ class ClientFlow(unittest.TestCase):
             self.assertIn("429", p.inner_text("#status"))
             self.assertFalse(p.is_visible("#showAssisted"))
             self.assertFalse(p.is_visible("#editAddress"))
+            self.assertEqual(p.get_attribute("#recovery .recoveryPrimary", "id"), "useLocalPolicy")
+            p.click("#useLocalPolicy")
+            self.assertEqual(p.get_attribute("#source-pdf", "aria-pressed"), "true")
+            visit.assert_awaited_once()
+        self.assertFalse(self.errors)
+
+    def test_incomplete_policy_keeps_visit_and_recommends_source(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 667})
+        for text, code, expected, source in [
+            ("", "pdf_link", "opens a PDF", "file"),
+            ("", "no_notice", "could not read the policy", "url"),
+            ("Privacy", "", "only an excerpt", "url"),
+        ]:
+            with self.subTest(code=code):
+                p.reload()
+                result = dict(sample(text), services=classify([]), review=[], limits="")
+                result["policy"].update(status="正文较短，可能仅为简介" if text else "未发现候选链接", error=code)
+                with patch("auditor.app.scan", AsyncMock(return_value=result)) as visit:
+                    p.fill("#url", "https://example.org/")
+                    p.click("#start")
+                    p.wait_for_selector("#decision .nextPrimary")
+                    self.assertIn(expected, p.inner_text(".decisionCaution"))
+                    self.assertEqual(p.get_attribute("#decision .nextPrimary", "id"), "supplementPolicy")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.once("dialog", lambda dialog: dialog.accept())
+                    p.click("#supplementPolicy")
+                    self.assertEqual(p.get_attribute("#policySource", "type"), source)
+                    p.keyboard.press("Escape")
+                    self.assertIn("example.org", p.inner_text("#title"))
+                    visit.assert_awaited_once()
+        self.assertFalse(self.errors)
+
+    def test_supplement_save_failure_is_visible_and_retry_keeps_visit(self):
+        p = self.page
+        result = dict(sample(""), services=classify([]), review=[], limits="")
+        result["policy"]["status"] = "未发现候选链接"
+        with patch("auditor.app.scan", AsyncMock(return_value=result)) as visit:
+            p.fill("#url", "example.org")
+            p.click("#start")
+            p.wait_for_selector("#supplementPolicy")
+            p.on("dialog", lambda dialog: dialog.accept())
+            p.route("**/history", lambda route: route.fulfill(status=503, json={}), times=1)
+            p.click("#supplementPolicy")
+            p.wait_for_selector("#decision .saveError:focus")
+            self.assertIn("Keep this tab open", p.inner_text(".saveError"))
+            self.assertFalse(p.is_visible("#policyDialog"))
+            p.click("#supplementPolicy")
+            p.wait_for_selector("#policySource")
+            self.assertFalse(p.is_visible(".saveError"))
+            visit.assert_awaited_once()
+        self.assertFalse(self.errors)
+
+    def test_missing_page_opens_specific_gap_without_revisit(self):
+        p = self.page
+        base = dict(sample("Privacy notice"), services=classify([]), review=[], limits="",
+                    pages=[dict(path="/pricing", error="http_403")], partial=True)
+        base["policy"].update(analyze("Privacy notice"), status="候选正文待核对")
+        with patch("auditor.app.scan", AsyncMock(return_value=base)) as visit:
+            p.fill("#url", "example.org")
+            p.click("#start")
+            p.click("#decision .nextPrimary")
+            p.wait_for_selector("#firstGap:focus")
+            self.assertIn("/pricing", p.inner_text("#firstGap"))
+            self.assertIn("403", p.inner_text("#firstGap"))
             visit.assert_awaited_once()
         self.assertFalse(self.errors)
 

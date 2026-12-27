@@ -25,6 +25,10 @@ function mountGuidedReview(){
     actions.replaceChildren()
     body.replaceChildren()
     message.textContent=''
+    if(actions.classList.contains('walkRecovery')){
+      body.after(message,actions)
+      actions.classList.remove('walkRecovery')
+    }
     el('dismiss').setAttribute('aria-label',t('Close','关闭'))
     if(!dialog.open)dialog.showModal()
     title.focus()
@@ -350,15 +354,31 @@ function mountGuidedReview(){
         if(error){
           source=plan.source
           scope(url,file,plan.regions)
-          message.textContent=el('status').textContent
-          if(error==='http_429')el('walkRun').disabled=true
+          // Keep the reason and next action together, ahead of the saved scope.
+          el('walkStep').textContent=t('Choose how to continue','选择如何继续')
+          title.textContent=file?t('Choose a readable PDF','请更换可读取的 PDF'):
+            web?t('Website check incomplete','网站检查未完成'):t('Policy review incomplete','政策复核未完成')
+          const status=el('status')
+          message.textContent=(status.querySelector('.failureReason')||status).textContent
+          body.before(message,actions)
+          const back=el('walkBack')
+          back.textContent=file?t('Choose another PDF','更换 PDF'):t('Edit address','修改网址')
+          const retry=el('walkRun')
+          retry.textContent=t('Try again','重新尝试')
+          if(error==='http_429'||error==='challenge')retry.disabled=true
+          actions.classList.add('walkRecovery')
+          let recommended=back
           if(!file){
-            const options=add(body,'div',null,'walkTabs')
-            button(options,'walkNotice',t('Use a policy URL','改用政策网址'),()=>alternative('notice'))
-            button(options,'walkPdf',t('Use a local PDF','改用本地 PDF'),()=>alternative('pdf'))
+            add(message,'small',policyOnlyHint())
+            if(web&&error!=='http_429')button(actions,'walkNotice',t('Use a policy URL','改用政策网址'),()=>alternative('notice'))
+            const pdf=button(actions,'walkPdf',t('Use a local PDF','改用本地 PDF'),()=>alternative('pdf'))
+            if(preferLocalPolicy(error)||error==='challenge')recommended=pdf
           }
+          recommended.classList.add('recoveryPrimary')
+          actions.prepend(recommended)
           message.tabIndex=-1
-          message.focus()
+          message.focus({preventScroll:true})
+          dialog.scrollTop=0
         }
       }
     })

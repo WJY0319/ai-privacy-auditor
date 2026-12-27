@@ -1028,3 +1028,22 @@ body:has(#projects[open]) :is(#entryPoints,#practice),
  #followup .followupBody>p{margin:8px 0}
  #followup .followupFoot small{display:block;line-height:1.4}
 }
+
+/* Keep recovery advice together and distinguish it from a new visit. */
+#status.error,#walkError:not(:empty){scroll-margin-top:18px;background:#fff5e3;color:#734317;padding:14px 16px;border-radius:10px;line-height:1.55;font-size:15px}
+#status.error strong{display:block;color:var(--ink);font-size:17px;margin-bottom:3px}
+#walkError small{display:block;color:#4b5866;margin-top:6px}
+#walkActions.walkRecovery #walkRun,main:has(#recovery:not([hidden])) #start{background:white;color:#205668;border:1px solid #9ab2be;margin-left:0}
+#recovery .recoveryPrimary,#walkActions.walkRecovery button.recoveryPrimary{background:var(--accent);color:white;border-color:var(--accent);min-height:44px}
+#walkActions.walkRecovery{margin-top:8px;padding-top:8px}
+#decision .supplementBox:empty{display:none}
+#decision .evidenceRecovery{border-top:1px solid var(--line);padding-top:12px}
+#decision .evidenceRecovery small{flex-basis:100%;color:#4c6172}
+#decision .evidenceRecovery button{font-size:14px;background:white;color:var(--accent);border:1px solid #bad4d0}
+@media(max-width:680px){
+ #recovery .recoveryPrimary,#walkActions.walkRecovery button.recoveryPrimary{width:100%}
+ #recovery button:not(.recoveryPrimary){font-size:14px}
+}
+#pageEvidence .coverageGap{border-left:3px solid #b76b19;background:#fff9ef;scroll-margin-top:18px}
+#walkActions.walkRecovery + #walkBody{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#walkActions.walkRecovery #walkRun:disabled{display:none}

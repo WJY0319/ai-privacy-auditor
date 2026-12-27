@@ -46,9 +46,9 @@ The update compares the new main-page policy with the saved requests and cookies
 
 ## When a visit is incomplete
 
-If the visit fails, check the address or choose **Use a policy URL** or **Use a local PDF**. Choose a searchable copy. If the website limits requests (429), pause visits until the restriction lifts. Ask the client for a copy in the meantime.
-
-If the website loaded but policy evidence is missing or short, choose **Save this report** in the decision brief, then **Review policy separately**. This creates a separate review without changing the original observations. Verify the publisher and effective date before comparing findings. A policy-only review cannot confirm what a website does.
+- **The page did not open.** Check the address with the site owner. For a verification page, use assisted review only if permitted. If the site asks you to pause (429), wait. You can review a searchable local PDF in the meantime. Reading the policy alone cannot confirm website behavior.
+- **The page opened but the policy is missing or incomplete.** Choose **Supplement policy**. Save the original locally when prompted, then add the official policy link or a searchable PDF. Confirm the publisher, scope and effective date. Reanalysis creates a new version using the original visit. **Review policy separately** creates an independent report.
+- **Only some pages were checked.** Choose **View affected pages** when offered. Ask for the approved link or applicable policy for each missing page. The shortcut opens existing evidence without revisiting the site.
 
 ## Daily work
 
@@ -304,9 +304,9 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 ### 检查未完成时
 
-如果网页访问失败，先核对地址，也可以选择 **改用政策网址** 或 **改用本地 PDF**。PDF 需可搜索文字。网站限流（429）时请暂停访问，等待限制解除，可先向客户索取政策副本。
-
-如果已取得网站观测，但政策缺失、过短或被截断，请在决策摘要中选择 **保存本次报告**，再选择 **单独复核政策**。两份报告分别保留。对照前请核准政策发布方、适用范围和生效日期。单独复核政策无法验证网站实际行为。
+- **网页打不开**。先向网站负责人确认地址。遇到人机验证时，仅在网站允许的情况下使用人工辅助。网站要求暂停访问（429）时请等待，可先复核能选中并复制文字的本地 PDF。单独阅读政策无法确认网站实际行为。
+- **网页能打开，政策缺失或不完整**。选择 **补充政策**，按提示保存原报告，再提供政策直达链接或可搜索的 PDF。核对发布方、适用范围和生效日期。重新分析会沿用原访问记录并生成新版本。选择 **单独复核政策** 则生成独立报告。
+- **只有部分页面完成检查**。出现 **查看未查完的页面** 时，点击即可定位到缺少证据的页面，不会再次访问网站。请向网站负责人逐页确认获授权的链接或适用政策。
 
 粘贴获授权的公开网址，点击 **开始审计**。只需复核文件时，切换到 **本地 PDF**。展开 **高级选项** 可设置人工辅助、多页面、截图、Cookie 对比、政策网址和复核法域。收起后仍能看到当前设置。AI、存储与备份位于 **本机设置**。
 

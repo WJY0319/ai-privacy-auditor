@@ -1959,6 +1959,11 @@ function renderPages(d,anchor){
     for(const [i,item] of [{report:d,path:t('Main page','主页面')},...(d.pages||[])].entries()){
       const card=add(grid,'article'), page=item.report
       add(card,'h3',item.path)
+      if(i&&(!page||page.comparison.coverage!=='extracted')){
+        card.classList.add('coverageGap')
+        if(!el('firstGap'))card.id='firstGap'
+        add(card,'strong',page?t('Check the full policy for this page','请核实本页适用的完整政策'):t('Page not checked','此页未完成检查'))
+      }
       if(!page){add(card,'p',accessMessage(item.error)||t('Unavailable or redirected outside scope','无法访问或跳转超出范围'));continue}
       const c=item.consistency
       if(c){
@@ -2717,21 +2722,29 @@ function decisionPlan(d,site){
   const documents=d.mode==='notice'||d.mode==='pdf'
   const gaps=[]
   const failed=pages.filter(x=>!x.report).length
-  const partial=pages.filter(x=>x.report?.partial&&!x.report?.supplement).length
-  if(d.supplement&&!d.supplement.verified)gaps.push(t('Check that this policy applied on the visit date before relying on these findings.','请先核实该政策在访问当日是否适用，再使用本版分析。'))
   const limited=pages.filter(({report:p})=>p&&(!p.policy.text||p.policy.truncated||
     p.policy.empty_pages?.length||p.comparison.coverage!=='extracted')).length
-  if(failed)gaps.push(t(`Pages unavailable: ${failed}. Retry those pages.`,`${failed} 页未能访问，请单独重试。`))
-  if(partial&&!documents)gaps.push(t(`Partial visits: ${partial}. Check which observations are missing.`,`${partial} 页仅取得部分访问记录，请核对缺失的观测。`))
-  if(limited)gaps.push(documents?t('Check the original document for missing or incomplete text.','请对照政策原件，核查是否有缺页或文字缺失。'):
-    t(`Pages with limited policy text: ${limited}. Check the full policy for each.`,`${limited} 页的政策正文缺失或覆盖有限，请核对对应的完整政策。`))
+  const missingPolicy=!d.policy.text?.trim()
+  const pdfLink=d.policy.error==='pdf_link'
+  if(d.supplement&&!d.supplement.verified)gaps.push(t('Confirm that this policy applied on the visit date.','请确认补充的政策在访问当天适用。'))
+  if(failed)gaps.push(t(`Pages unavailable: ${failed}. Check the approved links with the site owner.`,`${failed} 页未能访问，请网站负责人确认获授权的页面链接。`))
+  if(limited){
+    if(documents)gaps.push(t('Check the original for missing pages or text. Website activity was not tested.','请对照原件核对缺页和缺失文字。本次未检查网站行为。'))
+    else if(d.pages?.length)gaps.push(t(`Policy text is missing or incomplete on ${limited} page(s). Confirm which notice applies to each.`,`${limited} 页的政策文字缺失或不完整，请逐页核对适用版本。`))
+    else if(pdfLink)gaps.push(t('The policy link opens a PDF. We could not compare its text with the visit.','政策链接指向 PDF，本次未能将文件内容与访问记录对照。'))
+    else if(missingPolicy)gaps.push(t('This visit is recorded. We could not read the policy, so we cannot compare the two.','已取得页面访问记录，但未读到政策正文，暂时无法对照两者。'))
+    else gaps.push(t('The text may be only an excerpt. Missing sections could change the assessment.','读到的可能只是摘要。缺失的条款可能影响判断。'))
+  }else if(d.partial&&!documents&&!failed&&!d.supplement)gaps.push(t('Some visit evidence is missing. Check the scope before deciding.','部分访问记录缺失，请核对已检查的范围。'))
   const caution=gaps.join(' ')
   const mode=counts[0]?'conflict':caution?'limited':counts[1]?'clarify':counts[2]?'routine':'empty'
   const lead=site.highlights[0]?.[1]
   const provider=lead&&taskRow(d,lead.key)?.status==='服务未识别'
   const heading={
     conflict:t('Check possible conflicts with the policy','优先核实政策与页面行为是否冲突'),
-    limited:t('Complete the evidence before deciding','先补齐证据，再判断是否需要整改'),
+    limited:failed?t('Some pages could not be checked','部分页面未能检查'):
+      limited&&missingPolicy?t('Policy text unavailable','未取得隐私政策正文'):
+      limited?t('Check the complete policy','请核对完整隐私政策'):
+      t('Confirm the review scope','请确认检查范围'),
     clarify:provider?t('Identify the unknown provider and confirm its purpose','先确认未知服务商的身份和用途'):
       lead?.key.endsWith('wording')?t('Check why the policy differs across pages','先核对各页面的政策为何不同'):
       t('Clarify the scope and gather supporting records','先核对适用范围，补充佐证材料'),
@@ -2760,7 +2773,7 @@ function managementBrief(d,site,progress={}){
   if(urgent){
     advice=t(`Investigate now · ${urgent} possible policy ${urgent===1?'mismatch':'mismatches'}`,`建议优先调查 · ${urgent} 项行为可能与政策不一致`)
   }else if(decision.caution){
-    advice=t('Investigation decision pending · Evidence is incomplete','证据不完整，暂时无法判断是否需要深入调查。')
+    advice=t('More evidence is needed before deciding whether to investigate.','暂时无法判断是否需要深入调查。')
   }else if(unclear){
     const other=routine?t(`, ${routine} ${routine===1?'needs':'need'} routine review`,`，${routine} 项常规核对`):''
     advice=t(`${unclear} ${unclear===1?'needs':'need'} evidence${other}. Investigate if questions remain after checking the records.`,
@@ -2823,8 +2836,18 @@ function supplementPanel(card,d){
   action(t('Supplement policy','补充政策'),'supplementPolicy',async()=>{
     if(!storedId){
       if(loadingHistory||busy)return
-      await saveCurrent(true)
-      if(!storedId||current!==d)return
+      const saved=await saveCurrent(true)
+      if(!storedId||current!==d){
+        if(current===d&&saved!==false&&el('notice').textContent){
+          const foot=card.querySelector('.decisionFoot')
+          const note=foot.querySelector('.saveError')||add(foot,'small',null,'saveError')
+          note.setAttribute('role','alert')
+          note.textContent=t('Could not save the original. Keep this tab open. ','原报告未保存，请先保留当前页面。')+el('notice').textContent
+          note.tabIndex=-1
+          note.focus()
+        }
+        return
+      }
     }
     policyDialog(d,root||storedId,false)
   })
@@ -2957,7 +2980,7 @@ function policyDialog(d,root,verify){
     }
   }
   if(verify)show(d.policy)
-  else choose(d.policy.error==='pdf_link')
+  else choose(preferLocalPolicy(d.policy.error))
   modal.showModal()
 }
 
@@ -3059,10 +3082,18 @@ function workChecklist(d,tasks,card,openTask){
     }else if(link&&!link.verified){
       hint.textContent=t('Check who published this policy and when it applied.','请核对政策发布方和生效日期。')
       promote(el('verifyPolicy'))
-    }else if(!documentOnly&&!d.demo&&coverage!=='extracted'&&!link&&el('supplementPolicy')){
-      hint.textContent=t('Add the complete policy before relying on these findings.','先补充完整政策，再判断这些发现。')
+    }else if(!documentOnly&&!d.demo&&coverage!=='extracted'&&el('supplementPolicy')){
+      hint.textContent=preferLocalPolicy(d.policy.error)?
+        t('Ask for a searchable PDF. Add it to a new version and keep the original visit.','请客户提供可搜索的 PDF。补充后另存新版本，原访问记录保留。'):
+        t('Ask for the official link or a searchable PDF. A new version keeps the original visit.','请客户提供政策直达链接或可搜索的 PDF。补充后另存新版本，原访问记录保留。')
       promote(el('supplementPolicy'))
-    }else if(missing||!full||d.partial&&!link){
+    }else if(documentOnly&&!full){
+      hint.textContent=t('Compare the extracted text with the complete original. Request a searchable copy if sections are missing.','请对照原件检查提取内容。若文字缺失，请索取可搜索的完整版本。')
+      guide(t('Check extracted text','查看已提取的文字'),()=>{showTechnical(true);focus(el('original')?'original':'quotes')})
+    }else if(d.pages?.some(x=>!x.report||x.report.comparison.coverage!=='extracted')){
+      hint.textContent=t('Check which pages were missed. Ask the site owner for approved links or the applicable policy.','查看缺少证据的页面，请网站负责人提供获授权的链接或适用政策。')
+      guide(t('View affected pages','查看未查完的页面'),()=>{showTechnical(true);focus('firstGap')})
+    }else if(!full||d.partial&&!link){
       hint.textContent=t('Some evidence is missing. Check what was covered before deciding.','部分证据未取得，请先确认哪些内容还没检查。')
       guide(t('Check coverage','查看检查范围'),()=>{panel.open=true;focus('workChecklist')})
     }else if(reviewed){
@@ -3158,16 +3189,18 @@ function decisionCard(d,site,anchor,ranks,openTask){
     takeaway.textContent=brief.meaning
   }
   supplementPanel(card,d)
-  if(!d.supplement&&!d.demo&&d.mode!=='notice'&&d.mode!=='pdf'&&d.final_host&&(!d.policy.text||d.policy.truncated||d.comparison?.coverage==='short')){
+  if(!d.supplement&&!d.demo&&!d.mode&&d.final_host&&d.comparison.coverage!=='extracted'){
     const gap=add(card,'div',null,'evidenceRecovery')
-    add(gap,'p',(accessMessage(d.policy.error)||t('Policy evidence may be incomplete.','政策证据可能不完整。'))+' '+t('Supplement this report above or save it before reviewing a policy separately.','可在上方补充政策，或先保存再单独复核。'))
+    add(gap,'p',t('Need to read the policy on its own? Save this visit first. A separate review will not update these findings.','只想单独阅读政策？请先保存访问记录。单独复核不会更新本次发现。'))
+    const cause=accessMessage(d.policy.error)
+    if(cause)add(gap,'small',cause)
     if(!storedId)add(gap,'button',t('Save this report','保存本次报告')).onclick=async()=>{
       if(loadingHistory||busy)return
       await saveCurrent(true)
       if(storedId)document.querySelector('.evidenceRecovery button')?.focus()
       else if(el('notice').textContent)el('notice').scrollIntoView({block:'center'})
     }
-    else add(gap,'button',t('Review policy separately','单独复核政策')).onclick=()=>guidedReview.alternative(d.policy.error==='pdf_link'?'pdf':'notice')
+    else add(gap,'button',t('Review policy separately','单独复核政策')).onclick=()=>guidedReview.alternative(preferLocalPolicy(d.policy.error)?'pdf':'notice')
   }
   const chartPanel=add(card,'details',null,'chartPanel')
   add(chartPanel,'summary',t('View priority breakdown','查看优先级分布'))
@@ -3774,12 +3807,12 @@ function render() {
     invalid:t('Cannot read this PDF. Check the file format.','无法读取，请检查 PDF 文件格式。'),
     pages:t('Limit: 100 pages.','文件超过 100 页。'),
     encrypted:t('Encrypted PDFs are unsupported.','暂不支持加密 PDF。'),
-    no_text:t('No text layer detected. Use a searchable PDF.','没有可提取的文字层，请使用可搜索的 PDF。'),
+    no_text:t('No readable text found. Choose a PDF in which you can select and copy words.','没有读到文字。请选择可以选中并复制文字的 PDF。'),
     timeout:t('PDF processing timed out.','PDF 处理超时。'),
     413:t('Limit: 10 MiB.','文件超过 10 MiB。'),
-    502:t('Visit failed. Verify the final URL and browser setup, then try again. Your inputs are retained.','访问失败。请核对最终网址和浏览器环境后重试，已保留输入。'),
+    502:t('Your entries are still here. Check the address with the site owner before trying again.','已保留输入。请先向网站负责人核对网址，再试一次。'),
     500:t('Local connection interrupted. Check the launcher and retry.','本机连接中断，请检查启动程序后重试。'),
-    400:t('Check the public URL and page availability. Use HTTP(S) on port 80 or 443.','请检查公开网址和页面是否可用，仅支持 HTTP(S) 端口 80 或 443。'),
+    400:t('Ask for a direct public link that opens without signing in.','请向网站负责人索取无需登录即可打开的公开链接。'),
     429:t('Another review is running. Try again shortly.','请等当前观测结束。'),
     422:t('Check the URL and selected checklists.','请检查网址和所选法域。')
   })[error] || t('Review failed. Check the local server, browser and network.','观测失败，请检查本地服务、浏览器和网络。')
@@ -3787,10 +3820,28 @@ function render() {
   recovery.replaceChildren()
   recovery.hidden=!error||busy||resultMode||pdfMode||error===429
   if(!recovery.hidden){
-    if(error!=='http_429'&&error!=='challenge'){
-      const correct=add(recovery,'button',t('Edit address','修改网址'))
-      correct.id='editAddress'
-      correct.onclick=()=>{
+    const title=noticeInProgress?t('Could not read this policy','未能读取政策'):t('Could not check the website','未能完成网站检查')
+    const reason=status.textContent
+    status.replaceChildren()
+    add(status,'strong',title+' ')
+    add(status,'span',reason,'failureReason')
+    const assist=error==='challenge'&&!noticeInProgress&&browserReady!==false
+    const local=preferLocalPolicy(error)||error==='challenge'&&!assist
+    const primary=add(recovery,'button',local?t('Use a local PDF','改用本地 PDF'):assist?
+      t('Show assisted review settings','查看人工辅助设置'):t('Edit address','修改网址'),'recoveryPrimary')
+    if(local){
+      primary.id='useLocalPolicy'
+      primary.onclick=()=>guidedReview.alternative('pdf')
+    }else if(assist){
+      primary.id='showAssisted'
+      primary.onclick=()=>{
+        el('advanced').open=true
+        el('assisted').focus()
+        el('accessModes').scrollIntoView({block:'center'})
+      }
+    }else{
+      primary.id='editAddress'
+      primary.onclick=()=>{
         if(noticeInProgress)el('advanced').open=el('noticeMode').open=true
         const field=el(noticeInProgress?'noticeUrl':'url')
         field.focus()
@@ -3798,19 +3849,9 @@ function render() {
         field.scrollIntoView({block:'center'})
       }
     }
-    if(error==='challenge'&&!noticeInProgress&&browserReady!==false){
-      const assist=add(recovery,'button',t('Show assisted review settings','查看人工辅助设置'))
-      assist.id='showAssisted'
-      assist.onclick=()=>{
-        el('advanced').open=true
-        el('assisted').focus()
-        el('accessModes').scrollIntoView({block:'center'})
-      }
-    }
-    add(recovery,'small',t('A policy review checks wording only. It cannot tell you which services the website contacts.',
-      '只复核政策可以查看文字内容，无法确认网站实际连接了哪些服务。'))
-    add(recovery,'button',t('Use a policy URL','改用政策网址')).onclick=()=>guidedReview.alternative('notice')
-    add(recovery,'button',t('Use a local PDF','改用本地 PDF')).onclick=()=>guidedReview.alternative('pdf')
+    add(recovery,'small',policyOnlyHint())
+    if(!noticeInProgress&&error!=='http_429')add(recovery,'button',t('Use a policy URL','改用政策网址')).onclick=()=>guidedReview.alternative('notice')
+    if(!local)add(recovery,'button',t('Use a local PDF','改用本地 PDF')).onclick=()=>guidedReview.alternative('pdf')
   }
   if (!resultMode) return
   el('title').textContent=pdfMode?t('Document review','文档复核报告'):current.final_host
@@ -4029,7 +4070,7 @@ function render() {
   ])
   anchor(cookiePanel,'cookieSnapshot',t('Cookies','Cookie 快照'))
   }
-  if (p.text) {
+  if (p.text && p.matched_lines) {
     const counts = Object.entries(p.matched_lines).map(([k,n])=>label(k)+' · '+n)
     const matches=block(t('Matching lines · Rules ','命中行数 · 规则 ')+p.rules_version,counts.join('\n')+'\n\n'+
       t('Up to five excerpts per topic. No match does not prove omission. Negative statements may match.','每项最多展示 5 条。未匹配不代表政策未披露。命中可能包含否定句。'))
@@ -4124,6 +4165,14 @@ function modelButton(box,topic,quote) {
     finally { button.disabled = false }
   }
 }
+function policyOnlyHint(){
+  return t('A policy review covers the wording only. It cannot show what the website does.','只复核政策可以了解条款，无法确认网站的实际行为。')
+}
+
+function preferLocalPolicy(code){
+  return ['http_429','http_401','http_403','pdf_link','tls','empty_policy','browser','network','unavailable','timeout'].includes(code)||/^http_5\d{2}$/.test(code)
+}
+
 function accessMessage(code){
   const messages={
     client_conflict:t('Choose a unique client name.','请使用不同的客户名称。'),
@@ -4136,15 +4185,15 @@ function accessMessage(code){
     not_found:t('Page not found. Ask the client for the current address.','页面不存在，请向客户确认最新网址。'),
     unavailable:t('The site is temporarily unavailable. Wait for service to resume.','网站暂时不可用，请等待服务恢复。'),
     redirect_loop:t('The site keeps redirecting. Ask for a direct link.','网站反复跳转，请向客户索取直达链接。'),
-    address:t('Check the public address and port (80 or 443).','请核对公开网址和端口（80 或 443）。'),
+    address:t('Use a public page that opens without signing in. Ask the site owner for the direct link.','请使用无需登录即可访问的公开网页，向网站负责人索取直达链接。'),
     no_notice:t('No suitable notice found. Ask for a direct policy link.','未找到合适的政策，请向客户索取政策直达链接。'),
-    network:t('No response. Check your connection.','没有收到响应，请检查网络。'),
-    http_429:t('The site limited requests (HTTP 429). Stop and wait. Use a client-supplied PDF or an authorized notice on a different host.','目标网站限流（HTTP 429）。请暂停访问，等待限制解除。可先复核客户提供的 PDF 或其他获授权域名上的政策。'),
+    network:t('The page did not respond. Check your connection or use a copy of the policy.','网页没有响应。请检查网络，或先使用客户提供的政策文件。'),
+    http_429:t('The site asked us to pause. Wait before visiting again. You can review a local PDF now. (HTTP 429)','网站要求暂停访问，请稍后再试。现在可以先阅读本地 PDF。（HTTP 429）'),
     http_403:t('Access refused (HTTP 403). Check permissions with the site owner.','网站拒绝访问（HTTP 403）。请与客户核实访问权限。'),
     http_401:t('Authentication required. Ask the client for a public notice or PDF.','需要身份认证，请客户提供公开政策或 PDF。'),
     challenge:t('Verification page detected. Use assisted review if the site allows it, or request a PDF.','识别到验证页面。网站允许时可选择人工辅助，或请客户提供 PDF。'),
-    tls:t('Certificate check failed. Ask the site owner to check TLS.','证书校验失败，请网站负责人检查 TLS。'),
-    dns:t('Cannot resolve this host. Check the address and network.','域名解析失败，请检查网址及网络。'),
+    tls:t('We could not confirm the site’s identity. Ask the site owner to check its security certificate.','无法确认网站身份。请网站负责人检查安全证书，确认修复后再访问。'),
+    dns:t('We could not find this website. Check the spelling of the address and your connection.','找不到这个网站。请检查网址拼写和网络连接。'),
     timeout:t('The page took too long to load. Verify the URL or review the PDF.','页面加载超时，请核实网址或改用 PDF。'),
     manual_timeout:t('The three-minute confirmation window expired.','已超过三分钟人工确认时限。'),
     cancelled:t('Assisted review cancelled. No report saved.','已取消人工辅助，本次未保存报告。'),
@@ -4292,7 +4341,7 @@ async function run(demo,revised=false,notice=false,guide=null) {
     if(error&&!guide){
       el('status').tabIndex=-1
       el('status').focus()
-      el('status').scrollIntoView({block:'center'})
+      el('status').scrollIntoView({block:'start'})
     }else if (current) goTop()
   }
 }
