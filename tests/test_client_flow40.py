@@ -1354,3 +1354,60 @@ class ClientFlow(unittest.TestCase):
         self.assertTrue(p.is_disabled("#printDelivery"))
         self.assertTrue(p.locator("#deliveryReview").evaluate("e=>e.scrollWidth<=e.clientWidth"))
         self.assertFalse(self.errors)
+
+    def test_address_feedback_is_local_and_reversible(self):
+        p = self.page
+        p.set_viewport_size({"width": 320, "height": 568})
+        visits = []
+        p.on("request", lambda r: visits.append(r.url) if r.url.endswith("/audit") else None)
+        self.assertTrue(p.evaluate("""document.querySelector('.brand').getBoundingClientRect().right <
+            document.querySelector('#lang').getBoundingClientRect().left"""))
+        for value in ["", "bad address", "ftp://example.org", "https://user:secret@example.org", "https://example.org:9000"]:
+            p.fill("#url", value)
+            p.press("#url", "Enter")
+            self.assertTrue(p.is_visible("#url:focus"))
+            self.assertTrue(p.is_visible("#addressIssue"))
+            self.assertNotIn("secret", p.inner_text("#addressIssue"))
+            self.assertTrue(p.locator("#addressIssue").evaluate("n=>n.getBoundingClientRect().bottom<=innerHeight"))
+        p.fill("#url", "https://example.org/a?token=example-secret-427#part")
+        p.press("#url", "Tab")
+        self.assertTrue(p.is_hidden("#addressIssue"))
+        self.assertTrue(p.is_visible("#stripExtras"))
+        self.assertNotIn("example-secret-427", p.inner_text("#addressExtras"))
+        self.assertIn("token", p.input_value("#url"))
+        p.click("#stripExtras")
+        self.assertEqual(p.input_value("#url"), "https://example.org/a")
+        self.assertTrue(p.is_hidden("#addressExtras"))
+        p.press("#clearAddress", "Enter")
+        self.assertTrue(p.is_visible("#url:focus"))
+        self.assertEqual(p.input_value("#url"), "")
+        self.assertFalse(visits or self.errors)
+
+    def test_preview_navigation_and_keyboard(self):
+        p = self.page
+        p.set_viewport_size({"width": 1280, "height": 720})
+        p.click("#demo")
+        p.wait_for_selector("#clientPrint", timeout=35000)
+        p.press("#clientPrint", "Enter")
+        p.wait_for_selector("#reviewerName:focus")
+        p.fill("#reviewerName", "Review team")
+        p.press(".previewJumps button:last-child", "Enter")
+        p.wait_for_selector('.previewJumps button:last-child[aria-current="location"]')
+        self.assertTrue(p.is_visible(".draftPaper .followUp:focus"))
+        self.assertTrue(p.locator("#reviewerName").evaluate("""n=>n.getBoundingClientRect().top >=
+             n.closest('.deliveryScroll').getBoundingClientRect().top"""))
+        p.set_viewport_size({"width": 960, "height": 650})
+        p.check("#approveDelivery")
+        self.assertTrue(p.locator(".previewJumps button:last-child").evaluate("""n=>n.getBoundingClientRect().bottom <=
+            n.closest('.deliveryScroll').getBoundingClientRect().bottom"""))
+        p.press(".previewJumps button:first-child", "Enter")
+        p.wait_for_selector('.previewJumps button:first-child[aria-current="location"]')
+        p.set_viewport_size({"width": 375, "height": 667})
+        p.press(".previewJumps button:last-child", "Enter")
+        p.wait_for_selector("#editDelivery")
+        p.press("#editDelivery", "Enter")
+        self.assertTrue(p.is_visible("#reviewerName:focus"))
+        self.assertEqual(p.input_value("#reviewerName"), "Review team")
+        p.keyboard.press("Escape")
+        self.assertTrue(p.is_visible("#clientPrint:focus"))
+        self.assertFalse(self.errors)

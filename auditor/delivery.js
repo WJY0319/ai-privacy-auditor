@@ -219,7 +219,19 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
   }
   chooseFormat(short)
   const instructions=add(content,'p',t('Check the preview, then confirm to download the PDF.','核对预览后勾选确认，即可下载 PDF。'),'saveInstructions')
-  const jumps=add(content,'div',null,'previewJumps')
+  const jumps=add(live?editor:content,'div',null,'previewJumps')
+  const sections=[]
+  function trackSection(){
+    if(!sections.length)return
+    const top=content.getBoundingClientRect().top+32
+    const end=content.scrollTop>0&&content.scrollTop+content.clientHeight>=content.scrollHeight-2
+    const active=end?sections.at(-1):sections.filter(item=>item.section.getBoundingClientRect().top<=top).at(-1)||sections[0]
+    for(const item of sections){
+      if(item===active)item.jump.setAttribute('aria-current','location')
+      else item.jump.removeAttribute('aria-current')
+    }
+  }
+  content.addEventListener('scroll',trackSection,{passive:true})
   jumps.setAttribute('role','group')
   jumps.setAttribute('aria-label',t('Review sections','快速核对报告'))
   const preview=add(foot,'button',t('Preview report →','预览报告 →'))
@@ -241,6 +253,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
   }
   let paper
   function edit(){
+    sections.length=0
     jumps.replaceChildren()
     jumps.hidden=instructions.hidden=true
     paper?.remove()
@@ -273,6 +286,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
   }
   function renderPaper(){
     paper?.remove()
+    sections.length=0
     jumps.replaceChildren()
     const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:short?'':e.summary?.value.trim()}))
     paper=build(data,rows,!!includeProfile?.checked,short,exportClient?.value.trim())
@@ -287,6 +301,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
         const section=paper.querySelector(selector)
         if(!section)continue
         const jump=add(jumps,'button',label)
+        sections.push({section,jump})
         jump.onclick=()=>{
           content.scrollTop+=section.getBoundingClientRect().top-content.getBoundingClientRect().top-10
           section.tabIndex=-1
@@ -294,6 +309,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
         }
       }
       jumps.hidden=jumps.childElementCount<2
+      trackSection()
     }
   }
   preview.onclick=()=>{
@@ -374,6 +390,9 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     preview.hidden=true
     back.textContent=t('Edit details ↑','修改信息 ↑')
     back.onclick=()=>{content.scrollTop=0;name.focus({preventScroll:true})}
+    content.tabIndex=0
+    content.setAttribute('role','region')
+    content.setAttribute('aria-label',t('Report preview and details','报告预览与信息'))
     content.onscroll=()=>{back.hidden=content.scrollTop<editor.offsetHeight}
     back.hidden=true
     foot.prepend(instructions)
@@ -391,6 +410,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
         t('Report changed. Review it again before confirming.','报告已修改，请重新核对后确认。')
     }
     function refresh(){
+      content.scrollTop=0
       renderPaper()
       invalidate()
     }

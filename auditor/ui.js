@@ -2349,17 +2349,57 @@ function onboarding(hidden){
 el('helpStart').onclick=()=>guidedReview.start()
 el('tryHistory').onclick=()=>el('historyNav').click()
 el('tryProject').onclick=()=>openProjects()
-el('url').addEventListener('input',event=>event.target.setCustomValidity(''))
-el('url').addEventListener('blur',normalizeAddress)
-el('url').addEventListener('keydown',event=>{if(event.key==='Enter')normalizeAddress()})
-function normalizeAddress(){
+function showAddressExtras(){
+  const extras=el('addressExtras')
+  extras.hidden=pdfMode||!/[?#]/.test(el('url').value)||!el('addressIssue').hidden
+  el('url').setAttribute('aria-describedby',extras.hidden?'addressIssue':'parameterHint')
+}
+el('stripExtras').onclick=()=>{
+  const field=el('url')
+  field.value=field.value.split(/[?#]/,1)[0]
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  field.focus()
+}
+function addressFeedback(message=''){
+  const field=el('url'),issue=el('addressIssue')
+  field.setCustomValidity(message)
+  field.setAttribute('aria-invalid',String(!!message))
+  issue.textContent=message
+  issue.hidden=!message||pdfMode
+  el('clearAddress').hidden=!field.value
+  showAddressExtras()
+}
+el('clearAddress').onclick=()=>{
+  const field=el('url')
+  field.value=''
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  field.focus()
+}
+el('url').addEventListener('input',()=>addressFeedback())
+el('url').addEventListener('blur',()=>normalizeAddress())
+el('url').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing)normalizeAddress()})
+el('url').addEventListener('invalid',event=>{
+  event.preventDefault()
+  normalizeAddress(true)
+  event.target.focus()
+})
+function normalizeAddress(required=false){
   const field=el('url'),value=field.value.trim()
-  if(!pdfMode&&value&&!/^https?:\/\//i.test(value)&&/^[a-z][a-z0-9+.-]*:\/\//i.test(value)){
-    field.setCustomValidity(t('Use a public address starting with https:// or http://.','请输入以 https:// 或 http:// 开头的公开网址。'))
+  if(pdfMode)return
+  if(!value){
+    addressFeedback(required?t('Enter a website address, such as example.com.','请输入网站地址，例如 example.com。'):'')
     return
   }
-  field.setCustomValidity('')
-  if(/^[^\s/:?#@]+\.[^\s/:?#@]+(?:[/?#]|$)/u.test(value)&&!value.includes('@'))field.value='https://'+value
+  if(/^[^\s/:?#@]+\.[^\s/:?#@]+(?:[/?#]|$)/u.test(value))field.value='https://'+value
+  let url
+  try{url=new URL(field.value)}catch{}
+  if(!url||!/^https?:\/\//i.test(field.value)||/[\s\\]/.test(field.value)||field.validity.typeMismatch){
+    addressFeedback(t('Enter a public website, such as example.com or https://example.com.','请填写公开网址，例如 example.com 或 https://example.com。'))
+  }else if(url.username||url.password){
+    addressFeedback(t('Remove the sign-in details and use the public page address.','请删除网址中的登录信息，改用公开页面地址。'))
+  }else if(url.port&&!['80','443'].includes(url.port)){
+    addressFeedback(t('Use the public website address on port 80 or 443.','请使用端口为 80 或 443 的公开网址。'))
+  }else addressFeedback()
 }
 fetch('/setup').then(r=>r.json()).then(data=>{
   browserReady=data.browser
@@ -3368,7 +3408,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     mode==='conflict'?t('Compare the first finding with the policy before asking the client.','先核对首项发现与政策原文，再向客户确认。'):
     mode==='limited'?t('Request the missing evidence before drawing conclusions.','先向客户索取缺失的材料，再判断。'):
     d.mode==='pdf'||d.mode==='notice'?t('Confirm how the policy works in practice with the policy owner.','请政策负责人确认条款在实际工作中如何执行。'):
-    t('Review questions here. For a PDF, select step 4.','先核对要问客户的问题。准备 PDF 请点第 4 步。'))
+    t('Check questions here. PDF is in step 4.','先核对客户问题。第 4 步准备 PDF。'))
   if(mode==='conflict'&&site.highlights.length){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
     first.id='checkFirst'
@@ -3774,7 +3814,8 @@ function feedbackPanel(visible) {
 let readingStops=[]
 function markReadingPosition(){
   if(!readingStops.length)return
-  const current=readingStops.filter(({target})=>target.getBoundingClientRect().top<=96).at(-1)||readingStops[0]
+  const bottom=scrollY>0&&scrollY+innerHeight>=document.documentElement.scrollHeight-2
+  const current=bottom?readingStops.at(-1):readingStops.filter(({target})=>target.getBoundingClientRect().top<=96).at(-1)||readingStops[0]
   for(const stop of readingStops){
     stop.link.classList.toggle('active',stop===current)
     if(stop===current)stop.link.setAttribute('aria-current','location')
@@ -3924,6 +3965,13 @@ function render() {
     CN:t('China · PIPL','中国个人信息保护法'), start:pdfMode?t('Review PDF','分析 PDF'):t('Review website','开始审计'), revision:t('Run changed demo','运行变更版示例')
   }
   for (const [key,value] of Object.entries(labels)) el(key).textContent = value
+  el('parameterHint').textContent=t('The part after ? or # may contain private details. Removing it may change the page.','问号或 # 后可能含个人信息，移除后打开的页面可能不同。')
+  el('stripExtras').textContent=t('Remove ? and # details','移除附加信息')
+  el('clearAddress').setAttribute('aria-label',t('Clear address','清空网址'))
+  el('clearAddress').hidden=!el('url').value
+  el('addressIssue').hidden=pdfMode||!el('addressIssue').textContent
+  if(!pdfMode&&el('url').validity.customError)normalizeAddress(true)
+  showAddressExtras()
   if(busy)el('intro').textContent=''
   if(!busy&&!resultMode&&!pdfMode){
     const client=add(el('intro'),'button',t('start a client review','开始客户审计'))

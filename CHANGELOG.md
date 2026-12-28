@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Check addresses inline before visiting, optionally remove query and fragment details, and review individual reports beside their settings on desktop. Narrow screens keep the single-column preview with a shortcut back to editing.
+
 - Recognize delayed hash routes and accessible policy links. Keep visit evidence when a link stays on the entry page and explain how to request the current notice. Check the official Skill against the web API and an installed package in CI.
 
 - Run a single authorized website check or offline example with the [official Agent Skill](docs/agent-skill.md). Create a local PDF draft in English or Chinese for human review.
