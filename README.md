@@ -1,17 +1,37 @@
-# AI Privacy Auditor
+![AI Privacy Auditor · AI 隐私审计](https://raw.githubusercontent.com/WJY0319/WJY0319/main/assets/privacy.svg)
+
+# AI Privacy Auditor · AI 隐私审计
 
 [![Tests](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/WJY0319/ai-privacy-auditor/actions/workflows/tests.yml)
 [Community Edition 4.0.0](https://github.com/WJY0319/ai-privacy-auditor/releases/latest) · [Apache-2.0](LICENSE) · [中文说明](#中文说明) · [Contribute](CONTRIBUTING.md)
 
-Compare a website’s privacy notice with the cross-site requests and cookie metadata observed in an isolated browser. Trace findings to the original wording, assign a review status and compare evidence after a change.
+**Local-first privacy reviews for developers and privacy teams**  
+**面向开发者与隐私团队的本地网站隐私审计工具**
 
-**[Try the interactive demo](https://wjy0319.github.io/ai-privacy-auditor/)** · **[Download for desktop](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [Docker or source](docs/deployment.md) · [User guide](docs/guide.md) · [Give feedback](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)
+When a site adds a new analytics service, does its privacy notice still describe what visitors encounter? AI Privacy Auditor lets teams compare policy clauses with cross-site requests and cookie metadata observed in an isolated browser, assign follow-up work and retest after a change.
+
+网站接入新的分析工具后，原来的隐私政策还能准确描述用户的实际体验吗？AI Privacy Auditor 帮助团队在本机对照政策条款与浏览器记录，找出需要核实的差异，分配整改任务，再用复测结果验证改动。
+
+> **Evidence for review · 证据边界**  
+> A request attempt alone cannot establish data transfer or a legal violation. 观察到请求尝试，不能单独证明数据已传输或网站存在违规行为。
+
+**[Try the interactive demo · 交互示例](https://wjy0319.github.io/ai-privacy-auditor/)** · **[Download for desktop · 桌面版](https://github.com/WJY0319/ai-privacy-auditor/releases/latest)** · [Docker or source](docs/deployment.md) · [User guide](docs/guide.md) · [Give feedback](https://github.com/WJY0319/ai-privacy-auditor/issues/new?template=feedback.yml)
 
 No account, API key or model required. The built-in demo uses simulated pages. Optional local AI runs through Ollama and is off by default.
 
 [Page discovery, multi-page PDF, remediation and saved trends · 多页面审计、截图与趋势](docs/page-evidence.md)
 
 [Qwen2.5 and Qwen3 comparison](benchmarks/validation35.md) · [Local AI across selected pages](docs/page-evidence.md#review-selected-pages-locally) · [v3.4 website checks and error analysis](benchmarks/validation34.md)
+
+## From observation to retest · 从观测到复测
+
+| Step · 步骤 | What to inspect · 核查内容 |
+| --- | --- |
+| Observe · 观测 | Compare separate visits before a choice, after rejection and after acceptance. 分别记录选择前、拒绝后和同意后的浏览器行为。 |
+| Review · 核实 | Check whether the notice names a provider or only a category. 区分政策点名的服务商与仅提及的服务类别。 |
+| Retest · 复测 | Link a new visit to the original task and compare evidence. 将新记录关联至原任务，标明已解决和仍待核实的事项。 |
+
+**[中文操作指南](#中文说明)** · [Desktop walkthrough](#try-a-retest-in-the-desktop-app) · [Deployment](docs/deployment.md)
 
 ## Start a client review
 
@@ -83,6 +103,13 @@ AI Privacy Auditor 在本机对照隐私政策原文、跨站请求和 Cookie �
 在线示例由 GitHub Pages 托管，使用虚构数据，不扫描真实网站、不保存选择、不调用模型。也可在本机应用的 **快速入门 → 打开交互示例** 离线体验。下方步骤适用于桌面端。
 
 完整解压后保留启动器旁的 runtime 目录。Apple 芯片 Mac 打开 `Open.command`，Windows x64 打开 `Open.bat`，Ubuntu x64 运行 `bash Open.sh`。安装包内含 Python 和 Chromium，未签名，请遵守设备安全策略。
+
+### 客户项目与证据管理
+
+- **授权与范围**　进入「客户工作台」新建客户，登记获授权的网址与有效期。保存授权后仍需手动启动检查。[客户工作流](docs/clients.md)
+- **跟进与报告**　按客户查看历史记录，指定负责人和截止日期，关联复测，并导出含 APP 与 GDPR 复核参考的报告。可在本地存储设置中启用数据库加密和加密恢复。[报告与备份](docs/protection.md)
+- **访问受限**　如果页面无法完整加载，可在许可范围内使用桌面辅助访问，或单独查阅官方政策。报告会区分证据缺失和已观察到的行为。[受限访问指南](docs/access.md)
+- **多站点检查**　在项目列表中选择已授权的网址，确认时逐项检查，包括被筛选条件隐藏的项目。[批量检查](docs/workspace.md)
 
 ### 用内置示例试一次复测
 
