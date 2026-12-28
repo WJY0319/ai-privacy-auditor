@@ -47,6 +47,43 @@ function deliverySection(paper,rows,tasks,records,short){
   }
 }
 
+// Send just the recipient's copy. No working forms, raw HTML, URLs to load or private records.
+function clientCopy(root){
+  return Array.from(root.childNodes,node=>{
+    if(node.nodeType===Node.TEXT_NODE)return node.textContent
+    const attrs={}
+    if(node.className)attrs.class=node.className
+    if(node.dataset.rank)attrs.rank=node.dataset.rank
+    if(node.dataset.mode)attrs.mode=node.dataset.mode
+    if(node.scope)attrs.scope=node.scope
+    if(node.style.width)attrs.width=node.style.width
+    if(node.style.breakInside)attrs.keep=node.style.breakInside
+    if(node.localName==='img')attrs.jpeg=node.src.replace(/^data:image\/jpeg;base64,/,'')
+    return [node.localName,attrs,clientCopy(node)]
+  })
+}
+
+async function localClientPdf(paper){
+  const response=await fetch('/export/client-pdf',{
+    method:'POST',headers:{'Content-Type':'application/json','X-Client-Export':'1'},
+    body:JSON.stringify({language:document.documentElement.lang,content:clientCopy(paper)}),
+    signal:AbortSignal.timeout(40000)
+  })
+  if(!response.ok||response.headers.get('Content-Type')!=='application/pdf')throw Error('pdf')
+  const blob=await response.blob()
+  if(await blob.slice(0,5).text()!=='%PDF-')throw Error('pdf')
+  return blob
+}
+
+function downloadCopy(blob,short){
+  const link=document.createElement('a')
+  const stamp=new Date().toISOString().slice(0,19).replace(/:/g,'-')
+  link.download='privacy-'+(short?'summary':'review')+'-'+stamp+'Z.pdf'
+  link.href=URL.createObjectURL(blob)
+  try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),60000)}
+  return link.download
+}
+
 // The preview and the print target share the same nodes. Discard approval on every edit.
 async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
   if(el('deliveryReview'))return
@@ -181,7 +218,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     entries.push({pick,item,summary,answered:row.answered})
   }
   chooseFormat(short)
-  const instructions=add(content,'p',t('After approval, choose Save as PDF in the print window. Turn off browser headers and footers.','确认后，在打印窗口选择“另存为 PDF”，并关闭浏览器页眉和页脚。'),'saveInstructions')
+  const instructions=add(content,'p',t('Check the preview, then confirm to download the PDF.','核对预览后勾选确认，即可下载 PDF。'),'saveInstructions')
   const jumps=add(content,'div',null,'previewJumps')
   jumps.setAttribute('role','group')
   jumps.setAttribute('aria-label',t('Review sections','快速核对报告'))
@@ -194,8 +231,14 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
   confirm.id='approveDelivery'
   confirm.type='checkbox'
   approval.append(t('I checked the content and privacy of this report.','我已核对报告内容和隐私信息。'))
-  const submit=add(foot,'button',portfolio?t('Open client PDF view','打开客户报告'):t('Print / Save PDF','打印 / 另存为 PDF'))
+  const submit=add(foot,'button',portfolio?t('Open client PDF view','打开客户报告'):t('Print','打印'))
   submit.id='printDelivery'
+  const download=add(foot,'button',t('Download PDF','下载 PDF'))
+  download.id='downloadDelivery'
+  download.hidden=portfolio
+  function enableExport(allowed){
+    submit.disabled=download.disabled=!allowed
+  }
   let paper
   function edit(){
     jumps.replaceChildren()
@@ -203,7 +246,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     paper?.remove()
     title.textContent=t('Prepare client report','准备客户报告')
     editor.hidden=preview.hidden=false
-    back.hidden=approval.hidden=submit.hidden=true
+    back.hidden=approval.hidden=submit.hidden=download.hidden=true
     confirm.checked=false
     status.hidden=false
     content.scrollTop=0
@@ -216,7 +259,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
   }
   back.onclick=()=>{edit();name.focus({preventScroll:true})}
   confirm.onchange=()=>{
-    submit.disabled=!confirm.checked||!name.value.trim()
+    enableExport(confirm.checked&&!!name.value.trim())
     if(live){
       status.hidden=true
       instructions.hidden=!confirm.checked
@@ -259,22 +302,44 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     title.textContent=portfolio?t('Review before sharing','交付前核对'):t('Review before saving','保存前核对报告')
     editor.hidden=preview.hidden=status.hidden=true
     back.hidden=approval.hidden=submit.hidden=false
+    download.hidden=portfolio
     confirm.checked=false
-    submit.disabled=true
+    enableExport(false)
     content.scrollTop=0
     title.tabIndex=-1
     title.focus({preventScroll:true})
   }
-  submit.onclick=async()=>{
+  submit.onclick=()=>deliver(false)
+  download.onclick=()=>deliver(true)
+  async function deliver(asFile){
     if(!confirm.checked||!name.value.trim()||checking||!paper)return
     const w=portfolio?window.open('','_blank'):null
     if(portfolio&&!w){status.hidden=false;status.textContent=t('Allow a local report tab.','请允许打开本地报告标签页。');return}
     if(w)w.opener=null
     editor.inert=true
-    checking=close.disabled=back.disabled=confirm.disabled=submit.disabled=true
+    checking=close.disabled=back.disabled=confirm.disabled=true
+    enableExport(false)
+    if(asFile){
+      instructions.hidden=true
+      status.hidden=false
+      status.textContent=t('Preparing your PDF locally…','正在本机生成 PDF…')
+    }
+    async function checkRecords(){
+      const records=await load()
+      if(initial!==fingerprint(records))throw Error('changed')
+      return records
+    }
     try{
-      const fresh=await load()
-      if(initial!==fingerprint(fresh))throw Error('changed')
+      const fresh=await checkRecords()
+      if(asFile){
+        const blob=await localClientPdf(paper).catch(()=>{throw Error('pdf')})
+        // Rendering can take several seconds. Never deliver a stale snapshot.
+        await checkRecords()
+        const filename=downloadCopy(blob,short)
+        dialog.close()
+        send(paper,null,fresh,filename)
+        return
+      }
       await Promise.all([...paper.querySelectorAll('img')].map(img=>img.decode()))
       paper.classList.remove('draftPaper')
       for(const link of paper.querySelectorAll('a'))link.inert=false
@@ -283,8 +348,14 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     }catch(e){
       w?.close()
       if(live)instructions.hidden=true
-      confirm.checked=false
       status.hidden=false
+      if(e.message==='pdf'){
+        enableExport(true)
+        status.textContent=t('PDF generation failed. Retry or choose Print and select Save as PDF. Your entries are still here.',
+          'PDF 未能生成，填写内容已保留。可重试，或点「打印」后选择「另存为 PDF」。')
+        return
+      }
+      confirm.checked=false
       status.textContent=e.message==='changed'?t('Records changed. Cancel and reopen to review the latest version.','记录已变更，请取消后重新打开，核对最新版本。'):
         t('Unable to verify the report. Reopen and retry.','暂时无法复核报告，请重新打开后重试。')
     }finally{editor.inert=false;checking=close.disabled=back.disabled=confirm.disabled=false}
@@ -307,13 +378,12 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     back.hidden=true
     foot.prepend(instructions)
     instructions.setAttribute('role','status')
-    instructions.textContent=t('Choose Save as PDF in the print window. Turn off headers and footers.',
-      '在打印窗口选择「另存为 PDF」，关闭页眉和页脚。')
+    instructions.textContent=t('Ready to download. The PDF is generated locally.','已确认，可下载 PDF。文件在本机生成。')
     let approvalCleared=false
     function invalidate(){
       if(confirm.checked)approvalCleared=true
       confirm.checked=false
-      submit.disabled=true
+      enableExport(false)
       confirm.disabled=!name.value.trim()
       instructions.hidden=true
       status.hidden=!confirm.disabled&&!approvalCleared

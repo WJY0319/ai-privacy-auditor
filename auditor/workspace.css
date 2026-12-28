@@ -1112,3 +1112,15 @@ main:has(#dailyWork .dailyRow) #form #start:disabled{background:#edf3f2;color:#5
  #deliveryReview.liveReview .deliveryControls #editDelivery{order:1}
  #deliveryReview.liveReview .deliveryControls #printDelivery{order:2}
 }
+
+/* Prefer a local file. Keep system printing available as a fallback. */
+#deliveryReview #downloadDelivery{min-height:44px;background:var(--accent);color:white;order:3;margin:0}
+#deliveryReview #downloadDelivery:disabled{background:#e5ebef;color:#52667a;cursor:not-allowed}
+#deliveryReview #printDelivery:has(+ #downloadDelivery:not([hidden])){background:none;color:#315569;border:0;text-decoration:underline;text-underline-offset:3px;flex:none}
+#deliveryReview #printDelivery:disabled:has(+ #downloadDelivery:not([hidden])){color:#52667a;text-decoration:none}
+#deliveryReview .deliveryControls small:not([hidden]){flex-basis:100%}
+#printReturn{overflow-wrap:anywhere}
+@media(max-width:680px){
+ #deliveryReview #downloadDelivery{flex:1;white-space:nowrap}
+ #deliveryReview .deliveryControls:has(#downloadDelivery:not([hidden])) label{flex-basis:100%}
+}

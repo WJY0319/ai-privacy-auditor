@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Download an approved individual report as a locally generated PDF. The app checks for changed records before and after rendering. If generation fails, retry with your entries intact or use the print window.
+
 - Reuse the entered website address in guided setup and open the client PDF directly from step 4. Ordinary reports now preview edits immediately. Changes clear approval, and reports with client follow-up retain a separate content review.
 
 - Save a review for later from the decision brief. Resume the highest-priority task from home, including tasks on standalone website and PDF reports. Return to the workspace directly after saving a task.

@@ -2717,7 +2717,7 @@ function pageAppendix(paper,pages,include){
     if(page.screenshot?.status==='unavailable')add(box,'p',t('Screenshot unavailable','截图不可用'))
   })
   if(!include)return
-  const gallery=add(paper,'div',null,'appendix')
+  const gallery=pages.length===1?index:add(paper,'div',null,'appendix')
   add(gallery,'h2',t('Viewport evidence','首屏截图证据'))
   for(const [i,item] of pages.entries()){
     const hash=item.report?.screenshot?.sha256
@@ -3439,7 +3439,7 @@ function clientReport(d,locationOf,actions,anchor){
   short.onchange=()=>{fields.short=short.checked;if(include){include.checked=false;include.disabled=short.checked}}
   if(include)include.disabled=short.checked
   mode.append(t('Executive summary only · omit evidence appendix','仅管理层摘要，省略证据附录'))
-  add(panel,'p',t('Optional fields stay in this tab for this report. They appear in the client PDF only. Full reports include excerpts and identifiers. Choose Save as PDF and turn off browser headers and footers.','选填信息仅用于当前标签页的本份客户报告，不写入历史或 JSON。完整版含摘录和标识符。打印时请选择「另存为 PDF」并关闭浏览器页眉页脚。'))
+  add(panel,'p',t('Optional details appear only in the client report. Check excerpts and identifiers before downloading. The local app creates the PDF without saving a copy to history.','选填信息仅用于本份客户报告，不写入历史或 JSON。请先核对摘录和标识信息，再在本机下载 PDF。'))
   add(panel,'button',t('Clear client details','清空客户信息')).onclick=()=>inputs.forEach(input=>{input.value='';input.oninput()})
   const ranks=[1,2,3].map(priorityName)
   const legend=t('P1 · Apparent contradiction   /   P2 · Missing evidence or unclear scope   /   P3 · Routine validation',
@@ -3621,24 +3621,30 @@ function clientReport(d,locationOf,actions,anchor){
       clientName:visit&&!fields.client?.trim()?profile.name:'',clientDraft:fields.client||'',
       build:buildPaper,
       updateClient:(paper,value)=>setClient(paper.querySelector('.paperMeta'),value),
-      send:(paper,_window,records)=>{
+      send:(paper,_window,records,filename)=>{
         reviewedExports.set(d,JSON.stringify(records))
         el('workChecklist')?.refresh()
         if(include)include.checked=false
-        paper.id='clientPaper'
-        document.body.append(paper)
-        window.addEventListener('afterprint',()=>{
-          paper.remove()
+        function returnToResults(){
           if(current!==d||editing||!btn.isConnected)return
           const notice=el('printReturn')||add(el('decision'),'div',null,'transient')
           notice.id='printReturn'
           notice.setAttribute('role','status')
           notice.tabIndex=-1
-          notice.textContent=t('Check that the PDF is in your chosen folder. If you cancelled, choose Client PDF to try again.',
+          notice.textContent=filename?t('Download requested. Check your browser downloads for '+filename,
+            '已请求下载，请在浏览器的下载列表中查看 '+filename):
+            t('Check that the PDF is in your chosen folder. If you cancelled, choose Client PDF to try again.',
             '请到所选文件夹确认 PDF 是否已保存。如果取消了打印，可点「客户 PDF」重试。')
           el('reviewSteps').after(notice)
           notice.focus({preventScroll:true})
           el('reviewSteps').scrollIntoView({block:'start'})
+        }
+        if(filename){returnToResults();return}
+        paper.id='clientPaper'
+        document.body.append(paper)
+        window.addEventListener('afterprint',()=>{
+          paper.remove()
+          returnToResults()
         },{once:true})
         window.print()
       }

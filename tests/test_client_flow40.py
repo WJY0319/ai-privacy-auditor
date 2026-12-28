@@ -41,7 +41,7 @@ class ClientFlow(unittest.TestCase):
                 return route.abort()
             if url.path in ("/models", "/ai/device"):
                 return route.fulfill(status=503, json={})
-            headers = {k: v for k, v in request.headers.items() if k in ("content-type", "x-history", "x-review", "x-evidence")}
+            headers = {k: v for k, v in request.headers.items() if k in ("content-type", "x-history", "x-review", "x-evidence", "x-client-export")}
             r = client.request(request.method, url.path + ("?" + url.query if url.query else ""), headers=headers, content=request.post_data_buffer)
             route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", "text/plain"),
                           headers={"x-review": r.headers.get("x-review", "")})
@@ -1247,6 +1247,65 @@ class ClientFlow(unittest.TestCase):
         self.assertFalse(p.is_checked("#approveDelivery"))
         p.keyboard.press("Escape")
         self.assertEqual(visit.await_count, 1)
+        self.assertFalse(self.errors)
+
+    def test_direct_pdf_download_and_retry(self):
+        p = self.page
+        p.set_viewport_size({"width": 375, "height": 667})
+        p.click("#demo")
+        p.wait_for_selector("#clientPrint", timeout=35000)
+        p.click("#clientPrint")
+        p.fill("#reviewerName", "Review team")
+        p.fill("#exportClient", "Example client")
+        self.assertTrue(p.is_disabled("#downloadDelivery"))
+        p.check("#approveDelivery")
+        p.route("**/export/client-pdf", lambda r: r.fulfill(status=503), times=1)
+        p.click("#downloadDelivery")
+        p.locator(".deliveryControls small").filter(has_text="Retry").wait_for()
+        self.assertTrue(p.is_enabled("#printDelivery"))
+        self.assertEqual(p.input_value("#exportClient"), "Example client")
+        p.click("#briefFormat")
+        self.assertTrue(p.is_disabled("#downloadDelivery"))
+        p.check("#approveDelivery")
+        self.assertTrue(p.locator("#deliveryReview").evaluate("e=>e.scrollWidth<=e.clientWidth"))
+        with p.expect_download(timeout=35000) as event:
+            p.click("#downloadDelivery")
+        saved = event.value
+        self.assertTrue(saved.suggested_filename.startswith("privacy-summary-"))
+        pdf = PdfReader(saved.path())
+        self.assertEqual(len(pdf.pages), 1)
+        text = pdf.pages[0].extract_text()
+        self.assertIn("Example client", text)
+        self.assertIn("Review team", text)
+        self.assertNotIn("Follow-up checklist", text)
+        self.assertIn(saved.suggested_filename, p.inner_text("#printReturn"))
+        self.assertFalse(self.errors)
+
+    def test_download_rechecks_changes_during_render(self):
+        p = self.page
+        p.click("#demo")
+        p.wait_for_selector("#saveForLater", timeout=35000)
+        p.once("dialog", lambda d: d.accept())
+        p.click("#saveForLater")
+        p.click(".dailyRow button")
+        p.click("#clientPrint")
+        p.fill("#reviewerName", "Reviewer")
+        p.check("#approveDelivery")
+        downloads = []
+        p.on("download", lambda d: downloads.append(d))
+        pending = []
+        p.route("**/export/client-pdf", lambda r: pending.append(r), times=1)
+        with p.expect_request("**/export/client-pdf"):
+            p.click("#downloadDelivery")
+        self.assertTrue(p.is_disabled("#downloadDelivery"))
+        self.assertTrue(p.evaluate("""async () => (await archiveRequest('/'+storedId+'/tasks/row:0',
+          {method:'PUT',headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({state:'resolved',note:'Sensitive',revision:0})})).ok"""))
+        pending[0].fulfill(content_type="application/pdf", body=b"%PDF-1.7")
+        p.locator(".deliveryControls small").filter(has_text="Records changed").wait_for()
+        self.assertFalse(p.is_checked("#approveDelivery"))
+        self.assertTrue(p.is_disabled("#downloadDelivery"))
+        self.assertFalse(downloads)
         self.assertFalse(self.errors)
 
     def test_first_review_and_export_choices(self):

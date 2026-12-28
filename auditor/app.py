@@ -18,6 +18,7 @@ from .access import AccessError, reason
 from .scan import scan, DEMO
 from .multipage import targets, consistency, scope, DEMO_PATHS
 from .pdf import MAX_BYTES, document_report
+from . import report_pdf
 from .compare import compare
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
@@ -27,6 +28,7 @@ from . import __version__, ai_setup, projects, vault, correspondence, revisions
 app = FastAPI(title="AI Privacy Auditor", version=__version__, lifespan=projects.lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(router)
+app.include_router(report_pdf.router)
 app.include_router(revisions.router)
 app.include_router(correspondence.router)
 app.include_router(projects.router)

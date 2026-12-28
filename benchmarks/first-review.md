@@ -20,20 +20,22 @@ In the simulated case, English and Chinese at 375 × 667 and 1280 × 720 showed 
 
 Start with a loaded empty workspace. Enter `shop.example.com` using the ordinary website form. The test substitutes an offline browser fixture at the scanner boundary, checks the submitted URL and rejects the demo button route. It does not contact a public site. Confirm that the leading finding shows a contact attempt to metrics.example.org. The operator and purpose remain unknown. Ask for a mapping between external addresses, suppliers and business functions. Do not infer a violation.
 
-Open the linked question, return to the report, choose the PDF format, add the fictional client and reviewer, preview and approve. For the full report, jump to the action list. The benchmark intercepts the operating system print dialog and renders the approved document with Chromium's PDF engine. The run ends when the file has been written. It checks extracted text for the recipient, reviewer, host, simulation label, task ID and the presence or absence of detailed request evidence.
+Open the linked question, return to the report, open Client PDF, optionally select the summary, and enter a fictional client and reviewer. Check the live preview and jump to the action list for the full report. Approve and download. The benchmark waits for a real browser download, reads the saved file and checks that the site was visited only once. It then verifies the recipient, reviewer, host, simulation label, task ID and inclusion or exclusion of detailed request evidence in the PDF.
+
+#### 2026-12-28 · Local download
 
 | Locale and Chrome viewport | Full PDF | Summary PDF |
 | --- | ---: | ---: |
-| Chinese 1280 × 900 | 4.82 s | 4.70 s |
-| Chinese 375 × 812 | 4.64 s | 4.60 s |
-| English 1280 × 900 | 3.92 s | 3.93 s |
-| English 375 × 812 | 3.93 s | 3.89 s |
+| Chinese 1280 × 900 | 5.49 s | 5.20 s |
+| Chinese 375 × 812 | 5.50 s | 5.35 s |
+| English 1280 × 900 | 4.79 s | — |
+| English 375 × 812 | — | — |
 
-Each cell is a single automated run. Both formats took 11 actions. Previously the Chinese desktop run took 13, including leaving the dialog to find the client field. Preview now takes 8 actions instead of 11 for the full report. The additional jump to the action list is included after preview. Each field entry, click or checkbox counts once. These numbers exclude keystrokes, scrolling, OS print controls, startup and language choice. The narrow viewport uses desktop Chrome.
+Each recorded cell is one automated run. Chrome timed out starting the next session, leaving three combinations without new timing data. The narrow layout uses desktop Chrome. Both formats took 10 actions, down from 11 in the earlier print workflow, which also required using the system print dialog. The live preview appeared after 7 actions for the full report and 8 for the summary. Each field entry, click or checkbox counts once. Timings exclude startup, language choice, human reading and live network delays. Action counts exclude scrolling and individual keystrokes.
 
 Run `python -m benchmarks.first_export --chinese --output check.pdf` with the test dependencies and local Chrome. Use a new output filename for each run. Add `--mobile` for narrow layout or `--summary` for the short PDF. Omit `--chinese` for English.
 
-### 五分钟目标的情景估算
+### 五分钟目标的情景估算（旧打印流程，仅作历史参考）
 
 自动化计时不包含阅读与人工判断。为估算首次使用的时间，另计 90 秒，其中填写网址和选择入口 15 秒，理解首项发现并查阅客户问题 40 秒，填写交付信息和选择版本 20 秒，确认与系统另存为操作 15 秒。再按每分钟 300 个中文阅读单位或 180 个英文阅读单位估算逐页阅读时间。每个汉字和每段连续的英文字母或数字各计一个单位。这些是本轮测试的假设，尚无真人数据支持。
 

@@ -26,8 +26,6 @@ def rehearse(chinese=False, mobile=False, output=None, summary=False):
             return await scan("", demo=True, demo_language="zh" if chinese else "en")
 
         visit = case.enterContext(patch("auditor.app.scan", side_effect=fixture))
-        # Replace the OS printer dialog only. Render the approved node with Chromium.
-        page.evaluate("window.print=()=>{window.printRequested=true}")
         actions = 0
         stages = []
         start = perf_counter()
@@ -63,10 +61,10 @@ def rehearse(chinese=False, mobile=False, output=None, summary=False):
             act("#briefFormat")
         act("#exportClient", "Harbour Studio")
         act("#reviewerName", "Review team")
-        act("#previewDelivery")
+        assert page.is_hidden("#previewDelivery")
         preview = page.locator(".draftPaper")
         assert "Harbour Studio" in preview.inner_text()
-        assert page.is_disabled("#printDelivery")
+        assert page.is_disabled("#downloadDelivery")
         assert page.locator("#deliveryReview").evaluate("e=>e.scrollWidth<=e.clientWidth")
         assert page.locator(".deliveryScroll").evaluate("e=>e.scrollWidth<=e.clientWidth")
         mark("preview")
@@ -77,9 +75,12 @@ def rehearse(chinese=False, mobile=False, output=None, summary=False):
             act(".previewJumps button:last-child")
             assert page.locator(".draftPaper .followUp").evaluate("e=>e===document.activeElement")
         act("#approveDelivery", True)
-        act("#printDelivery")
-        page.wait_for_function("window.printRequested===true")
-        data = page.pdf(prefer_css_page_size=True, print_background=True)
+        with page.expect_download(timeout=40000) as event:
+            act("#downloadDelivery")
+        saved = event.value
+        data = saved.path().read_bytes()
+        assert saved.suggested_filename in page.inner_text("#printReturn")
+        visit.assert_awaited_once()
         if output:
             with output.open("xb") as file:
                 file.write(data)
