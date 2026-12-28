@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Run a single authorized website check or offline example with the [official Agent Skill](docs/agent-skill.md). Create a local PDF draft in English or Chinese for human review.
+
 - Download an approved individual report as a locally generated PDF. The app checks for changed records before and after rendering. If generation fails, retry with your entries intact or use the print window.
 
 - Reuse the entered website address in guided setup and open the client PDF directly from step 4. Ordinary reports now preview edits immediately. Changes clear approval, and reports with client follow-up retain a separate content review.

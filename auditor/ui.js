@@ -3693,7 +3693,7 @@ function clientReport(d,locationOf,actions,anchor){
     const button=add(box,'button',t('Open task ','查看任务 ')+taskId(i)+' ↗','taskJump')
     button.onclick=()=>openTask(i)
   }
-  return {plan:summary,linkTask}
+  return {plan:summary,linkTask,buildPaper}
 }
 
 // Build only from fixed choices. Never pass a report or user-entered text here.
@@ -4050,7 +4050,7 @@ function render() {
     section.id=id
     entries.set(id,name)
   }
-  const {plan,linkTask}=clientReport(d,locationOf,actions,anchor)
+  const {plan,linkTask,buildPaper}=clientReport(d,locationOf,actions,anchor)
   const detail = block(pdfMode?t('Document coverage','文档覆盖范围'):t('Evidence comparison','证据对照'),
     pdfMode?t('Text only. Page numbers refer to the source PDF. Reading order can vary.','仅分析文字，页码指原始 PDF 的物理页序。排版可能影响阅读顺序。') :
     t('Topic matches do not establish a service relationship. Review scope and consent conditions. Up to three quotes per topic. If the first three are direct denials, a later alternative takes precedence. Labels describe wording only.',d.comparison.limits) +
@@ -4277,6 +4277,16 @@ function render() {
     add(raw,'button',t('Back to findings','返回证据对照'),'back').onclick=()=>detail.scrollIntoView()
   }
   readingGuide(nav,entries,d,metrics,plan)
+  return buildPaper
+}
+
+// The local skill has no reviewer, saved engagement or client correspondence.
+function agentDraft(data,short){
+  installReport(JSON.stringify(data),'')
+  const build=render()
+  const paper=build({tasks:{}},[],false,short)
+  add(paper.querySelector('.coverBand'),'div',t('DRAFT · Human review required','草稿 · 待人工复核'),'reviewStamp')
+  return {language:document.documentElement.lang,content:clientCopy(paper)}
 }
 function modelButton(box,topic,quote) {
   const button = add(box,'button',t('Review only this quote with the local model','仅将本句交给本机模型复核'))

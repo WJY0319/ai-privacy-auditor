@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Privacy Auditor"
+  short_description: "Check website privacy locally and draft a PDF"
+  default_prompt: "Use $ai-privacy-auditor to run an offline example and create a privacy review PDF for human review."

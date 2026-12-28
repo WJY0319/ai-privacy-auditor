@@ -13,6 +13,8 @@ No account, API key or model required. The built-in demo uses simulated pages. O
 
 [Qwen2.5 and Qwen3 comparison](benchmarks/validation35.md) · [Local AI across selected pages](docs/page-evidence.md#review-selected-pages-locally) · [v3.4 website checks and error analysis](benchmarks/validation34.md)
 
+[Official Agent Skill](docs/agent-skill.md) · Ask your assistant for an offline demo, a passive website check or a local PDF draft. Available in this source checkout.
+
 ## Start a client review
 
 Choose **Start a client review** on the home screen. For the first client, enter the approved page, permission reference and dates together. Check the scope, then choose **Check and save**. [First-use rehearsal](benchmarks/first-review.md) [Client workflow](docs/clients.md) · [Offline detection checks](benchmarks/validation40.md)
@@ -89,6 +91,8 @@ Only review sites you trust and have permission to visit. Live pages run scripts
 [Website tests and error analysis](benchmarks/validation31.md) · [Model evaluation](benchmarks/insights.md) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
 ## 中文说明
+
+[官方 Agent Skill](docs/agent-skill.md) · 用自然语言发起本地检查，生成中文或英文 PDF 草稿。当前提供源码版。
 
 首次使用可从首页选择 **开始客户审计**，一次登记客户、网址与授权。核对范围后点击 **检查并归档**。在决策摘要切换 **重点问题**、**所需材料** 和 **整改顺序**。打开 **审计工作清单** 查看进度。可在 **历史报告** 按客户、网站、日期或编号搜索。[四步操作说明](docs/guide.md#四步操作)
 
