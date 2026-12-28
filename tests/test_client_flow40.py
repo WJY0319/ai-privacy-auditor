@@ -778,6 +778,8 @@ class ClientFlow(unittest.TestCase):
         p.set_viewport_size({"width": 375, "height": 667})
         for text, code, expected, source in [
             ("", "pdf_link", "opens a PDF", "file"),
+            ("", "inline_notice", "direct policy link or PDF", "url"),
+            ("", "", "no policy link on this page", "url"),
             ("", "no_notice", "could not read the policy", "url"),
             ("Privacy", "", "only an excerpt", "url"),
         ]:

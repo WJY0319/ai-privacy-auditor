@@ -41,6 +41,14 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), dict(simulated=False, partial=True,
             policy="missing", external_hosts=1, cookies=1, human_review_required=True))
 
+    def test_no_link_does_not_mean_no_policy(self):
+        report = dict(demo=False, partial=True, comparison=dict(coverage="missing"),
+                      policy={"status": "未发现候选链接"}, third_party_attempts=[], cookies=[])
+        output = io.StringIO()
+        with patch.object(agent, "scan", return_value={}), patch.object(agent, "finish", return_value=report), redirect_stdout(output):
+            self.assertEqual(agent.main(["--url", "https://example.org/", "--authorized"]), 0)
+        self.assertEqual(json.loads(output.getvalue())["next_step"], "locate_current_notice")
+
     def test_offline_draft(self):
         with TemporaryDirectory() as tmp:
             for lang, short, mark, fixture in (

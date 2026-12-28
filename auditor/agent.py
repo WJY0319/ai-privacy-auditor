@@ -83,6 +83,10 @@ def main(argv=None):
                       policy=report["comparison"]["coverage"],
                       external_hosts=len({r["host"] for r in report["third_party_attempts"]}),
                       cookies=len(report["cookies"]), human_review_required=True)
+        if report.get("policy", {}).get("error") == "inline_notice":
+            result["next_step"] = "request_direct_notice_or_pdf"
+        elif report.get("policy", {}).get("status") == "未发现候选链接":
+            result["next_step"] = "locate_current_notice"
         if args.pdf:
             stage = "pdf"
             data = asyncio.run(asyncio.wait_for(draft(report, args.lang, args.summary), 55))

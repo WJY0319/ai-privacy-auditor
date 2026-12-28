@@ -26,8 +26,22 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Check Chrome
         run: google-chrome --version
-      - name: Run unit and simulated browser tests
+      - name: Run unit, browser and Agent Skill parity tests
         run: python -m unittest discover -v
+      - name: Verify installed Agent Skill PDF outside the checkout
+        run: |
+          python -m pip install --no-deps --target "$RUNNER_TEMP/skill-package" .
+          cd "$RUNNER_TEMP"
+          export PYTHONPATH="$RUNNER_TEMP/skill-package"
+          python -m auditor.agent --demo --lang en --summary --pdf skill.pdf > skill.json
+          python - <<'PY'
+          import json, pathlib
+          from pypdf import PdfReader
+          result = json.loads(pathlib.Path("skill.json").read_text())
+          assert result["simulated"] and result["draft_saved"] and result["human_review_required"]
+          pages = PdfReader("skill.pdf").pages
+          assert len(pages) == 1 and "Human review required" in pages[0].extract_text()
+          PY
       - name: Create an offline baseline
         run: python -m auditor.cli scan --demo original --out "$RUNNER_TEMP/original"
       - name: Exercise the published action with simulated changes

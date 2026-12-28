@@ -2795,6 +2795,8 @@ function decisionPlan(d,site){
     if(documents)gaps.push(t('Check the original for missing pages or text. Website activity was not tested.','请对照原件核对缺页和缺失文字。本次未检查网站行为。'))
     else if(d.pages?.length)gaps.push(t(`Policy text is missing or incomplete on ${limited} page(s). Confirm which notice applies to each.`,`${limited} 页的政策文字缺失或不完整，请逐页核对适用版本。`))
     else if(pdfLink)gaps.push(t('The policy link opens a PDF. We could not compare its text with the visit.','政策链接指向 PDF，本次未能将文件内容与访问记录对照。'))
+    else if(d.policy.error==='inline_notice')gaps.push(accessMessage('inline_notice'))
+    else if(missingPolicy&&!d.policy.error&&d.policy.status==='未发现候选链接')gaps.push(t('We found no policy link on this page. Ask the site owner for the current link or PDF. The policy may be published elsewhere.','这页没有找到政策链接，政策可能发布在其他位置。请向网站负责人索取现行政策的网址或 PDF。'))
     else if(missingPolicy)gaps.push(t('This visit is recorded. We could not read the policy, so we cannot compare the two.','已取得页面访问记录，但未读到政策正文，暂时无法对照两者。'))
     else gaps.push(t('The text may be only an excerpt. Missing sections could change the assessment.','读到的可能只是摘要。缺失的条款可能影响判断。'))
   }else if(d.partial&&!documents&&!failed&&!d.supplement)gaps.push(t('Some visit evidence is missing. Check the scope before deciding.','部分访问记录缺失，请核对已检查的范围。'))
@@ -4332,6 +4334,7 @@ function accessMessage(code){
     unavailable:t('The site is temporarily unavailable. Wait for service to resume.','网站暂时不可用，请等待服务恢复。'),
     redirect_loop:t('The site keeps redirecting. Ask for a direct link.','网站反复跳转，请向客户索取直达链接。'),
     address:t('Use a public page that opens without signing in. Ask the site owner for the direct link.','请使用无需登录即可访问的公开网页，向网站负责人索取直达链接。'),
+    inline_notice:t('The link stays on the original page. We kept the visit evidence. Ask the site owner for a direct policy link or PDF.','政策链接仍指向原页面。访问证据已保留，请向网站负责人索取政策直达链接或 PDF。'),
     no_notice:t('No suitable notice found. Ask for a direct policy link.','未找到合适的政策，请向客户索取政策直达链接。'),
     network:t('The page did not respond. Check your connection or use a copy of the policy.','网页没有响应。请检查网络，或先使用客户提供的政策文件。'),
     http_429:t('The site asked us to pause. Wait before visiting again. You can review a local PDF now. (HTTP 429)','网站要求暂停访问，请稍后再试。现在可以先阅读本地 PDF。（HTTP 429）'),

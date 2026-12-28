@@ -9,6 +9,19 @@ def vendor_notice(host, base):
             and not base.endswith(".google.com"))
 
 
+def route_path(parsed):
+    # Ignore ordinary anchors and parameters, including those inside a hash router.
+    fragment = parsed.fragment
+    if fragment.startswith(("/", "!/")):
+        return fragment.removeprefix("!").partition("?")[0]
+    return ""
+
+
+def same_document(first, second):
+    a, b = urlsplit(first), urlsplit(second)
+    return a[:4] == b[:4] and route_path(a) == route_path(b)
+
+
 def choose(links, base, allow_index=True):
     ranked = []
     for link in links:
@@ -21,7 +34,10 @@ def choose(links, base, allow_index=True):
             continue
         if vendor_notice(parsed.hostname, base):
             continue
-        path = unquote(parsed.path).lower()
+        path = unquote(parsed.path + route_path(parsed)).lower()
+        if re.search(r"/(?:manage[-_]preferences|delete[-_]my[-_]data|withdraw[-_]consent|"
+                     r"request[-_]access|注销账号|privacy/(?:settings|choices|preferences))(?:/|$)", path):
+            continue
         label = " ".join(link["label"].lower().split())
         text = re.sub(r"[_-]+", " ", label + " " + path)
         # Specialist audiences and request forms can share the general /privacy path.
@@ -74,20 +90,32 @@ def choose(links, base, allow_index=True):
 
 
 async def policy_links(page):
-    return await page.locator('a[href], link[href][rel~="privacy-policy" i]').evaluate_all("""links => links.filter(a => a.href && a.getAttribute('href').trim() && a.getAttribute('href').trim() !== '#').map(a => ({
-        url:a.href, privacy_rel:(a.rel || '').toLowerCase().split(/\\s+/).includes('privacy-policy'), accessible:a.getAttribute('aria-label') || a.title || '', label:[...new Set([a.innerText, a.getAttribute('aria-label'), a.title, a.querySelector('img[alt]')?.alt].filter(Boolean).map(x=>x.trim()))].join(' '),
-        footer:!!a.closest('footer,[role=contentinfo]')
-    }))""")
+    return await page.locator('a[href], link[href][rel~="privacy-policy" i]').evaluate_all(r"""links =>
+      links.filter(a => typeof a.href === 'string' && a.href && a.getAttribute('href').trim()).map(a => {
+        const labelled = (a.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
+          .map(id => a.getRootNode().getElementById(id)?.textContent || '').join(' ').trim()
+        const aria = a.getAttribute('aria-label')
+        const label = [...new Set([a.innerText, labelled, aria, a.title, a.querySelector('img[alt]')?.alt]
+          .filter(Boolean).map(x => x.trim()))].join(' ')
+        return {url:a.href, privacy_rel:(a.rel || '').toLowerCase().split(/\s+/).includes('privacy-policy'),
+          accessible:labelled || aria || a.title || '', label, footer:!!a.closest('footer,[role=contentinfo]')}
+      })""")
 
 
 async def discover(page, base, allow_index=True):
-    result = choose(await policy_links(page), base, allow_index)
-    if result[0] or not allow_index:
-        return result
-    # Client-rendered footers may arrive after the initial observation.
-    for delay in (400, 800):
-        await page.wait_for_timeout(delay)
-        result = choose(await policy_links(page), base, allow_index)
+    # A modal trigger or scroll target must never turn the whole entry page into a notice.
+    # Wait for delayed links before falling back to the in-page diagnostic.
+    for delay in ((0, 400, 800) if allow_index else (0,)):
+        if delay:
+            await page.wait_for_timeout(delay)
+        candidates, internal = [], []
+        for link in await policy_links(page):
+            try:
+                target = internal if same_document(page.url, link["url"]) else candidates
+            except ValueError:
+                continue
+            target.append(link)
+        result = choose(candidates, base, allow_index)
         if result[0]:
-            break
-    return result
+            return result
+    return choose(internal, base, False)

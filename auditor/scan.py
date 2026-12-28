@@ -8,7 +8,7 @@ import ipaddress
 from .multipage import screenshot, suggestions
 from .signals import purpose
 from .policy import analyze
-from .discovery import discover, vendor_notice
+from .discovery import discover, same_document, vendor_notice
 from .services import classify
 import socket
 from collections import Counter
@@ -90,17 +90,22 @@ SHELL = re.compile(r"(?:(?:privacy (?:notice|policy|statement)|隐私政策|隐�
                    r"please enable javascript(?: to (?:continue|view (?:this page|the site)))?)?[. …。]*", re.I)
 
 
-async def policy_body(page):
+async def policy_body(page, entry_body=None):
     # Wait for delayed components in this document only. No extra page visit or clicks.
     for delay in (0, 450, 900, 1650, 2000):
         if delay:
             await page.wait_for_timeout(delay)
         await check_document(page)
         body, first, count = await extract_body(page)
+        # A hash router may keep showing the previous view while fetching the notice.
+        if entry_body is not None and body.strip() == entry_body.strip():
+            continue
         if not SHELL.fullmatch(body.strip()):
             if delay == 0 and len(body.strip()) < 180:
                 continue
             return body, first, count
+    if entry_body is not None and body.strip() == entry_body.strip():
+        raise AccessError("inline_notice")
     raise AccessError("empty_policy")
 
 
@@ -224,6 +229,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 await check_document(page)
                 return ctx, page, check_navigation
 
+            entry_body = None
             if policy_only:
                 link, index = url, False
                 host = urlsplit(url).hostname
@@ -252,6 +258,10 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 host = urlsplit(page.url).hostname
                 if not host:
                     raise ValueError("无法确定最终站点。")
+                entry_url = page.url
+                if (link and not policy_url and urlsplit(link)[:4] == urlsplit(entry_url)[:4]
+                        and not same_document(entry_url, link)):
+                    entry_body = (await extract_body(page))[0]
                 cookies = [{k: c[k] for k in ("name", "domain", "secure", "httpOnly", "sameSite")}
                            for c in await ctx.cookies()]
                 if restrict_origin and urlsplit(page.url)[:2] != urlsplit(url)[:2]:
@@ -269,10 +279,14 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 if stage:
                     stage("policy")
                 try:
+                    if not policy_only and not policy_url and same_document(entry_url, link):
+                        raise AccessError("inline_notice")
                     if index:
                         directory, listing, check_listing = await visit(link)
                         link, _ = await discover(listing, host, allow_index=False)
                         check_listing()
+                        if link and same_document(listing.url, link):
+                            raise AccessError("inline_notice")
                         await directory.close()
                         if not link:
                             raise AccessError("no_notice")
@@ -280,11 +294,13 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                     if stage:
                         stage("extract")
                     try:
-                        body, first, count = await policy_body(p)
+                        body, first, count = await policy_body(p, entry_body)
                     finally:
                         check_notice()
                     if not policy_only and not policy_url and vendor_notice(urlsplit(p.url).hostname, host):
                         raise AccessError("no_notice")
+                    if not policy_only and not policy_url and same_document(entry_url, p.url):
+                        raise AccessError("inline_notice")
                     src = urlsplit(p.url)
                     status = "未提取到正文"
                     if body:

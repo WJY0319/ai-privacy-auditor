@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Recognize delayed hash routes and accessible policy links. Keep visit evidence when a link stays on the entry page and explain how to request the current notice. Check the official Skill against the web API and an installed package in CI.
+
 - Run a single authorized website check or offline example with the [official Agent Skill](docs/agent-skill.md). Create a local PDF draft in English or Chinese for human review.
 
 - Download an approved individual report as a locally generated PDF. The app checks for changed records before and after rendering. If generation fails, retry with your entries intact or use the print window.

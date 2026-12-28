@@ -35,3 +35,11 @@ For an authorized page only, replace `--demo` with `--authorized --url 'https://
 The agent host handles your chat and arguments under its own settings. The command reports aggregate counts, policy coverage, simulation, partial and draft status. The auditor processes evidence locally and renders the draft offline. It does not upload the PDF to a model. The document may include hostnames and policy excerpts. Keep it outside synced or shared folders. For confidential sites, use the local command directly if your assistant sends chat or tool input to a remote service.
 
 首次使用可先在包含此技能的源码目录运行启动脚本并加上 `--check`，然后在支持项目技能的助手中打开该目录。用上面的中文指令试跑。无需打开网页工作台。只有离线示例不访问真实站点。正式审计前请确认授权范围，网址和聊天内容可能由助手服务商处理。敏感网址可直接在本机终端运行，不放入聊天。PDF 为待复核草稿，请在本地核对证据后再决定是否交付。观测到连接尝试不等于已跟踪用户或违反法规。
+
+## Regression checks / 联动回归检查
+
+Run `python -m unittest tests.test_agent tests.test_skill_contract tests.test_compat46 -v` in the source environment. These checks use simulated pages with Chrome. They exercise both commands shown in the skill instructions, compare them with the application’s /audit endpoint, read the exported PDFs and check the behavior when a policy link points back to the original page. The normal CI suite also tests the mobile recovery action. A separate CI step installs the Python package outside the checkout to catch missing report assets. These checks cover the local commands, not natural-language routing by third-party assistants.
+
+If the link stays on the same page, the auditor keeps the visit observations without copying the storefront as policy evidence. If no link was identified, the policy may be published elsewhere. Ask for a direct link or PDF. Skill runs do not create project history entries. The web workspace can supplement an existing saved visit.
+
+发现页内弹窗或未切换正文的链接时，程序保留网站观测，并标明政策正文待补充。没有发现链接也不能说明网站没有政策。可向网站负责人索取现行政策直达链接或 PDF。Skill 不会自动创建历史记录。需要将补充材料与原始访问关联时，请从网页工作台开始并保存审计。

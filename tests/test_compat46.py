@@ -60,3 +60,23 @@ class Compatibility(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await public("https://example.org"))
             with self.assertRaisesRegex(AccessError, "dns"):
                 await scan("https://example.org")
+
+    async def test_hash_notice_must_change_the_document(self):
+        home = '<main>Store description</main><a href="#/privacy-policy">More</a>'
+        for script, expected in [("", False), ("""<script>
+          if(location.hash) setTimeout(()=>document.querySelector("main").textContent="We retain data for 15 days.", 1900)
+        </script>""", True)]:
+            with patch.dict(PAGES, {DEMO: home + script}):
+                policy = (await scan("", demo=True))["policy"]
+            if expected:
+                self.assertEqual(policy["text"], "We retain data for 15 days.")
+            else:
+                self.assertEqual(policy["error"], "inline_notice")
+
+    async def test_labelled_link_beats_inline_trigger(self):
+        home = """<a href="#privacy">Privacy policy</a>
+          <footer><span id="a">Privacy</span><span id="b">notice</span>
+          <a href="/legal" aria-labelledby="a b">More</a></footer>"""
+        with patch.dict(PAGES, {DEMO: home, DEMO+"legal": "<main>We process visitor data.</main>"}):
+            policy = (await scan("", demo=True))["policy"]
+        self.assertEqual(policy["source"], DEMO+"legal")
