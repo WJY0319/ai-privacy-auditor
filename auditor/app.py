@@ -307,6 +307,7 @@ sessions = {}
 
 
 class ConsentCommand(BaseModel):
+    follow_path: str = Field(default="", max_length=256)
     token: str = Field(pattern=r"^[a-f0-9]{32}$")
     action: Literal["start", "poll", "accept", "reject", "cancel"]
     url: str = Field(default="", max_length=2048)
@@ -315,7 +316,7 @@ class ConsentCommand(BaseModel):
 async def observe_choice(url, job):
     try:
         async with slot:
-            job["report"] = await asyncio.wait_for(consent_run(url, job), 240)
+            job["report"] = await asyncio.wait_for(consent_run(url, job), 315)
             job["stamp"] = projects.stamp(url, job["report"])
             job["state"] = "done"
     except (Error, TimeoutError, ValueError, OSError):
@@ -330,10 +331,15 @@ async def consent(data: ConsentCommand, request: Request):
     if data.action == "start":
         if slot.locked() or any(not j["task"].done() for j in sessions.values()):
             raise HTTPException(429)
+        try:
+            targets(data.url.strip(), [data.follow_path] if data.follow_path else [])
+        except ValueError:
+            raise HTTPException(422, "follow_path")
         sessions.clear()
-        job = sessions[data.token] = dict(state="loading", event=asyncio.Event())
+        job = sessions[data.token] = dict(state="loading", event=asyncio.Event(),
+                                          follow_path=data.follow_path, extended=True)
         job["task"] = asyncio.create_task(observe_choice(data.url.strip(), job))
-        asyncio.get_running_loop().call_later(300, sessions.pop, data.token, None)
+        asyncio.get_running_loop().call_later(360, sessions.pop, data.token, None)
     elif not job:
         raise HTTPException(404)
     elif data.action == "cancel":
@@ -344,4 +350,4 @@ async def consent(data: ConsentCommand, request: Request):
             raise HTTPException(409)
         job.update(choice=data.action, state="measuring")
         job["event"].set()
-    return dict(state=job["state"], report=job.get("report"), stamp=job.get("stamp"))
+    return dict(state=job["state"], phase=job.get("phase"), report=job.get("report"), stamp=job.get("stamp"))

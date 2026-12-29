@@ -525,7 +525,21 @@ Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，
 
 [Regression fixtures and public page checks / 回归用例及公开页面验证](../benchmarks/compatibility.md)
 
-## v2.0 · Cookie consent report / 三状态对比报告
+## Rejection follow-up / 拒绝后持续观测
+
+Open **Advanced options → Compare Cookie choices**. Use the final authorized public URL. Optionally enter one other approved path such as `/about` on the same origin. Leave the field empty to skip the second page. Both addresses must be free of parameters and fragments for this option. Avoid private paths, identifiers and actions. The selected path is printed and exported. Never sign in.
+
+After manually rejecting and confirming, leave the desktop browser open. The app observes the first second after confirmation (R), reload through two seconds after DOM readiness (L), the next eight seconds (D), the optional page (P) and a new-tab return to the start page (V). P and V each observe through two seconds after DOM readiness. They share cookies and local storage in the temporary context. A fresh tab does not inherit the earlier tab's session storage. No browser restart, long-term persistence test or recurring visit takes place.
+
+Use the technical checklist as soon as the rejection run finishes. D1 means the first request row in the delayed window. DK1 is the first cookie in that snapshot. D / P means compare preference signals between those stages. Check the cookie issuer, tag triggers and redacted receipt logs. A blocked attempt describes the audit tool's action. A missing preference signal is unknown. If a follow-up redirects, use its approved final path and repeat. Print the rejection report alone or complete the acceptance run to export a combined report. Only the original equal-length loads enter the four-column comparison.
+
+进入**高级选项 → Cookie 同意前后对比**，使用获授权的最终公开网址。第二页选填同源路径，如 `/about`。留空则跳过跨页检查。选填时两个地址均不能有参数或锚点。路径会显示在报告中，请勿填写私人地址、标识符或执行操作的链接。
+
+手动拒绝并返回确认后，请保持浏览器开启。R 表示确认后首秒，L 表示重载至页面就绪后 2 秒，D 表示接下来的 8 秒，P 表示选填的第二页，V 表示回访原页。P 和 V 分别记录至页面就绪后 2 秒。每次用新标签页，沿用临时会话中的 Cookie 和本地存储，不继承原标签页的会话存储。不能由此推断重启浏览器或隔天访问的结果。
+
+拒绝轮结束后即可查看技术复核清单并打印或保存 PDF，无需先同意。D1 指延迟窗口的第一个请求记录，DK1 指该阶段的第一项 Cookie，D / P 提示对比两阶段的偏好信号。请核对设置方、标签触发条件及脱敏接收日志。偏好未知不代表已接受或已拒绝。若后续页面跳转，请核实授权范围后用最终路径复测。综合报告中的四列对比仅使用原来的等长窗口。
+
+## Cookie consent report / 三状态对比报告
 
 Open **Compare Cookie choices → Preview sample report** for an offline example. For a live report, complete one rejection and one acceptance at the same URL in separate fresh windows, in either order. The report retains both first visits, links local rule suggestions to numbered evidence and exports combined JSON or a print-ready PDF through the browser. No model or account needed.
 

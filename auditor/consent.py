@@ -4,13 +4,18 @@ from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, Error
+from .multipage import targets
+from .access import check_document
 from .signals import purpose, preference, consistency
 from .scan import browser_options, public, RequestWindow
 from .services import VERSION
 
 
-async def measure(page, url, expected=None, *, window=None, confirmed=False):
+DELAY_MS = 8000
+
+
+async def measure(page, url, expected=None, *, window=None, confirmed=False, start_tail=None):
     window = window or RequestWindow()
     page.on("request", window.observe)
     try:
@@ -26,6 +31,8 @@ async def measure(page, url, expected=None, *, window=None, confirmed=False):
             raise ValueError
     finally:
         page.remove_listener("request", window.observe)
+    if start_tail:
+        start_tail()
     requests = window.rows(host)
     if confirmed:
         return dict(host=host, utc=datetime.now(timezone.utc).isoformat(), attempts=requests,
@@ -38,9 +45,85 @@ async def measure(page, url, expected=None, *, window=None, confirmed=False):
                          for c in cookies])
 
 
+def origin(url):
+    u = urlsplit(url)
+    return u.scheme, u.hostname, u.port or (443 if u.scheme == "https" else 80)
+
+
+def review_stages(report):
+    """Attach stable evidence IDs to technical tasks without storing raw URLs."""
+    checks = []
+    previous = None
+    seen = {(c["name"], c["domain"]) for c in report["after"].get("cookies", [])}
+    for phase, prefix in (("confirmed", "R"), ("after", "L"), ("delayed", "D"),
+                          ("other", "P"), ("revisit", "V")):
+        sample = report.get(phase)
+        if not sample:
+            continue
+        def add(code, refs):
+            checks.append(dict(phase=phase, code=code, evidence=refs))
+        if sample.get("error"):
+            add("incomplete", [prefix])
+            continue
+        if phase != "confirmed":
+            signal = consistency("reject", sample["cookiebot"])
+            sample["signal"] = signal
+            if signal == "unknown":
+                add("unknown", [prefix])
+            elif signal == "review":
+                add("changed" if previous else "conflict", [previous, prefix] if previous else [prefix])
+            previous = prefix if signal == "consistent" else None
+        for i, cookie in enumerate(sample.get("cookies", []), 1):
+            key = (cookie["name"], cookie["domain"])
+            if key not in seen and cookie["purpose_hint"] in ("analytics", "marketing"):
+                add("cookie", [f"{prefix}K{i}"])
+            seen.add(key)
+        for blocked, code in ((False, "receipt"), (True, "guard")):
+            refs = [f"{prefix}{i}" for i, item in enumerate(sample["attempts"], 1)
+                    if item.get("role") == "events" and bool(item.get("blocked_by_guard")) == blocked]
+            if refs:
+                add(code, refs)
+    return checks
+
+
+async def fresh_page(ctx, target, expected, window):
+    """New tab shares cookies and local storage but does not inherit sessionStorage."""
+    page = await ctx.new_page()
+    visited = False
+
+    async def restrict(route):
+        nonlocal visited
+        req = route.request
+        if not req.is_navigation_request() or req.frame != page.main_frame:
+            return await route.fallback()
+        if visited or req.method != "GET" or origin(req.url) != origin(target) or not await public(req.url):
+            return await route.abort()
+        visited = True
+        # Playwright's continue_ follows redirects without routing each hop.
+        try:
+            response = await route.fetch(max_redirects=0, timeout=15000)
+            if 300 <= response.status < 400:
+                return await route.abort()
+            await route.fulfill(response=response)
+        except Error:
+            await route.abort()
+
+    try:
+        await page.route("**/*", restrict)
+        sample = await measure(page, target, expected, window=window)
+        if origin(page.url) != origin(target):
+            raise ValueError
+        await check_document(page)
+        return sample
+    finally:
+        await page.close()
+
+
 async def run(url, job):
     if not await public(url):
         raise ValueError
+    path = job.get("follow_path")
+    extra = targets(url, [path])[0] if path else None
     blocked = Counter()
     window = RequestWindow()
 
@@ -71,10 +154,61 @@ async def run(url, job):
             window = RequestWindow()
             confirmed = await measure(page, url, before["host"], window=window, confirmed=True)
             window = RequestWindow()
-            after = await measure(page, url, before["host"], window=window)
-            return dict(before=before, confirmed=confirmed, after=after, catalog=VERSION, manual_choice=job["choice"],
-                        choice_signal=consistency(job["choice"], after["cookiebot"]),
-                        blocked_methods=dict(blocked), window_ms_after_dom=2000,
-                        limits="Manual label, not verified. Click interval excluded. Confirmation and reload are separate. Attempts do not establish delivery. No legal conclusion.")
+            extended = job["choice"] == "reject" and job.get("extended")
+            tail = RequestWindow()
+
+            deadline = None
+            entry = None
+
+            def start_tail():
+                nonlocal window, deadline, entry
+                deadline = asyncio.get_running_loop().time() + DELAY_MS / 1000
+                entry = page.url
+                window = tail
+                job["phase"] = "delayed"
+                page.on("request", tail.observe)
+
+            after = await measure(page, url, before["host"], window=window,
+                                  start_tail=start_tail if extended else None)
+            report = dict(before=before, confirmed=confirmed, after=after, catalog=VERSION,
+                          manual_choice=job["choice"], window_ms_after_dom=2000,
+                          choice_signal=consistency(job["choice"], after["cookiebot"]),
+                          limits="Manual label, not verified. Click interval excluded. Attempts do not establish delivery. No legal conclusion.")
+            if extended:
+                try:
+                    await asyncio.sleep(max(0, deadline - asyncio.get_running_loop().time()))
+                    if page.url != entry:
+                        raise ValueError
+                    requests = tail.rows(before["host"])
+                    await check_document(page)
+                    cookies = [dict(name=c["name"], domain=c["domain"], purpose_hint=purpose(c["name"]))
+                               for c in await ctx.cookies()]
+                    report["delayed"] = dict(utc=datetime.now(timezone.utc).isoformat(),
+                                             window_ms=DELAY_MS, attempts=requests, cookies=cookies,
+                                             cookiebot=await preference(page))
+                except (ValueError, Error, TimeoutError):
+                    report["delayed"] = dict(error="unavailable")
+                finally:
+                    page.remove_listener("request", tail.observe)
+                # Stop background timers before testing persistence in another tab.
+                closed = page.is_closed()
+                if not closed:
+                    await page.close()
+                for phase, target in (("other", extra), ("revisit", url)):
+                    if not target:
+                        continue
+                    job["phase"] = phase
+                    window = RequestWindow()
+                    try:
+                        if origin(target) != origin(entry) or closed:
+                            raise ValueError
+                        report[phase] = await fresh_page(ctx, target, before["host"], window)
+                    except (ValueError, Error, TimeoutError):
+                        report[phase] = dict(error="unavailable")
+                if extra:
+                    report["other"]["path"] = path
+                report["technical_checks"] = review_stages(report)
+            report["blocked_methods"] = dict(blocked)
+            return report
         finally:
             await browser.close()

@@ -308,7 +308,7 @@ function goTop() {
   window.scrollTo(0,Math.max(0,top))
 }
 let showingExample=false
-let choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
+let choicePhase='', choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
 function consentExample(){
   const host='shop.example.com'
   function sample(time,analytics){
@@ -326,7 +326,14 @@ function consentExample(){
     before:sample(x,false),after:{...sample(y,choice==='accept'),cookiebot:{
       preferences:choice==='accept',statistics:choice==='accept',marketing:choice==='accept'}},
     choice_signal:'consistent',blocked_methods:{POST:1}})
-  return {reject:run('reject','00','01'),accept:run('accept','02','03')}
+  const reject=run('reject','00','01')
+  reject.after.signal='consistent'
+  reject.delayed={signal:'consistent',window_ms:8000,attempts:[{host:'metrics.example.net',type:'image',role:'events',count:1}]}
+  reject.other={path:'/about',signal:'review',cookiebot:{preferences:false,statistics:true,marketing:false},attempts:[]}
+  reject.revisit={signal:'consistent',attempts:[]}
+  reject.technical_checks=[{phase:'confirmed',code:'guard',evidence:['R1']},
+    {phase:'delayed',code:'receipt',evidence:['D1']},{phase:'other',code:'changed',evidence:['D','P']}]
+  return {reject,accept:run('accept','02','03')}
 }
 
 function purposeLabel(kind){
@@ -356,12 +363,78 @@ function rejectionReview(run){
   }
   return {choice:run.choice_signal,confirmed:run.confirmed?summarize(run.confirmed):null,reload:summarize(run.after)}
 }
-function showRejection(box,review){
+function followEvidence(run){
+  if(!run.technical_checks)return null
+  const stages=[]
+  for(const [key,id,title] of [
+    ['confirmed','R',t('1 s after confirmation','确认后首秒')],
+    ['after','L',t('Reload · first 2 s','重载前 2 秒')],
+    ['delayed','D',t('Reload · 2–10 s','重载第 2–10 秒')],
+    ['other','P',t('Other page','跨页')],
+    ['revisit','V',t('Return visit','回访原页')]
+  ]){
+    const s=run[key]
+    if(!s)continue
+    const attempts=(s.attempts||[]).map((r,i)=>({...r,id:id+(i+1)}))
+    const events=attempts.filter(r=>r.role==='events')
+    stages.push({id,utc:s.utc,flags:s.cookiebot,title:title+(s.path?' '+s.path:''),signal:s.error?'unavailable':s.signal,
+      attempts,events:events.reduce((n,r)=>n+r.count,0),
+      blocked:events.filter(r=>r.blocked_by_guard).reduce((n,r)=>n+r.count,0),
+      cookies:(s.cookies||[]).map((c,i)=>({...c,id:id+'K'+(i+1)}))})
+  }
+  const actions={
+    changed:t('Settings changed. Check consent storage and page-specific defaults.','偏好信号发生变化。检查偏好保存方式和各页面默认设置。'),
+    conflict:t('Check the selected switches against the site response.','网站信号与拒绝选择不一致，请核对偏好开关。'),
+    unknown:t('No complete preference signal. Verify in the site settings.','未读到完整偏好信号，请在网站设置中核实。'),
+    receipt:t('Match event attempts to tag triggers and redacted receipt logs. Delivery is unknown.','核对事件触发条件和脱敏接收日志，是否送达未知。'),
+    guard:t('The audit blocked the attempt. Check the website’s own controls.','本工具阻止了请求，请核对网站自身的控制设置。'),
+    cookie:t('Check the issuer and purpose of the newly observed cookie. Its name is only a clue.','核对新观察到的 Cookie 设置方和用途，名称仅供参考。'),
+    incomplete:t('Observation incomplete. Confirm the final authorized page and repeat.','观测未完成。请确认获授权的最终页面并复测。')
+  }
+  return {stages,checks:run.technical_checks.map(c=>({...c,action:actions[c.code]}))}
+}
+function showFollow(box,follow){
+  if(!follow)return
+  const signals={consistent:t('Matches rejection','与拒绝一致'),review:t('Check settings','核对设置'),
+    unknown:t('Unknown','未知'),unavailable:t('Incomplete','未完成')}
+  const table=add(box,'table')
+  add(table,'caption',t('Rejection follow-up · same temporary session','拒绝后持续观测 · 同一临时会话'))
+  const head=add(add(table,'thead'),'tr')
+  for(const h of [t('Stage','阶段'),t('Preference','偏好信号'),t('Event attempts','事件尝试'),t('Audit blocked','审计拦截')])add(head,'th',h).scope='col'
+  const body=add(table,'tbody')
+  for(const s of follow.stages){
+    const line=add(body,'tr')
+    add(line,'th',s.id+' · '+s.title).scope='row'
+    const toggles={statistics:t('Statistics','统计'),marketing:t('Marketing','营销'),preferences:t('Preferences','偏好')}
+    const active=Object.keys(toggles).filter(k=>s.flags?.[k]).map(k=>toggles[k])
+    add(line,'td',active.length?active.join(' / ')+t(' on','已开启'):signals[s.signal]||'—')
+    for(const n of [s.events,s.blocked])add(line,'td',s.signal==='unavailable'?'—':String(n))
+  }
+  if(!follow.stages.some(s=>s.id==='P'))add(box,'small',t('No second page selected. Cross-page persistence was not tested.','未选第二页，本次未验证跨页偏好。'))
+  add(box,'p',t('Cookiebot signals only. A new tab shares this session’s cookies. Browser restart and later visits were not tested.','偏好信号仅来自 Cookiebot。回访使用共享本次 Cookie 的新标签页，未验证重启浏览器或隔日访问。'))
+  add(box,'h3',t('Technical review checklist','技术复核清单'))
+  if(!follow.checks.length)add(box,'p',t('No additional checks flagged in the observed windows.','本次窗口未触发额外核查项，仍需确认覆盖范围。'))
+  for(const c of follow.checks)add(box,'p',c.evidence.join(' / ')+' · '+c.action)
+  const refs=new Set(follow.checks.flatMap(c=>c.evidence))
+  for(const s of follow.stages){
+    for(const r of s.attempts)if(refs.has(r.id))add(box,'small',r.id+' · '+r.host+' · '+attemptLabel(r)).style.display='block'
+    for(const c of s.cookies)if(refs.has(c.id))add(box,'small',c.id+' · '+c.name+' @ '+c.domain).style.display='block'
+  }
+}
+function showRejection(box,review,follow){
   if(!review)return
   add(box,'h3',t('After manual rejection','手动拒绝后'))
   if(review.choice!=='consistent')add(box,'p',review.choice==='review'?
     t('Check the choice first. The site reported different settings.','请先核对选择。网站返回的设置与手动选择不一致。'):
     t('First confirm the site saved the rejection.','请先确认网站已保存拒绝选择。'),'alert')
+  if(follow){
+    const events=follow.stages.reduce((n,s)=>n+s.events,0)
+    const blocked=follow.stages.reduce((n,s)=>n+s.blocked,0)
+    add(box,'p',t(`Recorded windows · event attempts ${events} · blocked by audit ${blocked}. Receipt remains unverified.`,
+      `已观测时段中，事件请求尝试 ${events} 次，审计已阻止 ${blocked} 次。是否送达仍需核实。`))
+    showFollow(box,follow)
+    return
+  }
   for(const [label,n] of [[t('1 s after confirmation','确认后 1 秒'),review.confirmed],[t('Reload','重新加载'),review.reload]]){
     if(!n)continue
     add(box,'p',label+' · '+t(`Event attempts ${n.events} · blocked by audit ${n.blocked} · setup requests ${n.init} · scripts ${n.scripts}`,
@@ -425,7 +498,7 @@ function consentSummary(runs){
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
   return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'5.0.0',type:'consent-comparison',host:samples[0].host,
-    rejection:rejectionReview(runs.reject),columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
+    rejection:rejectionReview(runs.reject),followup:followEvidence(runs.reject),columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
     limits:t('Manual choices are unverified. Click-to-confirm traffic is excluded. Attempts do not prove delivery or a legal breach.','选择由用户确认，未独立验证。不含点击到返回确认之间的流量。请求尝试不能证明送达或违法。')}
 }
@@ -449,7 +522,7 @@ function combinedReport(box,runs){
   add(paper,'h2',t('Cookie consent review','Cookie 同意对比报告'))
   if(result.demo)add(paper,'p',t('SIMULATED EXAMPLE · No website visited','模拟示例 · 未访问网站'),'alert')
   add(paper,'strong',result.host)
-  showRejection(paper,result.rejection)
+  showRejection(paper,result.rejection,result.followup)
   add(paper,'p',t(result.differences+' of '+result.rows.length+' evidence rows differ between reloads. Start with the checks below.',
     '全部观测共记录 '+result.rows.length+' 类证据，其中 '+result.differences+' 类数量不同。建议按下方顺序核查。'))
   add(paper,'p',t('First visits are shown in rejection / acceptance order. Each reload is measured through 2 seconds after DOM readiness.','首次访问按拒绝轮 / 同意轮排列。每次重载记录至 DOM 就绪后 2 秒。'))
@@ -505,6 +578,9 @@ function combinedReport(box,runs){
       }catch(e){store.disabled=false;store.textContent=projectError(e)}
     }
   }
+  printConsent(box,paper)
+}
+function printConsent(box,paper){
   const print=add(box,'button',t('Print / Save PDF','打印 / 保存 PDF'))
   print.type='button'
   print.onclick=()=>{
@@ -523,13 +599,17 @@ function drawChoice(){
   auditScope()
   el('helpStart').disabled=active||busy||batchActive
   el('beginChoice').disabled=active || busy
+  el('followPath').disabled=active || busy
   el('cancelChoice').hidden=!active
   el('confirmChoice').hidden=choiceState!=='ready'
   for(const id of ['start','demo','revision','doc','url']) el(id).disabled=active || busy || (id==='url' && pdfMode) || (id==='demo' && browserReady===false)
   el('choiceStatus').textContent=({
     loading:t('Opening the browser. Wait here before interacting.','正在启动浏览器，请先不要操作新窗口。'),
     ready:t('Choose on the website now. Return here within 3 minutes to confirm what you clicked. Cancel if no banner appears.','现在请在新窗口操作网站弹窗，3 分钟内回到这里确认刚才的选择。没有弹窗请取消。'),
-    measuring:t('Reloading and recording…','正在重新加载并记录…'),
+    measuring:({delayed:t('Watching for delayed events for 8 more seconds…','继续观测 8 秒，检查延迟事件…'),
+      other:t('Checking the authorized second page…','正在核对获授权的第二页…'),
+      revisit:t('Returning to the original page in a new tab…','正在新标签页回访原页面…')})[choicePhase]||t('Reloading and recording…','正在重新加载并记录…'),
+    path:t('Enter another public path such as /about. Remove parameters and fragments from both addresses.','请填写另一个公开路径，例如 /about。请移除两个地址中的参数和锚点。'),
     failed:t('Check the public URL and desktop browser. The window may have closed or timed out.','请检查公开网址和桌面环境，窗口可能已关闭或超时。'),
     busy:t('Another review is running.','已有观测正在进行。'),
     cancelled:t('Cancelled','已取消')
@@ -549,7 +629,16 @@ function drawChoice(){
     t('1/2 · Open a fresh window and reject to complete the comparison.','1/2 · 再打开独立窗口并选择拒绝，生成综合报告。'))
   for(const [key,r] of Object.entries(choiceReports)){
     const a=r.before,b=r.after
-    if(key==='reject'&&!accept)showRejection(box,rejectionReview(r))
+    if(key==='reject'&&!accept){
+      const section=r.technical_checks?add(box,'article',null,'consentPaper'):box
+      if(r.technical_checks)add(section,'strong',a.host)
+      showRejection(section,rejectionReview(r),followEvidence(r))
+      if(r.technical_checks){
+        add(section,'small',a.utc+' → '+(r.revisit?.utc||r.delayed?.utc||b.utc))
+        add(section,'p',t('Manual choice. The audit may block consent storage. Click-to-confirm traffic is excluded.','手动选择，审计拦截可能影响偏好保存。不含点击到返回确认之间的流量。'))
+        printConsent(box,section)
+      }
+    }
     add(box,'p',choiceSignal(r))
     add(box,'h3',a.host+' · '+(key==='accept'?t('Accepted','已同意'):t('Rejected','已拒绝')))
     add(box,'small',t('First visit → reload · 2 seconds after DOM ready. Click-to-confirm traffic excluded.','首次访问 → 重新加载 · 记录至 DOM 就绪后 2 秒。不含点击至返回确认之间的流量。'))
@@ -568,7 +657,7 @@ function drawChoice(){
     add(box,'p',t('Manual label only. Blocked requests may prevent saving. Attempts do not prove tracking. Blocked: ','仅记录用户选择。拦截可能导致选择未保存，请求尝试不能证明追踪。拦截统计：')+JSON.stringify(r.blocked_methods))
     const save=add(box,'button',t('Download comparison JSON','下载对比 JSON'))
     save.type='button'
-    save.onclick=()=>saveConsent(r,'consent-'+key)
+    save.onclick=()=>saveConsent(r.technical_checks?{...r,followup:followEvidence(r)}:r,'consent-'+key)
   }
 }
 el('sampleChoice').onclick=()=>{
@@ -585,24 +674,26 @@ async function choiceCommand(action){
     if(choiceUrl!==el('url').value)choiceReports={}
     choiceUrl=el('url').value
     choiceToken=crypto.randomUUID().replaceAll('-','')
+    choicePhase=''
     choiceState='loading'
   }
   if(['accept','reject','cancel'].includes(action))choiceState='measuring'
   if(action!=='poll')drawChoice()
   try{
     const response=await fetch('/consent',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,token:choiceToken,url:action==='start'?choiceUrl:''})})
+      body:JSON.stringify({action,token:choiceToken,url:action==='start'?choiceUrl:'',follow_path:action==='start'?el('followPath').value.trim():''})})
     const data=await response.json()
     if(seq!==choiceSeq)return
-    const old=choiceState
-    choiceState=response.ok?data.state:response.status===429?'busy':'failed'
+    const old=choiceState,previousPhase=choicePhase
+    choicePhase=data.phase||''
+    choiceState=response.ok?data.state:response.status===429?'busy':response.status===422?'path':'failed'
     if(data.report){
       choiceReports[data.report.manual_choice]=data.report
       choiceStamps[data.report.manual_choice]=data.stamp
     }
     if(['loading','ready','measuring'].includes(choiceState)){
       choiceTimer=setTimeout(()=>choiceCommand('poll'),800)
-      if(old===choiceState)return
+      if(old===choiceState&&previousPhase===choicePhase)return
     }else choiceToken=''
   }catch{
     if(seq!==choiceSeq)return
@@ -642,6 +733,7 @@ function switchMode(value) {
 }
 el('url').addEventListener('input',()=>{
   if(!choiceToken && choiceUrl!==el('url').value){
+    el('followPath').value=''
     choiceReports={}
     choiceState=''
     drawChoice()
@@ -4425,6 +4517,8 @@ function render() {
     captureHint:t('Images may show personal data despite form masking. Download separately before replacing this report. Only hashes enter history and JSON.','即使遮挡表单，图片仍可能含个人信息。请在切换报告前单独下载。历史和 JSON 仅保留图片摘要。'),
     consentTitle:t('Compare Cookie choices','Cookie 同意前后对比'),
     consentHint:t('Requires a graphical desktop. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面环境。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
+    followLabel:t('Another authorized page after rejection (optional)','拒绝后检查另一获授权页面（选填）'),
+    followHint:t('Use a public path such as /about, without private details. After rejection the app watches for 10 seconds after reload and revisits the start page in a new tab. Leave the browser open.','只填同源公开路径，例如 /about，勿含私人信息。拒绝后会观测至重载就绪后 10 秒，再用新标签页回访原页。请保持浏览器开启。'),
     beginChoice:t('Open fresh window','打开独立窗口'),cancelChoice:t('Cancel comparison','取消对比'),
     acceptChoice:t('I accepted on the site','我已在网站同意'),rejectChoice:t('I rejected on the site','我已在网站拒绝'),
     manual:t('Specify a policy URL (optional)','指定隐私政策网址（可选）'),

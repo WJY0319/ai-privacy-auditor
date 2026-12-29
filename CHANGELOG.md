@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Follow manual rejection through delayed requests, an optional approved page and a same-session return visit. Export a [technical checklist](docs/guide.md#rejection-follow-up--拒绝后持续观测) before running acceptance.
+
 - Separate setup requests, event attempts and confirmed audit blocks. Review the first second after manual confirmation separately from reloads in [Cookie comparisons](benchmarks/validation54.md).
 
 - Add a [reviewed local service catalog](docs/service-catalog.md) with 52 domain rules, explicit evidence limits and offline update checks.

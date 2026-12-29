@@ -1726,6 +1726,19 @@ class ClientFlow(unittest.TestCase):
         page.click("#sampleChoice")
         paper = page.locator(".consentPaper")
         self.assertIn("1 s after confirmation", paper.inner_text())
+        self.assertIn("Technical review checklist", paper.inner_text())
+        self.assertIn("D1 · metrics.example.net", paper.inner_text())
+        self.assertIn("D / P", paper.inner_text())
+        self.assertIn("Statistics on", paper.inner_text())
+        self.assertTrue(page.evaluate("""() => {
+          const runs=consentExample()
+          runs.reject.other={error:'unavailable',path:'/missing'}
+          runs.reject.technical_checks=[{phase:'other',code:'incomplete',evidence:['P']}]
+          const root=document.createElement('div')
+          showFollow(root,followEvidence(runs.reject))
+          return root.textContent.includes('Incomplete') && root.textContent.includes('Observation incomplete')
+        }"""))
+        self.assertIn("/about", paper.inner_text())
         self.assertIn("blocked by audit 1", paper.inner_text())
         self.assertIn("R1 · metrics.example.net", paper.inner_text())
         data = page.evaluate("""() => {
@@ -1754,6 +1767,8 @@ class ClientFlow(unittest.TestCase):
         text = " ".join(sheet.extract_text() for sheet in pdf.pages)
         self.assertIn("metrics.example.net", text)
         self.assertIn("After manual rejection", text)
+        self.assertIn("Technical review checklist", text)
+        self.assertIn("D1", text)
         page.evaluate("window.dispatchEvent(new Event('afterprint'))")
         page.click("#lang button[aria-pressed=false]")
         self.assertIn("手动拒绝后", paper.inner_text())
