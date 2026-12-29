@@ -77,6 +77,29 @@ def limited(text):
         r"(?:the (?:only )?exception\b|this (?:applies only|is limited to|applies to [^.!?]{1,100} only)\b|仅适用于|此处不包括|不过)", text, re.I))
 
 
+# Retain the limiting text itself, not a model-generated interpretation.
+SCOPE_HEADING = re.compile(
+    r"^(?:for (?:our |the )?(?:children|minors|visitors|users|residents|employees|applicants|customers|guests|members|logged[ -]out users)\b|"
+    r"(?:before|after|without|with) (?:your )?consent\b|(?:if|when|unless) you\b|"
+    r"(?:仅限|仅适用|针对|对于|在您|如果您|未成年人|儿童|未经同意|同意之前))[^。.!?！？]{0,120}[:：,，]$", re.I)
+SCOPE_TAIL = re.compile(
+    r"^(?:(?:this|that|the above)(?: rule| statement| restriction| policy)? "
+    r"(?:only applies|is only (?:true|applicable)|(?:does not|doesn['’]t) apply|is subject to)\b|"
+    r"(?:once|after|if|when|unless|provided that) (?:(?:you|a user|the user) (?:opt[ -]in|agree|consent|accept|allow|enable|give|grant)|consent|permission)\b|"
+    r"(?:we (?:may |can )?(?:use|enable|load) (?:it|them) (?:if|when|after|once))\b|"
+    r"(?:此|该|上述|以上).{0,16}(?:仅适用|只适用|不适用|除外)|仅限|除外|(?:如果您|若您)(?:同意|允许|授权|接受|启用)|经您同意|获得同意后)", re.I)
+
+
+def scope_heading(lines, number):
+    for index in range(number-2, max(-1, number-5), -1):
+        text = lines[index].strip()
+        if text:
+            if SCOPE_HEADING.match(text):
+                return index+1, text
+            break
+    return None
+
+
 def extended_wording(quote, hit, topic):
     kind = direct_wording(quote, hit)
     if topic != "访问分析" or kind in ("mixed", "conditional", "possible", "denial"):
@@ -96,10 +119,16 @@ def extended_wording(quote, hit, topic):
 def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False, context=False):
     matches = []
     lines = text.splitlines()
+    matcher = ANALYTICS50 if context == "5" else ANALYTICS32 if analytics == "3.2" else ANALYTICS
+    if not analytics:
+        pattern = TOPICS[topic]
+        if context == "5" and topic == "Cookie":
+            pattern = r"(?<![a-z0-9_])cookies?(?![a-z0-9_])"
+        matcher = re.compile(pattern, re.I)
     for number, line in enumerate(lines, 1):
         for part in re.finditer(r"[^。！？!?；;]+?(?:[。！？!?；;]|\.(?=\s|$)|$)", line):
             quote = part.group().strip()
-            hit = (ANALYTICS32 if analytics == "3.2" else ANALYTICS).search(quote) if analytics else re.search(TOPICS[topic], quote, re.I)
+            hit = matcher.search(quote)
             if not hit:
                 continue
             offset = max(0, hit.start() - 90)
@@ -113,15 +142,22 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
                 continue
             current = matches[-1]
             current["wording"] = direct_wording(quote, hit) if context else wording(quote, hit)
-            if context == "3.4":
+            if context in ("3.4", "5"):
                 current["wording"] = extended_wording(quote, hit, topic)
             if context and current["wording"] == "denial":
                 tail = line[part.end():part.end()+512].strip()
                 following = tail or (lines[number].strip() if number < len(lines) else "")
                 ref_line = number if tail else number+1
-                if context == "3.4":
+                if context in ("3.4", "5"):
                     ref_line, following = adjacent(lines, number, tail)
-                exception = limited(following) if context == "3.4" else EXCEPTION.match(following)
+                exception = limited(following) if context in ("3.4", "5") else EXCEPTION.match(following)
+                if context == "5":
+                    exception = exception or SCOPE_TAIL.match(following)
+                    if not exception and not line[:part.start()].strip():
+                        heading = scope_heading(lines, number)
+                        if heading:
+                            ref_line, following = heading
+                            exception = True
                 if exception:
                     current["wording"] = "mixed"
                     current["exception"] = dict(line=ref_line,
@@ -162,11 +198,26 @@ VENDORS32 = {**VENDORS, "Mixpanel": re.compile(r"\bMixpanel\b", re.I),
 ANALYTICS32 = re.compile(TOPICS["访问分析"] + "|" + "|".join(p.pattern for p in VENDORS32.values()), re.I)
 
 
+# A named service outside our request catalog still limits a policy sentence.
+VENDORS50 = {**VENDORS32, **{
+    name: re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])", re.I)
+    for name, pattern in {
+        "Google Analytics": r"Google Analytics(?: 4)?|谷歌分析|GA4",
+        "Umami": r"Umami(?: Analytics)?",
+        "Adobe Analytics": r"Adobe Analytics",
+        "Matomo": r"Matomo(?: Analytics)?",
+        "Fathom": r"Fathom Analytics",
+    }.items()
+}}
+ANALYTICS50 = re.compile("|".join(p.pattern for p in VENDORS50.values()) +
+                         "|" + TOPICS["访问分析"] + r"|流量统计|網站分析|訪問統計", re.I)
+
+
 def scoped_refs(text, service, context=False, expanded=False):
     """Include generic analytics clauses, never another vendor's clause alone."""
     refs = []
-    vendors = VENDORS32 if expanded else VENDORS
-    matcher = ANALYTICS32 if expanded else ANALYTICS
+    vendors = VENDORS50 if context == "5" else VENDORS32 if expanded else VENDORS
+    matcher = ANALYTICS50 if context == "5" else ANALYTICS32 if expanded else ANALYTICS
     for ref in citations(text, "访问分析", analytics="3.2" if expanded else True, context=context):
         names = {name for name, pattern in vendors.items() if pattern.search(ref["sentence"])}
         if names and service not in names:
@@ -206,6 +257,8 @@ def compare(report):
     text = policy.get("text", "")
     modern = report.get("version", "").startswith(("3.", "4.", "5."))
     context = "3.4" if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")) else report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
+    if context == "3.4" and report["services"].get("version") == "1.4.0":
+        context = "5"
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -213,8 +266,10 @@ def compare(report):
         if topic == "支付页面":
             topic = "支付组件"
         rows.append(dict(topic=topic, observed=host["host"], requests=host["request_indices"]))
-        if modern and topic == "访问分析":
+        if modern and (topic == "访问分析" or host.get("endpoint_role")):
             rows[-1].update(provider=host["service"], endpoint_role=host.get("endpoint_role"))
+            if host.get("event_indices"):
+                rows[-1]["event_requests"] = host["event_indices"]
     if report["cookies"]:
         rows.append(dict(topic="Cookie", observed=f'{len(report["cookies"])} 项 Cookie',
                          cookies=list(range(len(report["cookies"])))))
@@ -257,7 +312,7 @@ def compare(report):
                 state = "原文覆盖不足"
         row.update(status=state, citations=refs)
     if modern:
-        return dict(version="0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
+        return dict(version="0.10.0" if context == "5" else "0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
                     limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,

@@ -193,3 +193,12 @@ class ClientReport(unittest.TestCase):
         self.assertEqual(list(result.json()["records"]), ["coverage"])
         self.assertNotIn("one private note", result.text)
         self.assertEqual(len(self.c.get(path).json()["records"]), 2)
+
+    def test_trend_does_not_treat_rule_upgrade_as_remediation(self):
+        for index, catalog in enumerate(["1.3.0", "1.4.0"], 1):
+            self.scan.return_value = dict(sample("notice", f"2026-01-0{index}"), version="5.0.0",
+                                          services=dict(version=catalog), comparison=dict(rows=[]))
+            self.assertEqual(self.c.post(self.url+"/run").status_code, 200)
+        result = self.c.get(self.report).json()
+        self.assertEqual(result["comparable"], 0)
+        self.assertTrue(result["sites"][0]["points"][1]["different_rules"])

@@ -1,6 +1,6 @@
 """Offline, exact-host hints. Never infer a data transfer from a service label."""
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
 STRIPE = "https://docs.stripe.com/security/guide"
 RULES = {
@@ -68,11 +68,48 @@ EXTRA = {
 for domain, (provider, role, reference) in EXTRA.items():
     RULES[domain] = (provider, "访问分析", reference)
 
+V13 = RULES.copy()
+UMAMI = "https://docs.umami.is/docs/api/sending-stats"
+RULES.update({
+    "cloud.umami.is": ("Umami", "访问分析", "https://docs.umami.is/docs/bypass-ad-blockers"),
+    "gateway.umami.is": ("Umami", "访问分析", UMAMI),
+})
+
+# Match only fixed routes in memory. Never persist a path, query, payload or visitor ID.
+# A POST is still an attempt: the passive browser guard normally blocks it.
+EVENT_PATHS = {
+    "www.google-analytics.com": {"/mp/collect", "/g/collect", "/collect"},
+    "region1.google-analytics.com": {"/mp/collect", "/g/collect"},
+    "api2.amplitude.com": {"/2/httpapi"},
+    "api.eu.amplitude.com": {"/2/httpapi"},
+    "api.segment.io": {"/v1/track", "/v1/page", "/v1/screen"},
+    "plausible.io": {"/api/event"},
+    "gateway.umami.is": {"/api/send", "/api/batch"},
+}
+
+
+def request_role(host, path, method, resource):
+    host = host.lower().removesuffix(".")
+    if host in RULES and RULES[host][1] == "广告与衡量" and resource == "script":
+        return "asset"
+    if host not in RULES or RULES[host][1] != "访问分析":
+        return ""
+    if resource in ("script", "stylesheet", "font") or host in (
+            "scripts.clarity.ms", "static.cloudflareinsights.com", "cloud.umami.is"):
+        return "asset"
+    if host in EVENT_PATHS:
+        if path in EVENT_PATHS[host] and (method == "POST" or (
+                method == "GET" and path in ("/collect", "/g/collect"))):
+            return "events"
+        return "sdk_api"
+    return (ENDPOINTS.get(host) or EXTRA.get(host) or (None, "sdk_api"))[1]
+
+
 LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不能确认请求成功、追踪行为、传输内容或接收方所在地。"
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
@@ -81,10 +118,26 @@ def classify(attempts, version=VERSION):
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version == VERSION and host in EXTRA:
+            if version in ("1.3.0", VERSION) and host in EXTRA:
                 hosts[host]["endpoint_role"] = EXTRA[host][1]
-            if version in ("1.2.0", VERSION) and host in ENDPOINTS:
+            if version in ("1.2.0", "1.3.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
+    if version == VERSION:
+        for row in hosts.values():
+            indices = row["request_indices"]
+            roles = [attempts[i].get("role") or ("asset" if attempts[i].get("type") == "script" else None)
+                     for i in indices]
+            if row["category"] == "广告与衡量" and set(roles) == {"asset"}:
+                row["endpoint_role"] = "asset"
+            if row["category"] != "访问分析":
+                continue
+            if any(roles):
+                events = [i for i in indices if attempts[i].get("role") == "events"]
+                row["endpoint_role"] = "events" if events else "asset" if set(roles) == {"asset"} else "sdk_api"
+                if events:
+                    row["event_indices"] = events
+            elif row["service"] == "Umami":
+                row["endpoint_role"] = "asset" if row["host"] == "cloud.umami.is" else "sdk_api"
     return dict(version=version, limits=LIMIT, hosts=list(hosts.values()))

@@ -45,14 +45,18 @@ def overview(report):
                     start=part.start()+part.group().index(quote)+start, quote=excerpt,
                     truncated=len(quote)>250, flags=flags if len(quote)<=250 else [])
     if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")):
-        from .compare import adjacent, limited
+        from .compare import adjacent, limited, scope_heading, SCOPE_TAIL
         lines = text.splitlines()
         for _, c in best.values():
             n = c["line"]
             tail = lines[n-1][c["start"]+len(c["quote"]):]
             line, following = adjacent(lines, n, tail)
-            if limited(following):
+            enhanced = report.get("services", {}).get("version") == "1.4.0"
+            if limited(following) or enhanced and SCOPE_TAIL.match(following):
                 c["exception_line"] = line
+            elif enhanced and not lines[n-1][:c["start"]].strip():
+                if heading := scope_heading(lines, n):
+                    c["exception_line"] = heading[0]
     return sorted((item for _, item in best.values()), key=lambda c: (c["line"], c["start"]))
 
 

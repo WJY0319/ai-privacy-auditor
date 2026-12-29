@@ -1691,3 +1691,29 @@ class ClientFlow(unittest.TestCase):
         p.wait_for_selector(".centerNotice:has-text('authorization')")
         self.assertEqual(scan.await_count, 3)
         self.assertFalse(self.errors)
+
+    def test_action_evidence_links_use_structured_ids(self):
+        p = self.page
+        for language in ("en","zh"):
+            if language == "zh":
+                p.click("#lang button[aria-pressed=false]")
+            evidence = p.evaluate("""() => {
+              const data={policy:{text:'Notice'},cookies:[{name:'R99'}],
+                third_party_attempts:[{role:'asset',count:1,type:'script'},
+                  {role:'events',count:1,type:'fetch',blocked_by_guard:true}],
+                comparison:{rows:[{topic:'访问分析',observed:'plausible.io',requests:[0,1],
+                    endpoint_role:'events',event_requests:[1],status:'有相关表述',
+                    citations:[{line:4,quote:'We never use analytics.',exception:{line:3,quote:'For guests:'}}]},
+                  {topic:'Cookie',cookies:[0],status:'所分析文本未匹配',citations:[]}]}}
+              const plan=reportPlan(data,n=>'L'+n)
+              const root=document.createElement('div')
+              followUpSheet(root,plan,data)
+              return {refs:[...root.querySelectorAll('tbody td:last-child')].map(n=>n.textContent),
+                task:plan.find(x=>x.key==='row:0')}
+            }""")
+            self.assertIn("R2 · R1 · L4 · L3", evidence["refs"])
+            self.assertIn("C1", evidence["refs"])
+            self.assertNotIn("R99", str(evidence["refs"]))
+            self.assertIn("Blocked by this audit" if language=="en" else "本次审计已阻止发送", evidence["task"]["ref"])
+            self.assertIn("L3  For guests:", evidence["task"]["quotes"])
+        self.assertFalse(self.errors)

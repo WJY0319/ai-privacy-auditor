@@ -304,6 +304,11 @@ def task_evidence(report, task, baseline):
                            cookies=sorted([c["name"], c["domain"], c.get("secure"), c.get("httpOnly"),
                                            c.get("sameSite")] for i in row.get("cookies", [])
                                           for c in [report["cookies"][i]])))
+        signals = sorted([r["type"], r["role"], r["count"], bool(r.get("blocked_by_guard"))]
+                         for i in row.get("requests", []) for r in [report["third_party_attempts"][i]]
+                         if r.get("role"))
+        if signals:
+            result[-1]["signals"] = signals
     return result
 
 

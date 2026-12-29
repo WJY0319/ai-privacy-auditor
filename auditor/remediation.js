@@ -15,6 +15,8 @@ function showRetestEvidence(proof,result,started){
       if(r.status)add(proof,'p',label(r.topic)+' · '+label(r.status))
       if(r.flags?.length)add(proof,'p',r.flags.map(f=>({duration:t('Duration','期限'),recipient:t('Recipient','接收方'),purpose:t('Purpose','目的')})[f]).join(' · '))
       for(const [host,type,n] of r.requests||[])add(proof,'p',host+' · '+type+' × '+n)
+      for(const [type,role,count,blocked_by_guard] of r.signals||[])
+        add(proof,'p',attemptLabel({type,role,count,blocked_by_guard}))
       for(const [name,domain,secure,http,same] of r.cookies||[])add(proof,'p',name+' @ '+domain+' · Secure='+secure+' · HttpOnly='+http+' · SameSite='+same)
       for(const quote of r.quotes||[r.quote])if(quote)add(proof,'p',quote)
     }

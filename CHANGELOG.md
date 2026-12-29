@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Separate script loads, unverified requests and selected event attempts, including Umami Cloud. Keep adjacent scope restrictions with policy quotes and add evidence references to follow-up checklists. See the [targeted regression cases](benchmarks/validation50.md).
+
 - Filter saved remediation across clients by owner, due dates, status and retest links. Update assignments, compare evidence and record verified outcomes in the local remediation center.
 
 - Search and filter clients by urgent work, overdue remediation, unconfirmed delivery and changes since confirmation. Return from client details without losing the current filter.

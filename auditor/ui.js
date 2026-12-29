@@ -92,7 +92,7 @@ function reviewPrompt(item) {
   if(item.topic==='数据保留')
     return [t('Data owner','数据负责人'),t('When does the retention period start, and when are copies deleted?', '保存期限从哪一天算起？备份何时删除？'),t('A deletion schedule and a redacted record of a completed deletion.','删除计划和一份已完成删除的脱敏记录。')]
   if(item.citations?.some(c=>c.exception))
-    return [t('Policy owner','政策负责人'),t('When does the exception apply to this feature?','这项功能在什么情况下适用例外条款？'),t('The full clause and results for cases inside and outside the exception.','完整条款，以及符合和不符合例外条件时的复测记录。')]
+    return [t('Policy owner','政策负责人'),t('Which users and situations does this clause cover?','这项条款适用于哪些人群和使用情形？'),t('The full clause and results for cases inside and outside the exception.','完整条款，以及符合和不符合例外条件时的复测记录。')]
   if(item.cookies)
     return [t('Web team','网站团队'),t('Which cookies are needed for the site to work, and which depend on a choice?', '哪些 Cookie 是运行网站所必需的，哪些要等用户选择后才写入？'),t('Names, purposes and lifetimes before a choice, after rejection and after acceptance. Omit cookie values.','选择前、拒绝后、同意后的名称、用途和有效期。无需提供 Cookie 值。')]
   if(item.status==='服务未识别')
@@ -182,15 +182,21 @@ function priority(row) {
   if (row.status === '无法验证') return 'unknown'
   return 'review'
 }
+function attemptLabel(req){
+  const type=req.type+' × '+req.count
+  const purpose={asset:t('Resource load','资源加载'),sdk_api:t('Purpose unverified','用途未核实'),
+    events:t('Event request attempted','尝试请求事件接口')}[req.role]
+  return [type,purpose,req.blocked_by_guard&&t('Blocked by this audit','本次审计已阻止发送')].filter(Boolean).join(' · ')
+}
 function evidenceBasis(item) {
   const tags=[]
   if(item.provider)tags.push(item.provider)
   const role={
     asset:t('SDK asset or configuration','SDK 资源或配置'),
     events:t('Event API attempt','事件接口请求尝试'),
-    sdk_api:t('Multi-purpose SDK API','多用途 SDK 接口')
+    sdk_api:t('Purpose unverified','请求用途未核实')
   }[item.endpoint_role]
-  if(role)tags.push(role)
+  if(role)tags.push(role+(item.event_requests?.length?' '+item.event_requests.map(i=>'R'+(i+1)).join(', '):''))
   if(item.coverage && item.coverage!=='extracted'){
     tags.push(({short:t('Short source','正文较短'),missing:t('No text','正文缺失'),partial:t('Incomplete source','正文不完整')})[item.coverage])
   }
@@ -211,6 +217,9 @@ function verification(item) {
   if(item.endpoint_role==='sdk_api')
     return t('Web team · Separate configuration and feature flags from event delivery. Compare the same action in fresh sessions.',
       '网站团队 · 区分配置、功能开关与事件上报，在独立会话里重复同一操作。')
+  if(item.event_requests?.length)
+    return t('Web team · Check the matching event IDs against consent settings and redacted server logs. An attempt alone cannot show receipt.',
+      '网站团队 · 对照事件请求编号、同意设置和脱敏接收日志核实。仅凭请求尝试无法确认服务端收到数据。')
   if(item.topic==='访问分析'||item.topic==='广告与衡量')
     return t('Web team · Verify tag purpose and consent triggers. Retest the same page in three clean sessions and record which calls recur.',
       '网站团队 · 核对标签用途与同意触发条件，用三个独立会话复测同一页面，记录重复出现的请求。')
@@ -224,15 +233,15 @@ function verification(item) {
 }
 
 function guidance(item) {
-  if(item.citations.some(c=>c.exception))return t('Read the exception with the preceding denial. Repeat the review inside and outside its stated scope.',
-    '将例外条款和前面的否定句一起阅读，分别在例外范围内外复测。')
+  if(item.citations.some(c=>c.exception))return t('Read the qualification together with the denial. Verify which users, pages and consent choices it covers.',
+    '结合上下文核对否定条款，确认适用的人群、页面和同意状态。')
 
   return [reviewAction(item),verification(item)].filter(Boolean).join(' ')
 }
 function reviewAction(item) {
+  if(item.endpoint_role==='asset')return t('Loading a resource does not establish event delivery.','加载资源不能证明事件已上报。')
   if(item.status==='用途待核实')return t('Confirm what this endpoint was used for before comparing it with the denial.','核实接口实际用途后再与否定条款比较。')
   if(item.status==='原文覆盖不足')return t('The available excerpt is too limited to assess a discrepancy.','现有摘录覆盖不足，暂不判断是否存在差异。')
-  if(item.endpoint_role==='asset')return t('Loading an SDK resource does not establish event delivery.','加载 SDK 资源不能证明事件已上报。')
 
   const kinds = new Set(item.citations.map(c=>c.wording))
   if (item.status==='有相关表述') {
@@ -1590,7 +1599,13 @@ function followUpSheet(root,items,reportData){
     }
     add(tr,'td')
     add(tr,'td',x.due||'')
-    add(tr,'td',x.retest===true?t('Retest linked','已关联复测'):x.retest?'#'+x.retest.slice(0,16):'')
+    const refs=reportData?x.evidenceIds||[]:
+      [...x.refs,...x.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(q=>'L'+q.line))]
+    const retest=x.retest===true?t('Retest linked','已关联复测'):x.retest?'#'+x.retest.slice(0,16):''
+    const ids=[...new Set(refs)]
+    const basis=ids.length?ids.slice(0,4).join(' · ')+(ids.length>4?' …':''):
+      x.topic==='政策覆盖'?t('Source gap','原文缺口'):followupId(i)
+    add(tr,'td',[basis,retest].filter(Boolean).join(' · '))
   }
   add(sheet,'small',t('Use the item number to find the corresponding evidence in this report. A retest link alone does not confirm resolution.',
     '请按事项编号回查本报告中的证据。仅有关联复测记录，仍需人工确认整改结果。'))
@@ -1849,7 +1864,7 @@ function portfolioView(root,client){
       const observed=usable.length>0
       add(body,'p',t('Potential discrepancies excluding failed checks · ','潜在差异（不含失败检查） · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
       clientCharts(body,d,trend)
-      add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and identical app versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份同版本且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
+      add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and matching app and detection rule versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份应用和检测规则版本相同且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
       add(body,'small',t('Completion counts manually resolved tasks among all saved tasks, including removed projects. A linked retest does not prove resolution.','完成率为所有已保存任务中人工标记解决的比例，含已移除项目。关联复测不能证明整改完成。'))
       add(body,'h2',t('02   Current sites','02   当前网站'))
       if(!d.sites.length)add(body,'p',t('No current sites.','暂无在管网站。'))
@@ -1863,7 +1878,7 @@ function portfolioView(root,client){
         else{
           const x=s.points[0]
           add(a,'p',new Date(x.started).toLocaleString()+'   ·   '+x.hosts+t(' cross-site hosts',' 个跨站主机')+'   ·   '+x.cookies+' Cookie'+(x.gap?t(' · Limited evidence',' · 证据有限'):''))
-          add(a,'small',t('Potential discrepancies, oldest first (up to 8). A dash marks limited evidence.','潜在差异，最早至最新（最多八次），横线表示证据不足。')+'  '+s.points.slice().reverse().map(p=>p.gap?'—':p.alerts).join(' → '))
+          add(a,'small',t('Potential discrepancies, oldest first (up to 8). A dash marks limited evidence or different rules.','潜在差异，最早至最新（最多八次），横线表示证据不足或规则版本不同。')+'  '+s.points.slice().reverse().map(p=>p.gap||p.different_rules?'—':p.alerts).join(' → '))
         }
       }
       add(body,'h2',t('03   Interpretation and sources','03   解读与来源'))
@@ -1881,7 +1896,7 @@ function portfolioView(root,client){
         add(heading,'strong','A'+String(i+1).padStart(2,'0')+'   /   '+x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic)))
         add(heading,'span',x.overdue?state+t(' · Overdue',' · 逾期'):state,'pill'+(x.overdue?' late':x.state==='resolved'?' done':''))
         add(a,'small',[x.url,x.started.slice(0,10),'#'+x.id.slice(0,16),x.key,x.due&&t('Due ','截止 ')+x.due,x.overdue&&t('Overdue','逾期'),x.retest&&t('Retest #','复测 #')+x.retest.slice(0,16)].filter(Boolean).join(' · '))
-        add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', ')].filter(Boolean).join(' · '))
+        add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', '),x.status&&evidenceBasis(x),x.blocked?.length&&t('Blocked by this audit ','本次审计已阻止发送 ')+x.blocked.join(', ')].filter(Boolean).join(' · '))
         if(x.source)add(a,'small',x.source)
         for(const c of x.citations.flatMap(c=>[c,c.exception].filter(Boolean)))add(a,'blockquote','L'+c.line+'  '+c.quote+(c.partial||c.truncated?' …':''))
         add(a,'b',rule.refs)
@@ -3031,7 +3046,15 @@ function reportPlan(d,locationOf){
   let key="coverage"
   function task(rank,title,reason,action,ref='',quotes=[]){
     const topic=key==='coverage'?'政策覆盖':key.startsWith('row:')?d.comparison.rows[Number(key.split(':')[1])].topic:d.overview[Number(key.split(':')[1])].topic
-    tasks.push({key,rank,title,reason,action,ref,quotes,topic})
+    const row=taskRow(d,key)
+    const excerpt=key.startsWith('excerpt:')?d.overview[Number(key.split(':')[1])]:null
+    const evidenceIds=row?[
+      ...(row.event_requests||[]).map(i=>'R'+(i+1)),
+      ...(row.requests||[]).map(i=>'R'+(i+1)),
+      ...(row.cookies||[]).map(i=>'C'+(i+1)),
+      ...row.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(q=>'L'+q.line))
+    ]:excerpt?[excerpt.line,excerpt.exception_line].filter(Boolean).map(n=>'L'+n):[]
+    tasks.push({key,rank,title,reason,action,ref,quotes,topic,evidenceIds})
   }
   if(!p.text||p.truncated||p.empty_pages?.length){
     const gap=!p.text?t('No policy text available','未取得政策正文'):
@@ -3039,7 +3062,7 @@ function reportPlan(d,locationOf){
     task(2,t('Source coverage','原文覆盖范围'),gap,documentOnly?
       t('Check the original pages and review missing sections manually.','对照原始文件，人工补查未能提取的部分。'):
       t('Confirm the official policy URL and review the complete text.','核实官方政策地址，补查完整正文。'),
-      p.empty_pages?.length?t('Pages ','页码 ')+p.empty_pages.join(', '):'')
+      p.empty_pages?.length?t('Pages ','页码 ')+p.empty_pages.join(', '):gap)
   }
   if(!documentOnly){
     for(const [index,row] of d.comparison.rows.entries()){
@@ -3047,10 +3070,13 @@ function reportPlan(d,locationOf){
       const kind=priority(row)
       const qualified=(row.coverage&&row.coverage!=='extracted')||row.citations.some(c=>c.scope==='category'||c.partial||['conditional','mixed','scoped','possible','denial'].includes(c.wording))
       const rank=kind==='alert'?1:kind==='related'&&!qualified?3:2
-      const ref=row.requests?[row.observed,...row.requests.map(i=>'R'+(i+1))].join(' · '):
+      const ref=row.requests?[row.observed,...row.requests.map(i=>{
+        const req=d.third_party_attempts?.[i]
+        return 'R'+(i+1)+(req?.role?' · '+attemptLabel(req):'')
+      })].join(' · '):
         row.cookies?row.cookies.map(i=>'C'+(i+1)+' '+d.cookies[i].name).join(', '):''
       task(rank,label(row.topic),qualified&&kind==='related'?t('Check scope or conditions','核对范围或条件'):label(row.status),
-        guidance(row),[ref,evidenceBasis(row)].filter(Boolean).join(" · "),row.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(part=>
+        guidance(row),[ref,evidenceBasis(row),!row.citations.length&&t('No matching clause in the reviewed text','本次所读正文未匹配到条款')].filter(Boolean).join(" · "),row.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(part=>
           locationOf(part.line)+'  '+part.quote+(part.partial?' …':''))))
     }
   }
@@ -3067,7 +3093,7 @@ function reportPlan(d,locationOf){
     task(issues.length||c.truncated?2:3,label(c.topic),c.truncated?t('Partial excerpt','摘录不完整'):
       issues.length?t('Wording needs clarification','措辞待澄清'):t('Policy wording','政策表述'),
       c.truncated?t('Read the complete source clause.','请核对完整条款。'):action||t('Verify the scope.','请核实适用范围。'),
-      locationOf(c.line),[c.quote])
+      locationOf(c.line),[c.quote,...(c.exception_line?[locationOf(c.exception_line)+'  '+p.text.split(/\r?\n/)[c.exception_line-1].slice(0,240)]:[])])
   }
   return tasks.sort((a,b)=>a.rank-b.rank)
 }
@@ -4541,7 +4567,7 @@ function render() {
     toggle.onclick=()=>setOpen(extra.hidden)
     for (const i of item.requests||[]) {
       const req=d.third_party_attempts[i]
-      add(extra,'p','R'+(i+1)+' · '+req.host+' · '+req.type+' × '+req.count)
+      add(extra,'p','R'+(i+1)+' · '+req.host+' · '+attemptLabel(req))
     }
     for (const i of item.cookies||[]) add(extra,'p','C'+(i+1)+' · '+d.cookies[i].name+' @ '+d.cookies[i].domain)
     if(item.requests?.length||item.cookies?.length){
@@ -4599,11 +4625,11 @@ function render() {
     add(row,'strong',h.service ? label(h.service)+' · '+label(h.category) : t('Unknown · Check the provider','未识别 · 需人工核对'))
     add(row,'div',h.host+' · '+h.request_indices.map(i=>{
       const req=d.third_party_attempts[i]
-      return req.type+' × '+req.count
+      return attemptLabel(req)
     }).join(', '))
     if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
   }
-  const requests=recordBlock(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+x.type+' × '+x.count))
+  const requests=recordBlock(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+attemptLabel(x)))
   anchor(requests,'requests',t('Requests','跨站请求'))
   const attempts=d.third_party_attempts.reduce((sum,x)=>sum+x.count,0)
   explain(requests,t(`This page attempted ${attempts} cross-site requests, grouped below by host and resource type. An attempt does not prove data was received.`,`本页共尝试发起 ${attempts} 次跨站请求，下面按主机和资源类型合并显示。发起请求不代表对方已收到数据。`))

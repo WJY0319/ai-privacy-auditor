@@ -99,6 +99,8 @@ Read the **Executive summary** first. The headline identifies the first issue to
 
 The screen and client PDF use open tasks for priority counts. Completed tasks stay in the original evidence. Review closure records even when the open count reaches zero. The brief highlights up to three items. Within a priority, missing sources, policy differences, unknown providers and unverifiable claims come first. Similar observations across pages can share a highlight. Select **Evidence** to open the original task by number, or the task count to clear task filters and see the full list. Suggested teams are not automatically assigned.
 
+In the follow-up checklist, R identifies a request, C a cookie and L a notice line. In a multi-page report use the E number to select the page first. Read the audience and consent conditions alongside the denial. A resource load alone cannot establish tracking. An event attempt marked **Blocked by this audit** cannot show what a server would receive during an ordinary visit. See [evidence checks and limitations](../benchmarks/validation50.md).
+
 Open **How to read the numbers and priorities** below the counters. The first actions identify whom to ask and which records to request for each browser observation. Select **Evidence** to check the original references and record follow-up work. Expand the questions beside the service, request and cookie sections for definitions. These reading aids stay in the workspace and do not change exported evidence.
 
 ![English demo showing three cross-site hosts and one cookie in a simulated visit](demo.png)
@@ -265,6 +267,10 @@ Rules select one example per matched topic and flag wording about recipients, pu
 Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
 
 ## 中文说明
+
+**核实整改依据**　整改清单中的 R 指请求记录，C 指 Cookie，L 指政策行号。多页面报告先按 E 编号定位页面，再查该页的证据。原文缺失时先补齐政策。审核否定声明时，请同时阅读适用对象、同意条件和例外条款。
+
+资源加载不等于追踪。事件接口请求只说明浏览器尝试访问该接口。「本次审计已阻止发送」表示工具拦截了该次发送，不能据此推断普通访问中服务端是否收到数据。自定义域名、代理和远处的限定条款仍可能漏识别。[查看测试用例与范围](../benchmarks/validation50.md)
 
 ### 四步操作
 

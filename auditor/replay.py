@@ -26,7 +26,8 @@ def main():
             child = item["report"]
             policy = child["policy"]
             if (child["version"] != report.get("supplement", {}).get("original_version", report["version"]) or item["consistency"] != consistency(report, child)
-                    or child["services"] != classify(child["third_party_attempts"])
+                    or child["services"]["version"] != report["services"]["version"]
+                    or child["services"] != classify(child["third_party_attempts"], child["services"]["version"])
                     or any(c["purpose_hint"] != purpose(c["name"]) for c in child["cookies"])
                     or child["comparison"] != compare(child) or child["overview"] != overview(child)
                     or child["legal_review"] != review(policy, [g["code"] for g in child["legal_review"]["groups"]])
@@ -37,7 +38,10 @@ def main():
                 if cookie.get("purpose_hint") != purpose(cookie["name"], legacy=report["version"] not in ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0", "3.7.0", "3.8.0", "3.9.0", "3.9.1", "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0", "4.6.0", "4.7.0", "4.8.0", "4.9.0", "5.0.0")):
                     parser.error("Cookie 用途提示无法复现")
         if report.get("version") in ("3.0.0", "3.0.1", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0", "3.7.0", "3.8.0", "3.9.0", "3.9.1", "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0", "4.6.0", "4.7.0", "4.8.0", "4.9.0", "5.0.0"):
-            if report["services"]["version"] != ("1.3.0" if report["version"] in ("3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0", "3.7.0", "3.8.0", "3.9.0", "3.9.1", "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0", "4.6.0", "4.7.0", "4.8.0", "4.9.0", "5.0.0") else "1.2.0") or "comparison" not in report or "legal_review" not in report:
+            versions = ("1.2.0",) if report["version"] in ("3.0.0", "3.0.1", "3.1.0") else ("1.3.0",)
+            if report["version"] == "5.0.0":
+                versions = ("1.3.0", "1.4.0")
+            if report["services"]["version"] not in versions or "comparison" not in report or "legal_review" not in report:
                 parser.error("报告缺少版本对应的证据或复核记录")
         if "services" in report:
             if classify(report["third_party_attempts"], report["services"]["version"]) != report["services"]:

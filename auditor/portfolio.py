@@ -28,6 +28,10 @@ def evidence(report):
             rows[task] = dict(topic=row.get("topic", "未识别"), host=row.get("observed") if "requests" in row else "",
                               refs=refs, citations=row.get("citations", []), status=row["status"],
                               endpoint_role=row.get("endpoint_role"), coverage=row.get("coverage"))
+            if row.get("event_requests"):
+                rows[task]["event_requests"] = row["event_requests"]
+                rows[task]["blocked"] = ["R"+str(i+1) for i in row["event_requests"]
+                                         if report["third_party_attempts"][i].get("blocked_by_guard")]
         elif task.startswith("excerpt:"):
             item = report["overview"][int(task.split(":")[1])]
             rows[task] = dict(topic=item["topic"], refs=[], citations=[item])
@@ -46,6 +50,7 @@ def portfolio(db, client):
         raise HTTPException(404)
     sites, tasks, findings = [], [], []
     by_site = {}
+    latest_rules = {}
     topics = []
     for key, title, url, status in db.execute("""SELECT id,name,url,status FROM projects JOIN grants
             ON project=id WHERE client=? ORDER BY name""", (client,)):
@@ -67,7 +72,11 @@ def portfolio(db, client):
         topics.extend(dict(item, name=title, started=report["started_utc"]) for item in related)
         latest = site and not site["points"]
         if site and len(site["points"]) < 8:
-            site["points"].append(point(sid, report))
+            observation = point(sid, report)
+            rules = tuple(report.get(k, {}).get("version") for k in ("services", "comparison"))
+            if latest_rules.setdefault(project, rules) != rules:
+                observation["different_rules"] = True
+            site["points"].append(observation)
         if not latest and not saved:
             continue
         rows = evidence(report)
@@ -81,7 +90,7 @@ def portfolio(db, client):
             tracked = {r[0] for r in saved}
             findings.extend(entry(k) for k in rows if k not in tracked)
     paired = [s["points"] for s in sites if s["status"] != "failed" and len(s["points"]) >= 2 and
-              all(not x["gap"] for x in s["points"][:2]) and
+              all(not x["gap"] and not x.get("different_rules") for x in s["points"][:2]) and
               s["points"][0]["version"] and s["points"][0]["version"] == s["points"][1]["version"]]
     return dict(name=name[0], generated=datetime.now(timezone.utc).isoformat(), sites=sites,
                 tracked=len(tasks), resolved=sum(t["state"] == "resolved" for t in tasks),

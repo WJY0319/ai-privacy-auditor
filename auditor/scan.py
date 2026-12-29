@@ -9,7 +9,7 @@ from .multipage import screenshot, suggestions
 from .signals import purpose
 from .policy import analyze
 from .discovery import discover, same_document, vendor_notice
-from .services import classify
+from .services import classify, request_role
 import socket
 from collections import Counter
 from datetime import datetime, timezone
@@ -157,6 +157,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
     if policy_url and not await public(policy_url):
         raise ValueError("请使用公开的 HTTP(S) 政策网址。")
     counts = Counter()
+    pending_event_posts = {}
     notes = []
     started = datetime.now(timezone.utc).isoformat()
 
@@ -170,6 +171,11 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         if req.method in ("GET", "HEAD") and await public(req.url):
             return await route.continue_()
         await route.abort()
+        # Only attribute a block to the guard once the browser accepted the abort.
+        key = pending_event_posts.pop(req, None)
+        if key:
+            counts[(*key, False)] -= 1
+            counts[(*key, True)] += 1
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(**browser_options(), chromium_sandbox=True, headless=assist is None)
@@ -182,9 +188,14 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 page.set_default_timeout(3500)
                 if record:
                     def observe(req):
-                        host = urlsplit(req.url).hostname
-                        if host and req.url.startswith(("http:", "https:")):
-                            counts[host, req.resource_type] += 1
+                        parsed = urlsplit(req.url)
+                        host = parsed.hostname
+                        if host and parsed.scheme in ("http", "https"):
+                            role = request_role(host, parsed.path, req.method, req.resource_type)
+                            key = (host, req.resource_type, role)
+                            counts[(*key, False)] += 1
+                            if role == "events" and req.method == "POST" and not demo:
+                                pending_event_posts[req] = key
                     page.on("request", observe)
                 statuses = []
                 issues = []
@@ -269,8 +280,10 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 evidence = await screenshot(page, images) if images is not None else None
                 await ctx.close()
                 base = site(host)
-                requests = [dict(host=h, type=t, count=n) for (h,t),n in sorted(counts.items())
-                            if site(h) != base]
+                requests = [dict(host=h, type=t, count=n, **({"role": role} if role else {}),
+                                 **({"blocked_by_guard": True} if blocked else {}))
+                            for (h, t, role, blocked), n in sorted(counts.items())
+                            if n and site(h) != base]
                 for c in cookies:
                     c["purpose_hint"] = purpose(c["name"])
                     c["cross_site"] = site(c["domain"]) != base
