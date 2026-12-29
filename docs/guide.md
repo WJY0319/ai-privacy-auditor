@@ -8,6 +8,8 @@ Paste an authorized public URL and choose **Review website**, or choose **Local 
 
 Use **Manage clients** for authorized projects, **Saved reports** to resume a review, or **Run demo** for an offline example. For help choosing a scope, use **Guide me**.
 
+**How closely does the evidence match?** For analytics and advertising, a strong match pairs a named service with an attempted event request. A moderate match has only general policy language alongside the attempt. A limited match calls for checking purpose or conditions. With insufficient evidence, confirm the source or provider first. Even a strong match can include a blocked request. Check receipt separately before drawing conclusions.
+
 ## Four steps
 
 1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. If the address contains ? or #, check whether those details are needed. You can remove them before visiting. Press Enter to start. If you have already entered a valid address with the default settings, **Guide me → Check one website** takes you to scope confirmation. You can still edit the address before any visit. Use **Guide me** for client authorization or **Run demo** to practice offline.
@@ -267,6 +269,8 @@ Rules select one example per matched topic and flag wording about recipients, pu
 Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观测需要管理员为内置 Chromium 的具体路径配置 AppArmor，或使用 Docker 进行非交互观测。请勿关闭沙箱。PDF 功能仍可用。
 
 ## 中文说明
+
+**怎样理解匹配依据？** 对于分析和广告服务，“较强”表示政策点名服务，并观察到事件请求尝试。“一般”表示有请求尝试，但政策仅说明类别。“有限”时先核对用途和适用条件。“证据不足”时先补充正文或确认服务商。即使匹配依据较强，请求也可能已被阻止。是否送达仍需另行核实。
 
 **核实整改依据**　整改清单中的 R 指请求记录，C 指 Cookie，L 指政策行号。多页面报告先按 E 编号定位页面，再查该页的证据。原文缺失时先补齐政策。审核否定声明时，请同时阅读适用对象、同意条件和例外条款。
 

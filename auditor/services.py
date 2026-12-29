@@ -2,7 +2,7 @@
 
 import re
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 FLOODLIGHT = re.compile(r"[0-9]+[.]fls[.]doubleclick[.]net")
 FLOODLIGHT_SOURCE = "https://support.google.com/campaignmanager/answer/2837696"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
@@ -98,6 +98,29 @@ RULES.update({
 for domain in ("b.scorecardresearch.com", "sb.scorecardresearch.com"):
     RULES[domain] = ("Comscore", "访问分析", "https://direct-support.comscore.com/hc/en-us/articles/360007080974-Test-Your-Implementation")
 
+V15 = RULES.copy()
+
+# Only individual documented hosts. A shared parent domain is not a purpose signal.
+RADAR = "https://github.com/duckduckgo/tracker-radar/blob/main/domains/AU/"
+NEW_RELIC = "https://docs.newrelic.com/docs/browser/new-relic-browser/getting-started/compatibility-requirements-browser-monitoring/"
+for provider, category, source, hosts in (
+    ("Microsoft Xandr", "广告与衡量", RADAR+"adnxs.com.json", "ib.adnxs.com secure.adnxs.com acdn.adnxs.com"),
+    ("Adobe Audience Manager", "广告与衡量", RADAR+"demdex.net.json", "dpm.demdex.net"),
+    ("Criteo", "广告与衡量", RADAR+"criteo.com.json", "gum.criteo.com grid-bidder.criteo.com ssp-sync.criteo.com"),
+    ("The Trade Desk", "广告与衡量", RADAR+"adsrvr.org.json", "match.adsrvr.org js.adsrvr.org insight.adsrvr.org"),
+    ("Taboola", "广告与衡量", RADAR+"taboola.com.json", "trc.taboola.com cdn.taboola.com beacon.taboola.com"),
+    ("Outbrain", "广告与衡量", RADAR+"outbrain.com.json", "widgets.outbrain.com tr.outbrain.com sync.outbrain.com"),
+    ("Microsoft Advertising", "广告与衡量", RADAR+"bing.com.json", "bat.bing.com"),
+    ("Optimizely", "访问分析", RADAR+"optimizely.com.json", "cdn.optimizely.com cdn3.optimizely.com logx.optimizely.com"),
+    ("New Relic", "访问分析", NEW_RELIC, "js-agent.newrelic.com bam.nr-data.net bam.eu01.nr-data.net"),
+    ("Meta", "标签加载", "https://developers.facebook.com/docs/meta-pixel/get-started/", "connect.facebook.net"),
+    ("Pinterest", "广告与衡量", "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies", "ct.pinterest.com"),
+    ("TikTok", "广告与衡量", "https://ads.tiktok.com/resources/help/article/tiktok-rudderstack-eapi-implementation-guide?lang=en", "analytics.tiktok.com"),
+    ("LinkedIn", "广告与衡量", "https://business.linkedin.com/content/dam/lem/business/en/advertise/ads/targeting/linkedIn-matched-audiences-final.pdf", "snap.licdn.com"),
+):
+    for domain in hosts.split():
+        RULES[domain] = (provider, category, source)
+
 # Match only fixed routes in memory. Never persist a path, query, payload or visitor ID.
 # A POST is still an attempt: the passive browser guard normally blocks it.
 EVENT_PATHS = {
@@ -113,10 +136,8 @@ EVENT_PATHS = {
 
 def request_role(host, path, method, resource):
     host = host.lower().removesuffix(".")
-    if FLOODLIGHT.fullmatch(host):
+    if FLOODLIGHT.fullmatch(host) or (host in RULES and RULES[host][1] == "广告与衡量"):
         return "asset" if resource == "script" else "sdk_api"
-    if host in RULES and RULES[host][1] == "广告与衡量" and resource == "script":
-        return "asset"
     if host not in RULES or RULES[host][1] != "访问分析":
         return ""
     if resource in ("script", "stylesheet", "font") or host in (
@@ -134,29 +155,29 @@ LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不�
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, "1.5.0": V15, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
         if host not in hosts:
             service, category, source = catalog.get(host, (None, "未识别", None))
-            if version == VERSION and FLOODLIGHT.fullmatch(host):
+            if version in ("1.5.0", VERSION) and FLOODLIGHT.fullmatch(host):
                 service, category, source = "Google Floodlight", "广告与衡量", FLOODLIGHT_SOURCE
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version in ("1.3.0", "1.4.0", VERSION) and host in EXTRA:
+            if version in ("1.3.0", "1.4.0", "1.5.0", VERSION) and host in EXTRA:
                 hosts[host]["endpoint_role"] = EXTRA[host][1]
-            if version in ("1.2.0", "1.3.0", "1.4.0", VERSION) and host in ENDPOINTS:
+            if version in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
-    if version in ("1.4.0", VERSION):
+    if version in ("1.4.0", "1.5.0", VERSION):
         for row in hosts.values():
             indices = row["request_indices"]
             roles = [attempts[i].get("role") or ("asset" if attempts[i].get("type") == "script" else None)
                      for i in indices]
-            if row["service"] == "Google Floodlight":
+            if row["service"] == "Google Floodlight" or (version == VERSION and row["category"] == "广告与衡量"):
                 row["endpoint_role"] = "sdk_api"
             if row["category"] == "广告与衡量" and set(roles) == {"asset"}:
                 row["endpoint_role"] = "asset"

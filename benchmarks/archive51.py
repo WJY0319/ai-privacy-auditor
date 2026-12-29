@@ -55,22 +55,22 @@ def score(samples, version, families=None):
                 fpr=ratio(fp, fp+tn), fnr=ratio(fn, fn+tp), precision=ratio(tp, tp+fp))
 
 
-def verified(path):
+def verified(path, manifest=SNAPSHOT):
     raw = path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != SNAPSHOT.get(path.name):
+    if hashlib.sha256(raw).hexdigest() != manifest.get(path.name):
         raise ValueError(f"Snapshot changed: {path.name}")
     return json.loads(raw)
 
 
-def radar(root, domains, regions):
+def radar(root, domains, regions, manifest=SNAPSHOT, baseline="1.4.0"):
     samples, missing, skipped, families = {}, [], [], {}
     for region in regions:
         for domain in domains:
             path = root / f"{region}-{domain}.json"
-            if not path.exists() and path.name not in SNAPSHOT:
+            if not path.exists() and path.name not in manifest:
                 missing.append(path.name)
                 continue
-            data = verified(path)
+            data = verified(path, manifest)
             if data["domain"] != domain or "DuckDuckGo-"+region not in data["source"]:
                 raise ValueError(path.name)
             expected = label(data["categories"])
@@ -83,8 +83,8 @@ def radar(root, domains, regions):
                 if samples.setdefault(host, expected) != expected:
                     raise ValueError("Conflicting regional labels")
     return dict(missing=missing, excluded=skipped, hosts=len(samples),
-                families={v: score(samples, v, families) for v in ("1.4.0", VERSION)},
-                scores={v: score(samples, v) for v in ("1.4.0", VERSION)})
+                families={v: score(samples, v, families) for v in (baseline, VERSION)},
+                scores={v: score(samples, v) for v in (baseline, VERSION)})
 
 
 def shingles(text):
@@ -99,7 +99,7 @@ def coverage(reference, result):
             common / observed.total() if observed else None)
 
 
-async def policies(path):
+async def policies(path, *, baseline_script=None):
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != OPP:
             raise ValueError("Unexpected OPP archive")
@@ -128,6 +128,15 @@ async def policies(path):
                                            wait_until="domcontentloaded", timeout=5000)
                     body, _, _ = await policy_body(page)
                     recall, precision = coverage(reference, body)
+                    if baseline_script:
+                        parts = await page.evaluate(baseline_script)
+                        old = "\n".join(filter(None, [parts["visible"], *parts["sections"]]))
+                        before, purity = coverage(reference, old)
+                        counts["changed"] += old != body
+                        counts["lost_coverage"] += (before or 0) >= .90 > (recall or 0)
+                        counts["lost_clean"] += ((before or 0) >= .90 and (purity or 0) >= .80 and
+                                                 ((recall or 0) < .90 or (precision or 0) < .80))
+                        counts["recall_declined"] += (recall or 0) < (before or 0)
                     counts["extracted"] += bool(body.strip())
                     counts["retained"] += (recall or 0) >= .90
                     counts["clean"] += (recall or 0) >= .90 and (precision or 0) >= .80

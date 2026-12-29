@@ -188,8 +188,17 @@ function attemptLabel(req){
     events:t('Event request attempted','尝试请求事件接口')}[req.role]
   return [type,purpose,req.blocked_by_guard&&t('Blocked by this audit','本次审计已阻止发送')].filter(Boolean).join(' · ')
 }
+function matchStrength(item) {
+  return ({
+    strong:t('Strong match · named service and event attempt','匹配依据较强 · 政策点名服务，且观察到事件请求尝试'),
+    moderate:t('Moderate match · event attempt and general wording','匹配依据一般 · 有事件请求尝试，政策仅提及类别'),
+    limited:t('Limited match · verify purpose and scope','匹配依据有限 · 请核对用途和适用范围'),
+    insufficient:t('Insufficient evidence to compare','证据不足 · 暂时无法可靠对照')
+  })[item.match_confidence] || ''
+}
 function evidenceBasis(item) {
   const tags=[]
+  if(matchStrength(item))tags.push(matchStrength(item))
   if(item.provider)tags.push(item.provider)
   const role={
     asset:t('SDK asset or configuration','SDK 资源或配置'),
@@ -4546,11 +4555,12 @@ function render() {
     const heading = add(box,'div',null,'caption')
     add(heading,'strong',label(item.topic))
     add(heading,'span',item.status==='所分析文本未匹配'?t('No matching clause found','未找到对应条款'):label(item.status),'badge')
+    if(item.match_confidence)add(box,'small',matchStrength(item),'basis')
     showSummary(box,findingSummary(item))
     const toggle=add(box,'button',null,'toggle')
     linkTask(box,'row:'+box.dataset.row)
     const extra=add(box,'div',null,'extra')
-    const basis=evidenceBasis(item)
+    const basis=evidenceBasis({...item,match_confidence:null})
     if(basis)add(extra,'small',basis,'basis')
     add(extra,'p',guidance(item))
     add(extra,'p',t('Evidence to request · ','建议索取 · ')+reviewPrompt(item)[2])

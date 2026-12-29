@@ -41,7 +41,7 @@ def evaluate(version):
     def predict(request, text):
         host, path, method, resource = request
         item = dict(host=host, type=resource, count=1)
-        if version in ("1.4.0", "1.5.0"):
+        if version in ("1.4.0", "1.5.0", "1.6.0"):
             item["role"] = request_role(*request)
         result = compare(dict(version="5.0.0", services=classify([item], version),
                               policy=dict(text=text), cookies=[]))

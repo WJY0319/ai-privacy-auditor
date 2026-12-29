@@ -4,6 +4,33 @@
     !n.parentElement?.closest(selector) && n.getClientRects().length && n.innerText.trim())
   if (!roots.length) roots.push(document.body)
   let visible = roots.map(n => n.innerText.trim()).join('\n')
+  // Older layouts often surround the notice with long link directories.
+  // Only trim outside the first/last substantive text. Never edit the live DOM.
+  if (roots[0] === document.body && visible.length >= 1000) {
+    const lines = visible.split('\n')
+    const occurrences = new Map()
+    for (const line of lines) occurrences.set(line.trim(), (occurrences.get(line.trim()) || 0) + 1)
+    const links = new Set()
+    for (const a of document.querySelectorAll('a[href]')) {
+      if (!a.getClientRects().length || /^#.+/.test(a.getAttribute('href'))) continue
+      const label = (a.innerText || '').trim()
+      if (!label || label.includes('\n')) continue
+      occurrences.set(label, occurrences.get(label) - 1)
+      if (occurrences.get(label) === 0) links.add(label)
+    }
+    const prose = line => line.trim().length >= 85 && !links.has(line.trim())
+    const first = lines.findIndex(prose), last = lines.findLastIndex(prose)
+    if (first >= 0 && last > first && lines.slice(first,last+1).join('\n').length >= 850) {
+      const keep = /children|kids|parents|complaint|information|security|minor|except|choice|sharing|tracking|analytics|advertis|do not|third.part|disclosure|privacy|policy|notice|cookie|opt.out|consent|rights|updated|effective|contact|personal|delet|data|儿童|例外|适用|广告|追踪|分析|隐私|信息|撤回|拒绝|同意|权利|更新|生效|联系/i
+      function trimMenu(edge) {
+        const menu = edge.filter(line => line.trim() && links.has(line.trim()))
+        if (menu.length < 6) return edge
+        return edge.filter(line => !links.has(line.trim()) || line.trim().length > 55 || keep.test(line))
+      }
+      visible = [...trimMenu(lines.slice(0,first)), ...lines.slice(first,last+1),
+        ...trimMenu(lines.slice(last+1))].join('\n').trim()
+    }
+  }
   // Some component sites have an empty light DOM even when the notice is visible.
   if (!visible && document.querySelector('main,[role="main"],article')) {
     const lines = []

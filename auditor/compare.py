@@ -120,9 +120,11 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
     matches = []
     lines = text.splitlines()
     matcher = ANALYTICS51 if context == "5.1" else ANALYTICS50 if context == "5" else ANALYTICS32 if analytics == "3.2" else ANALYTICS
+    if analytics and context == "5.2":
+        matcher = MATCH52[topic]
     if not analytics:
         pattern = TOPICS[topic]
-        if context in ("5", "5.1") and topic == "Cookie":
+        if context in ("5", "5.1", "5.2") and topic == "Cookie":
             pattern = r"(?<![a-z0-9_])cookies?(?![a-z0-9_])"
         matcher = re.compile(pattern, re.I)
     for number, line in enumerate(lines, 1):
@@ -142,16 +144,16 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
                 continue
             current = matches[-1]
             current["wording"] = direct_wording(quote, hit) if context else wording(quote, hit)
-            if context in ("3.4", "5", "5.1"):
+            if context in ("3.4", "5", "5.1", "5.2"):
                 current["wording"] = extended_wording(quote, hit, topic)
             if context and current["wording"] == "denial":
                 tail = line[part.end():part.end()+512].strip()
                 following = tail or (lines[number].strip() if number < len(lines) else "")
                 ref_line = number if tail else number+1
-                if context in ("3.4", "5", "5.1"):
+                if context in ("3.4", "5", "5.1", "5.2"):
                     ref_line, following = adjacent(lines, number, tail)
-                exception = limited(following) if context in ("3.4", "5", "5.1") else EXCEPTION.match(following)
-                if context in ("5", "5.1"):
+                exception = limited(following) if context in ("3.4", "5", "5.1", "5.2") else EXCEPTION.match(following)
+                if context in ("5", "5.1", "5.2"):
                     exception = exception or SCOPE_TAIL.match(following)
                     if not exception and not line[:part.start()].strip():
                         heading = scope_heading(lines, number)
@@ -221,12 +223,32 @@ ANALYTICS51 = re.compile(ANALYTICS50.pattern + "|" + "|".join(
     pattern.pattern for name, pattern in VENDORS51.items() if name not in VENDORS50), re.I)
 
 
-def scoped_refs(text, service, context=False, expanded=False):
+AD_NAMES = {
+    "Microsoft Xandr": r"Xandr|AppNexus", "Adobe Audience Manager": r"Adobe Audience Manager|Demdex",
+    "Criteo": "Criteo", "The Trade Desk": "The Trade Desk", "Taboola": "Taboola",
+    "Outbrain": "Outbrain", "Microsoft Advertising": r"Microsoft Advertising|Bing Ads|Microsoft UET",
+    "Google Floodlight": r"(?:Google )?Floodlight", "Google Ads": r"Google Ads|DoubleClick",
+    "Meta": r"Meta Pixel|Facebook Pixel", "Pinterest": r"Pinterest Tag|Pinterest Pixel",
+    "TikTok": "TikTok Pixel", "LinkedIn": "LinkedIn Insight Tag",
+}
+VENDORS52 = {**VENDORS51, **{
+    name: re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])", re.I)
+    for name, pattern in {**AD_NAMES, "New Relic": "New Relic", "Optimizely": "Optimizely"}.items()
+}}
+NAMES52 = "|".join(pattern.pattern for pattern in VENDORS52.values())
+MATCH52 = {topic: re.compile(NAMES52 + "|" + TOPICS[topic] +
+           (r"|流量统计|網站分析|訪問統計" if topic == "访问分析" else ""), re.I)
+           for topic in ("访问分析", "广告与衡量")}
+
+
+def scoped_refs(text, service, context=False, expanded=False, topic="访问分析"):
     """Include generic analytics clauses, never another vendor's clause alone."""
     refs = []
     vendors = VENDORS51 if context == "5.1" else VENDORS50 if context == "5" else VENDORS32 if expanded else VENDORS
     matcher = ANALYTICS51 if context == "5.1" else ANALYTICS50 if context == "5" else ANALYTICS32 if expanded else ANALYTICS
-    for ref in citations(text, "访问分析", analytics="3.2" if expanded else True, context=context):
+    if context == "5.2":
+        vendors, matcher = VENDORS52, MATCH52[topic]
+    for ref in citations(text, topic, analytics="3.2" if expanded else True, context=context):
         names = {name for name, pattern in vendors.items() if pattern.search(ref["sentence"])}
         if names and service not in names:
             continue
@@ -260,15 +282,27 @@ def coverage(policy):
     return "extracted"
 
 
+def match_confidence(row, refs, quality):
+    """Strength of a policy-to-attempt match, never a probability of tracking."""
+    if quality != "extracted" or not refs or not row.get("provider"):
+        return "insufficient"
+    if not row.get("event_requests") or any(
+            ref.get("partial") or ref.get("exception") or
+            ref.get("wording") in ("mixed", "conditional", "possible", "scoped") for ref in refs):
+        return "limited"
+    if len({ref["denial"] for ref in refs}) > 1:
+        return "limited"
+    return "strong" if any(ref.get("scope") == "named" for ref in refs) else "moderate"
+
+
 def compare(report):
     policy = report["policy"]
     text = policy.get("text", "")
     modern = report.get("version", "").startswith(("3.", "4.", "5."))
     context = "3.4" if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")) else report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
-    if context == "3.4" and report["services"].get("version") == "1.4.0":
-        context = "5"
-    elif context == "3.4" and report["services"].get("version") == "1.5.0":
-        context = "5.1"
+    if context == "3.4":
+        context = {"1.4.0": "5", "1.5.0": "5.1", "1.6.0": "5.2"}.get(
+            report["services"].get("version"), context)
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -276,7 +310,7 @@ def compare(report):
         if topic == "支付页面":
             topic = "支付组件"
         rows.append(dict(topic=topic, observed=host["host"], requests=host["request_indices"]))
-        if modern and (topic == "访问分析" or host.get("endpoint_role")):
+        if modern and (topic == "访问分析" or host.get("endpoint_role") or (context == "5.2" and topic == "广告与衡量")):
             rows[-1].update(provider=host["service"], endpoint_role=host.get("endpoint_role"))
             if host.get("event_indices"):
                 rows[-1]["event_requests"] = host["event_indices"]
@@ -295,7 +329,12 @@ def compare(report):
         rows.append(dict(topic="数据保留", observed="浏览器无法观测服务器保存期限"))
     for row in rows:
         topic = row["topic"]
-        if modern and topic == "访问分析":
+        if context == "5.2" and topic in MATCH52:
+            key = (topic, row["provider"])
+            if key not in cache:
+                cache[key] = scoped_refs(text, row["provider"], context, True, topic)
+            refs = cache[key]
+        elif modern and topic == "访问分析":
             key = (topic, row["provider"])
             if key not in cache:
                 cache[key] = scoped_refs(text, row["provider"], context, report["version"].startswith(("3.2.", "3.3.", "3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")))
@@ -320,9 +359,13 @@ def compare(report):
                 state = "用途待核实"
             if state == "潜在差异，需核实" and row["coverage"] != "extracted":
                 state = "原文覆盖不足"
+        if context == "5.2" and (topic in MATCH52 or topic == "未识别"):
+            row["match_confidence"] = match_confidence(row, refs, source_quality)
         row.update(status=state, citations=refs)
     if modern:
-        return dict(version="0.11.0" if context == "5.1" else "0.10.0" if context == "5" else "0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
+        version = {"5.2": "0.12.0", "5.1": "0.11.0", "5": "0.10.0", "3.4": "0.9.0"}.get(
+            context, "0.8.0" if context else "0.7.0")
+        return dict(version=version, coverage=source_quality, rows=rows,
                     limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,

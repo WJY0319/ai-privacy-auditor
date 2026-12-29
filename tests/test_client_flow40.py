@@ -1702,7 +1702,7 @@ class ClientFlow(unittest.TestCase):
                 third_party_attempts:[{role:'asset',count:1,type:'script'},
                   {role:'events',count:1,type:'fetch',blocked_by_guard:true}],
                 comparison:{rows:[{topic:'访问分析',observed:'plausible.io',requests:[0,1],
-                    endpoint_role:'events',event_requests:[1],status:'有相关表述',
+                    endpoint_role:'events',event_requests:[1],match_confidence:'limited',status:'有相关表述',
                     citations:[{line:4,quote:'We never use analytics.',exception:{line:3,quote:'For guests:'}}]},
                   {topic:'Cookie',cookies:[0],status:'所分析文本未匹配',citations:[]}]}}
               const plan=reportPlan(data,n=>'L'+n)
@@ -1716,4 +1716,5 @@ class ClientFlow(unittest.TestCase):
             self.assertNotIn("R99", str(evidence["refs"]))
             self.assertIn("Blocked by this audit" if language=="en" else "本次审计已阻止发送", evidence["task"]["ref"])
             self.assertIn("L3  For guests:", evidence["task"]["quotes"])
+            self.assertIn("Limited match" if language=="en" else "匹配依据有限", evidence["task"]["ref"])
         self.assertFalse(self.errors)
