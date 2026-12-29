@@ -1,6 +1,10 @@
-"""Offline, exact-host hints. Never infer a data transfer from a service label."""
+"""Offline host hints. Never infer a data transfer from a service label."""
 
-VERSION = "1.4.0"
+import re
+
+VERSION = "1.5.0"
+FLOODLIGHT = re.compile(r"[0-9]+[.]fls[.]doubleclick[.]net")
+FLOODLIGHT_SOURCE = "https://support.google.com/campaignmanager/answer/2837696"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
 STRIPE = "https://docs.stripe.com/security/guide"
 RULES = {
@@ -75,6 +79,25 @@ RULES.update({
     "gateway.umami.is": ("Umami", "访问分析", UMAMI),
 })
 
+V14 = RULES.copy()
+FULLSTORY = "https://help.fullstory.com/hc/en-us/articles/360020622854-Can-I-use-Content-Security-Policy-CSP-with-Fullstory"
+HOTJAR = "https://github.com/duckduckgo/tracker-radar/blob/main/domains/AU/hotjar.com.json"
+MOUSEFLOW = "https://help.mouseflow.com/en/articles/4278248-does-mouseflow-affect-the-browsing-experience"
+for domain in ("edge.fullstory.com", "edge.eu1.fullstory.com", "rs.fullstory.com", "rs.eu1.fullstory.com"):
+    RULES[domain] = ("Fullstory", "访问分析", FULLSTORY)
+for domain in ("static.hotjar.com", "script.hotjar.com"):
+    RULES[domain] = ("Hotjar", "访问分析", HOTJAR)
+RULES["cdn.mouseflow.com"] = ("Mouseflow", "访问分析", MOUSEFLOW)
+RULES["cdn.eu.amplitude.com"] = ("Amplitude", "访问分析", "https://www.amplitude.com/docs/guides-and-surveys/proxy")
+
+RULES.update({
+    "script.crazyegg.com": ("Crazy Egg", "访问分析", "https://support.crazyegg.com/knowledge-base/how-to-check-that-crazy-egg-is-installed/"),
+    "static.chartbeat.com": ("Chartbeat", "访问分析", "https://help.chartbeat.com/hc/en-us/articles/360017557814-How-to-Integrate-Chartbeat-on-your-website"),
+    "pixel.quantserve.com": ("Quantcast", "访问分析", "https://help.quantcast.com/docs/advanced-installation-image-pixels-non-javascript"),
+})
+for domain in ("b.scorecardresearch.com", "sb.scorecardresearch.com"):
+    RULES[domain] = ("Comscore", "访问分析", "https://direct-support.comscore.com/hc/en-us/articles/360007080974-Test-Your-Implementation")
+
 # Match only fixed routes in memory. Never persist a path, query, payload or visitor ID.
 # A POST is still an attempt: the passive browser guard normally blocks it.
 EVENT_PATHS = {
@@ -90,6 +113,8 @@ EVENT_PATHS = {
 
 def request_role(host, path, method, resource):
     host = host.lower().removesuffix(".")
+    if FLOODLIGHT.fullmatch(host):
+        return "asset" if resource == "script" else "sdk_api"
     if host in RULES and RULES[host][1] == "广告与衡量" and resource == "script":
         return "asset"
     if host not in RULES or RULES[host][1] != "访问分析":
@@ -109,26 +134,30 @@ LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不�
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
         if host not in hosts:
             service, category, source = catalog.get(host, (None, "未识别", None))
+            if version == VERSION and FLOODLIGHT.fullmatch(host):
+                service, category, source = "Google Floodlight", "广告与衡量", FLOODLIGHT_SOURCE
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version in ("1.3.0", VERSION) and host in EXTRA:
+            if version in ("1.3.0", "1.4.0", VERSION) and host in EXTRA:
                 hosts[host]["endpoint_role"] = EXTRA[host][1]
-            if version in ("1.2.0", "1.3.0", VERSION) and host in ENDPOINTS:
+            if version in ("1.2.0", "1.3.0", "1.4.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
-    if version == VERSION:
+    if version in ("1.4.0", VERSION):
         for row in hosts.values():
             indices = row["request_indices"]
             roles = [attempts[i].get("role") or ("asset" if attempts[i].get("type") == "script" else None)
                      for i in indices]
+            if row["service"] == "Google Floodlight":
+                row["endpoint_role"] = "sdk_api"
             if row["category"] == "广告与衡量" and set(roles) == {"asset"}:
                 row["endpoint_role"] = "asset"
             if row["category"] != "访问分析":
@@ -138,6 +167,8 @@ def classify(attempts, version=VERSION):
                 row["endpoint_role"] = "events" if events else "asset" if set(roles) == {"asset"} else "sdk_api"
                 if events:
                     row["event_indices"] = events
+            elif row["host"] not in V14:
+                row["endpoint_role"] = "sdk_api"
             elif row["service"] == "Umami":
                 row["endpoint_role"] = "asset" if row["host"] == "cloud.umami.is" else "sdk_api"
     return dict(version=version, limits=LIMIT, hosts=list(hosts.values()))

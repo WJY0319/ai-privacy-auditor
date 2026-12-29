@@ -119,10 +119,10 @@ def extended_wording(quote, hit, topic):
 def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False, context=False):
     matches = []
     lines = text.splitlines()
-    matcher = ANALYTICS50 if context == "5" else ANALYTICS32 if analytics == "3.2" else ANALYTICS
+    matcher = ANALYTICS51 if context == "5.1" else ANALYTICS50 if context == "5" else ANALYTICS32 if analytics == "3.2" else ANALYTICS
     if not analytics:
         pattern = TOPICS[topic]
-        if context == "5" and topic == "Cookie":
+        if context in ("5", "5.1") and topic == "Cookie":
             pattern = r"(?<![a-z0-9_])cookies?(?![a-z0-9_])"
         matcher = re.compile(pattern, re.I)
     for number, line in enumerate(lines, 1):
@@ -142,16 +142,16 @@ def citations(text, topic, *, legacy=False, analytics=False, mark_partial=False,
                 continue
             current = matches[-1]
             current["wording"] = direct_wording(quote, hit) if context else wording(quote, hit)
-            if context in ("3.4", "5"):
+            if context in ("3.4", "5", "5.1"):
                 current["wording"] = extended_wording(quote, hit, topic)
             if context and current["wording"] == "denial":
                 tail = line[part.end():part.end()+512].strip()
                 following = tail or (lines[number].strip() if number < len(lines) else "")
                 ref_line = number if tail else number+1
-                if context in ("3.4", "5"):
+                if context in ("3.4", "5", "5.1"):
                     ref_line, following = adjacent(lines, number, tail)
-                exception = limited(following) if context in ("3.4", "5") else EXCEPTION.match(following)
-                if context == "5":
+                exception = limited(following) if context in ("3.4", "5", "5.1") else EXCEPTION.match(following)
+                if context in ("5", "5.1"):
                     exception = exception or SCOPE_TAIL.match(following)
                     if not exception and not line[:part.start()].strip():
                         heading = scope_heading(lines, number)
@@ -213,11 +213,19 @@ ANALYTICS50 = re.compile("|".join(p.pattern for p in VENDORS50.values()) +
                          "|" + TOPICS["访问分析"] + r"|流量统计|網站分析|訪問統計", re.I)
 
 
+VENDORS51 = {**VENDORS50, **{
+    name: re.compile(r"(?<![a-z0-9])" + name + r"(?![a-z0-9])", re.I)
+    for name in ("Hotjar", "Fullstory", "Mouseflow", "Crazy Egg", "Chartbeat", "Quantcast", "Comscore")
+}}
+ANALYTICS51 = re.compile(ANALYTICS50.pattern + "|" + "|".join(
+    pattern.pattern for name, pattern in VENDORS51.items() if name not in VENDORS50), re.I)
+
+
 def scoped_refs(text, service, context=False, expanded=False):
     """Include generic analytics clauses, never another vendor's clause alone."""
     refs = []
-    vendors = VENDORS50 if context == "5" else VENDORS32 if expanded else VENDORS
-    matcher = ANALYTICS50 if context == "5" else ANALYTICS32 if expanded else ANALYTICS
+    vendors = VENDORS51 if context == "5.1" else VENDORS50 if context == "5" else VENDORS32 if expanded else VENDORS
+    matcher = ANALYTICS51 if context == "5.1" else ANALYTICS50 if context == "5" else ANALYTICS32 if expanded else ANALYTICS
     for ref in citations(text, "访问分析", analytics="3.2" if expanded else True, context=context):
         names = {name for name, pattern in vendors.items() if pattern.search(ref["sentence"])}
         if names and service not in names:
@@ -259,6 +267,8 @@ def compare(report):
     context = "3.4" if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")) else report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
     if context == "3.4" and report["services"].get("version") == "1.4.0":
         context = "5"
+    elif context == "3.4" and report["services"].get("version") == "1.5.0":
+        context = "5.1"
     source_quality = coverage(policy) if modern else None
     rows = []
     for host in report["services"]["hosts"]:
@@ -312,7 +322,7 @@ def compare(report):
                 state = "原文覆盖不足"
         row.update(status=state, citations=refs)
     if modern:
-        return dict(version="0.10.0" if context == "5" else "0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
+        return dict(version="0.11.0" if context == "5.1" else "0.10.0" if context == "5" else "0.9.0" if context == "3.4" else "0.8.0" if context else "0.7.0", coverage=source_quality, rows=rows,
                     limits="最多三处摘录。区分服务名称与通用分析描述，正文提取不保证完整。")
     if not legacy:
         return dict(version="0.6.0", rows=rows,
