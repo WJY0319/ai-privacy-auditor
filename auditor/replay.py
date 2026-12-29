@@ -40,7 +40,7 @@ def main():
         if report.get("version") in ("3.0.0", "3.0.1", "3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0", "3.7.0", "3.8.0", "3.9.0", "3.9.1", "4.0.0", "4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0", "4.6.0", "4.7.0", "4.8.0", "4.9.0", "5.0.0"):
             versions = ("1.2.0",) if report["version"] in ("3.0.0", "3.0.1", "3.1.0") else ("1.3.0",)
             if report["version"] == "5.0.0":
-                versions = ("1.3.0", "1.4.0", "1.5.0", "1.6.0")
+                versions = ("1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0")
             if report["services"]["version"] not in versions or "comparison" not in report or "legal_review" not in report:
                 parser.error("报告缺少版本对应的证据或复核记录")
         if "services" in report:

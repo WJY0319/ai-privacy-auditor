@@ -200,6 +200,7 @@ function evidenceBasis(item) {
   const tags=[]
   if(matchStrength(item))tags.push(matchStrength(item))
   if(item.provider)tags.push(item.provider)
+  if(item.match_type==='domain')tags.push(t('Domain clue only','仅域名线索')+' · '+item.matched_host)
   const role={
     asset:t('SDK asset or configuration','SDK 资源或配置'),
     events:t('Event API attempt','事件接口请求尝试'),
@@ -4621,7 +4622,7 @@ function render() {
   const hosts = d.services.hosts
   const panel = block(t('Third-party services','第三方服务'),
     (d.demo?t('Simulated locally. ','模拟请求，均由本地响应。'):'') +
-    t('Exact host matches suggest typical uses. They do not establish delivery, tracking, data contents or destination country.',d.services.limits))
+    t('Host and domain matches suggest typical uses. They do not establish delivery, tracking, data contents or destination country.',d.services.limits))
   const named=hosts.filter(h=>h.service).length
   explain(panel,hosts.length?t(`Provider clues were found for ${named} of ${hosts.length} cross-site hosts. Check each host against the site's vendor list.`,`本页尝试访问 ${hosts.length} 个跨站主机，其中 ${named} 个匹配到服务商线索。请对照网站供应商清单逐一核实。`):t('No cross-site hosts were observed on this visit. Other pages or choices may load different services.','本次访问未观测到跨站主机。其他页面或不同同意状态下可能加载不同服务。'))
   termGuide(panel,'services',t('What can an external service do?','外部服务可能做什么？'),[
@@ -4637,7 +4638,10 @@ function render() {
       const req=d.third_party_attempts[i]
       return attemptLabel(req)
     }).join(', '))
-    if (h.source) source(row,h.source,t('Provider documentation','服务商文档'))
+    if(h.match_type==='domain'){
+      add(row,'small',t('Domain clue only. Verify the provider and purpose.','仅匹配到服务域名，请核对服务商和实际用途。')+' '+h.matched_host)
+      source(row,h.source,'third-party-web '+h.dataset)
+    }else if(h.source)source(row,h.source,t('Source','来源'))
   }
   const requests=recordBlock(t('Cross-site request attempts','跨站请求尝试'),d.third_party_attempts.map((x,i)=>'R'+(i+1)+' · '+x.host+' · '+attemptLabel(x)))
   anchor(requests,'requests',t('Requests','跨站请求'))

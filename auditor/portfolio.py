@@ -28,6 +28,8 @@ def evidence(report):
             rows[task] = dict(topic=row.get("topic", "未识别"), host=row.get("observed") if "requests" in row else "",
                               refs=refs, citations=row.get("citations", []), status=row["status"],
                               endpoint_role=row.get("endpoint_role"), coverage=row.get("coverage"))
+            if row.get("match_type") == "domain":
+                rows[task].update(match_type="domain", matched_host=row["matched_host"])
             if row.get("match_confidence"):
                 rows[task].update(match_confidence=row["match_confidence"], provider=row.get("provider"))
             if row.get("event_requests"):

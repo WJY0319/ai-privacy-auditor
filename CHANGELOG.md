@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Add a [reviewed local service catalog](docs/service-catalog.md) with 52 domain rules, explicit evidence limits and offline update checks.
+
 - Explain the strength of policy matches in findings and report evidence. Add 27 service hosts, scope advertising quotes to providers and filter peripheral link lists on older notices. See [coverage and limitations](benchmarks/validation52.md).
 
 - Expand analytics service hints and recognize numeric Google Floodlight hosts. See the [offline accuracy review](benchmarks/validation51.md) for independent coverage gaps and policy extraction limits.

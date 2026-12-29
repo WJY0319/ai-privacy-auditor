@@ -2,7 +2,29 @@
 
 import re
 
-VERSION = "1.6.0"
+from .catalog17 import DOMAINS, RELEASE
+
+VERSION = "1.7.0"
+CATALOG_SOURCE = "https://www.npmjs.com/package/third-party-web/v/" + RELEASE
+ALIASES = {"Google/Doubleclick Ads": "Google Ads", "AppNexus": "Microsoft Xandr"}
+NON_SERVICE = frozenset("www help support docs documentation blog developer developers careers jobs login accounts status privacy legal community mail webmail admin dashboard app".split())
+DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def domain_hint(host):
+    """Use a complete label boundary. Root sites and product pages stay unknown."""
+    if len(host) > 253:
+        return None
+    labels = host.split(".")
+    root = ".".join(labels[-2:])
+    if len(labels) < 3 or root not in DOMAINS or any(
+            part in NON_SERVICE or not DNS_LABEL.fullmatch(part) for part in labels[:-2]):
+        return None
+    if root == "doubleclick.net" and "fls" in labels[:-2]:
+        return None  # Reserved for the stricter numeric Floodlight rule.
+    name, category = DOMAINS[root]
+    return root, ALIASES.get(name, name), "广告与衡量" if category == "ad" else "访问分析"
+
 FLOODLIGHT = re.compile(r"[0-9]+[.]fls[.]doubleclick[.]net")
 FLOODLIGHT_SOURCE = "https://support.google.com/campaignmanager/answer/2837696"
 GOOGLE = "https://developers.google.com/tag-platform/security/guides/csp"
@@ -155,29 +177,37 @@ LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不�
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, "1.5.0": V15, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, "1.5.0": V15, "1.6.0": RULES, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
         if host not in hosts:
             service, category, source = catalog.get(host, (None, "未识别", None))
-            if version in ("1.5.0", VERSION) and FLOODLIGHT.fullmatch(host):
+            if version in ("1.5.0", "1.6.0", VERSION) and FLOODLIGHT.fullmatch(host):
                 service, category, source = "Google Floodlight", "广告与衡量", FLOODLIGHT_SOURCE
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version in ("1.3.0", "1.4.0", "1.5.0", VERSION) and host in EXTRA:
+            if version == VERSION and not service and (hint := domain_hint(host)):
+                root, provider, kind = hint
+                hosts[host].update(service=provider, category=kind, source=CATALOG_SOURCE,
+                                   matched_host="*." + root, match_type="domain", dataset=RELEASE)
+            if version in ("1.3.0", "1.4.0", "1.5.0", "1.6.0", VERSION) and host in EXTRA:
                 hosts[host]["endpoint_role"] = EXTRA[host][1]
-            if version in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", VERSION) and host in ENDPOINTS:
+            if version in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
-    if version in ("1.4.0", "1.5.0", VERSION):
+    if version in ("1.4.0", "1.5.0", "1.6.0", VERSION):
         for row in hosts.values():
             indices = row["request_indices"]
             roles = [attempts[i].get("role") or ("asset" if attempts[i].get("type") == "script" else None)
                      for i in indices]
-            if row["service"] == "Google Floodlight" or (version == VERSION and row["category"] == "广告与衡量"):
+            if row.get("match_type") == "domain":
+                row["endpoint_role"] = "asset" if all(attempts[i].get("type") in
+                    ("script", "stylesheet", "font") for i in indices) else "sdk_api"
+                continue
+            if row["service"] == "Google Floodlight" or (version in ("1.6.0", VERSION) and row["category"] == "广告与衡量"):
                 row["endpoint_role"] = "sdk_api"
             if row["category"] == "广告与衡量" and set(roles) == {"asset"}:
                 row["endpoint_role"] = "asset"
@@ -192,4 +222,5 @@ def classify(attempts, version=VERSION):
                 row["endpoint_role"] = "sdk_api"
             elif row["service"] == "Umami":
                 row["endpoint_role"] = "asset" if row["host"] == "cloud.umami.is" else "sdk_api"
-    return dict(version=version, limits=LIMIT, hosts=list(hosts.values()))
+    limits = LIMIT if version != VERSION else LIMIT.replace("按完整主机名匹配", "优先匹配完整主机名。域名线索需另行核实")
+    return dict(version=version, limits=limits, hosts=list(hosts.values()))

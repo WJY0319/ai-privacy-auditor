@@ -10,6 +10,8 @@ Use **Manage clients** for authorized projects, **Saved reports** to resume a re
 
 **How closely does the evidence match?** For analytics and advertising, a strong match pairs a named service with an attempted event request. A moderate match has only general policy language alongside the attempt. A limited match calls for checking purpose or conditions. With insufficient evidence, confirm the source or provider first. Even a strong match can include a blocked request. Check receipt separately before drawing conclusions.
 
+The [local service catalog](service-catalog.md) ships with the app. When a finding says **Domain clue only**, confirm the supplier and purpose using the request IDs and supplier list. No remote lookup is needed.
+
 ## Four steps
 
 1. **Enter site**. Enter an authorized address or a domain such as example.org. A missing scheme defaults to HTTPS. If the address contains ? or #, check whether those details are needed. You can remove them before visiting. Press Enter to start. If you have already entered a valid address with the default settings, **Guide me → Check one website** takes you to scope confirmation. You can still edit the address before any visit. Use **Guide me** for client authorization or **Run demo** to practice offline.
@@ -469,9 +471,9 @@ Licensed under the [Apache License, Version 2.0](../LICENSE). See [NOTICE](../NO
 
 legal_review.groups 各含三项 checks。excerpt_indices 是 policy.excerpts 的从零开始的索引。共享项也引用第三方线索，即使语句否认共享也保留。无正文、文本未匹配和有摘录分开显示。回放比较所选法域生成的清单和文本分析，不验证原始访问真实性或法条时效。
 
-## v0.4 第三方服务识别
+## 第三方服务识别
 
-[服务目录](../auditor/services.py) 包含 28 个主机名。仅分析首页跨站请求尝试，忽略大小写和末尾的根域点。完整主机名相等才分类，不按字符串包含、路径、Cookie 名或 IP 猜测。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
+[本地服务目录](service-catalog.md) 优先核对完整主机名和特定格式。仅匹配服务域名时，报告会标注“仅域名线索”。请结合请求编号和供应商清单核实用途。审计时不会向分类数据源发送网址，也无需手动更新。示例中的外部资源均由 Playwright 本地响应，不能用作真实服务行为的证据。点击服务商文档链接才会在浏览器打开外部资料。
 
 报告 services.hosts 中的 request_indices 从 0 开始，对应 third_party_attempts。count 是该主机所有请求类型的尝试次数。未识别时 service、matched_host 和 source 均为空。分类规则独立版本化，离线复核会重算分类。规则变化后需用生成报告时的规则版本复核。旧版报告无 services 字段时跳过此项。
 
