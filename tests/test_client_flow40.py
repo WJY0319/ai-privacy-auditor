@@ -90,6 +90,9 @@ class ClientFlow(unittest.TestCase):
         for language in ("en", "zh"):
             if language == "zh":
                 page.click("#lang button[aria-pressed=false]")
+            page.wait_for_selector(".clientIssues button")
+            self.assertEqual(page.inner_text(".deskMetrics strong:nth-child(2) >> nth=0"), "1 / 1")
+            self.assertEqual(page.locator(".clientStatus button").count(), 0)
             page.click("#clientPDF")
             page.fill("#reviewerName", "Review team")
             page.click("#previewDelivery")
@@ -107,6 +110,17 @@ class ClientFlow(unittest.TestCase):
             self.assertGreaterEqual(len(pdf.pages), 2)
             self.assertIn("GDPR", "".join(p.extract_text() for p in pdf.pages))
             preview.close()
+            page.wait_for_selector(".clientStatus button")
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.click(".clientStatus button")
+        page.wait_for_selector(".clientStatus:has-text('已人工确认交付')")
+        page.click("#lang button[aria-pressed=false]")
+        page.wait_for_selector(".clientStatus:has-text('Delivery confirmed manually')")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.click(".clientStatus button")
+        page.wait_for_selector(".clientStatus:has-text('Delivery unconfirmed')")
+        self.assertEqual(scan.await_count, 1)
         self.assertFalse(self.errors)
 
     def test_retest_from_task(self):
@@ -1471,4 +1485,32 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("first visit", p.evaluate("projectAdvice({gap:true,visits:[]})"))
         self.assertIn("missing", p.evaluate("projectAdvice({gap:true,alerts:1,visits:[{}]})"))
         self.assertIn("policy wording", p.evaluate("projectAdvice({alerts:1,visits:[{}]})"))
+        self.assertFalse(self.errors)
+
+    def test_client_overview_separates_failed_unvisited_and_partial(self):
+        p = self.page
+        p.wait_for_load_state("networkidle")
+        p.evaluate("""() => {
+          const sites=[
+            {name:'Store',url:'a',points:[{alerts:2,gap:false}]},
+            {name:'Partial',url:'b',points:[{alerts:1,gap:true}]},
+            {name:'Failed',url:'c',status:'failed',points:[{alerts:10,gap:false}]},
+            {name:'New',url:'d',points:[]}
+          ].map(s=>({...s,grant:'active'}))
+          projectData.sites=sites.map(s=>({...s,grant:{client:'a',state:'active'}}))
+          const box=add(document.body,'div')
+          box.id='overviewFixture'
+          clientOverview(box,{sites,tracked:2,resolved:1,tasks:[
+            {name:'Earlier review',topic:'Cookie',due:'2000-01-01',overdue:true}],
+            topics:[{name:'Store',topic:'cookies',counts:{pending:1,missing:2,more:1}}]}, {id:'a'})
+        }""")
+        self.assertEqual(p.locator("#overviewFixture .deskMetrics strong").all_text_contents(),
+                         ["3 / 4", "3", "1 / 2", "1 / 2"])
+        self.assertIn("4 materials", p.inner_text("#overviewFixture .deskMetrics"))
+        rows = p.locator("#overviewFixture .clientIssues button")
+        self.assertIn("Overdue", rows.first.inner_text())
+        self.assertIn("failed", rows.nth(1).inner_text())
+        self.assertFalse(rows.last.is_visible())
+        p.click("#overviewFixture summary")
+        self.assertIn("First review pending", rows.last.inner_text())
         self.assertFalse(self.errors)

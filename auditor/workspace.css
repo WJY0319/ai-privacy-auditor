@@ -1279,3 +1279,37 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
  #dailyWork .dailyHeading span{order:2}
  #dailyWork .dailyHeading:has(span)::after{content:"";order:1;flex-basis:100%;height:0;margin-top:-6px}
 }
+
+/* Client detail keeps the current review scope and manual handoff together. */
+#clientDesk .deskMetrics{grid-template-columns:repeat(4,minmax(0,1fr));border-radius:12px;margin:14px 0}
+#clientDesk .deskMetrics div{padding:14px 16px}
+#clientDesk .deskMetrics span,.clientIssues h3{font-weight:650;color:#29485b;font-size:14px}
+#clientDesk .deskMetrics strong{margin:4px 0;font-size:24px;font-variant-numeric:tabular-nums}
+#clientDesk .deskMetrics small,.clientStatus small{display:block;font-size:13px;line-height:1.45;color:#506979}
+.clientIssues h3{margin:12px 0 4px}
+#clientDesk .clientIssues button{background:white;color:#325166;display:flex;gap:12px;align-items:center;line-height:1.5;text-align:left;width:100%;padding:10px 4px;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;font-size:14px}
+#clientDesk .clientIssues button:hover{background:#f2f8f7}
+.clientIssues button strong{color:#18364a}
+.clientIssues button b{margin-left:auto;color:#006957}
+#clientDesk .portfolio{margin:14px 0;padding:14px 16px;background:#f3f8f8;gap:10px}
+.clientStatus{display:flex;flex:1 1 300px;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.clientStatus button{padding:7px 12px;font-size:14px;margin:0}
+#clientDesk .clientTrends{flex-basis:100%;margin:0;font-size:14px}
+.clientTrends[open] summary{margin-bottom:10px}
+.clientTrends>small{display:block;margin-top:8px}
+#clientDesk .clientPath:has(+.clientOverview){background:white;border:0;padding:6px 0}
+@media(max-width:960px){
+ #clientDesk .deskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #clientDesk .deskMetrics div{padding:10px}
+}
+@media(max-width:600px){
+ #clientDesk .clientIssues button{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+ .clientIssues button span{grid-column:1}
+ .clientIssues button b{grid-column:2;grid-row:1 / 3}
+ #clientDesk .portfolio{padding:11px}
+}
+#projectTitle{overflow-wrap:anywhere}
+@media(max-width:680px){
+ #clientDesk .clientPath:has(+.clientOverview) ol{display:none}
+ #clientDesk .clientPath:has(+.clientOverview){padding:0}
+}

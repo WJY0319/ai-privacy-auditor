@@ -359,4 +359,41 @@ def client_report(client: str):
     with database() as db:
         setup(db)
         db.execute("BEGIN")
-        return portfolio(db, client)
+        data = portfolio(db, client)
+        data["delivery"] = delivery_state(db, client, data)
+        return data
+
+
+def delivery_state(db, client, data):
+    # A confirmation covers the underlying report records, not a particular PDF file.
+    records = {k: v for k, v in data.items() if k != "generated"}
+    raw = json.dumps([client, records], sort_keys=True).encode()
+    version = hashlib.sha256(raw).hexdigest()
+    row = db.execute("SELECT version,confirmed FROM client_delivery WHERE client=?", (client,)).fetchone()
+    return dict(version=version, confirmed=row[1] if row else None, current=bool(row and row[0] == version))
+
+
+class DeliveryUpdate(BaseModel):
+    version: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirmed: int | None
+    delivered: bool
+
+
+@router.put("/clients/{client}/delivery")
+def update_delivery(client: str, change: DeliveryUpdate):
+    from .portfolio import portfolio
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN IMMEDIATE")
+        data = portfolio(db, client)
+        state = delivery_state(db, client, data)
+        if change.version != state["version"] or change.confirmed != state["confirmed"]:
+            raise HTTPException(409)
+        if change.delivered:
+            if not (any(s["points"] for s in data["sites"]) or data["tasks"] or data["topics"]):
+                raise HTTPException(422)
+            db.execute("INSERT OR REPLACE INTO client_delivery VALUES(?,?,?)",
+                       (client, change.version, time.time_ns() // 1_000_000))
+        else:
+            db.execute("DELETE FROM client_delivery WHERE client=?", (client,))
+        return delivery_state(db, client, data)

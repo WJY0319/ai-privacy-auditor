@@ -22,6 +22,12 @@ class Grant(BaseModel):
     enabled: bool = True
 
 
+def delivery_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS client_delivery (
+        client TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+        version TEXT NOT NULL, confirmed INTEGER NOT NULL)""")
+
+
 def tables(db):
     db.execute("""CREATE TABLE IF NOT EXISTS clients (
         id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, contact TEXT, notes TEXT)""")
@@ -33,6 +39,7 @@ def tables(db):
         snapshot TEXT PRIMARY KEY REFERENCES snapshots(id) ON DELETE CASCADE,
         project TEXT, client TEXT, name TEXT, url TEXT)""")
     db.execute("CREATE INDEX IF NOT EXISTS client_evidence ON evidence_scope(client,project)")
+    delivery_table(db)
     history.task_table(db)
 
 

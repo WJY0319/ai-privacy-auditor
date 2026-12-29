@@ -8,13 +8,23 @@ Choose **Client workspace** on first use or **Clients & projects** in the sideba
 
 选择「客户工作台」或侧栏「客户与项目」。选中客户后，流程条优先提示已逾期的整改任务。新增网站后自动展开授权表单，保存生效的授权后会定位到检查按钮，仍需手动点击才会开始本次检查。成功后可直接打开最新报告。原有定时计划独立运行。
 
+## Client overview / 客户概览
+
+Select a client to see how many current sites have an archived review. The potential discrepancy and policy evidence figures exclude sites with no saved review or a failed latest check. Policy evidence counts usable results with sufficient text and no partial-review flag. Remediation includes saved tasks from archived projects. Open **Review first** items to inspect a saved report, check authorization or follow up on materials. These shortcuts never start a visit.
+
+After approving and opening **Client report / PDF**, share it yourself. Return to the client page and choose **Confirm delivery** only after sharing. This stores the latest manual confirmation time and a fingerprint of the report records locally. It does not send the file or verify receipt. Reopen the report to confirm after a page reload. Changed records prompt another review. **Undo confirmation** clears the last confirmation.
+
+选择客户后，先看有多少在管网站已有审计归档。潜在差异和政策证据均不计入未审计或最近一次检查失败的网站。政策证据显示可用结果中正文充分且审计未标为部分完成的网站数量。整改统计包括历史项目。点击「优先核查」中的事项可回到报告、授权或材料跟进，不会自动访问网站。
+
+人工复核并打开「客户综合报告 / PDF」后，请自行交付文件，再回到客户页点击「确认已交付」。本机只保存最近一次确认时间和报告记录的版本指纹，不会发送文件，也无法确认客户签收。若页面已刷新，重新打开报告即可确认。记录变化时请复核新版，误操作可用「撤销确认」清除最近一次登记。
+
 ## Review a client site
 
 1. Open **Projects & Cookie history → New client**. Use a client name or code. Contact and notes are optional. Save, check the selected client, then add each approved entry URL. Adding a project checks public address resolution. Existing independent projects retain their history.
 2. Open **Authorization** on the site card. Enter a non-sensitive approval reference, start and end date. Select **Enable checks** and save. Use the local calendar, including both dates. Disable the checkbox and save to pause. Save a new period to renew. Keep the actual authorization in your records.
 3. Choose **Check now & save**, select eligible projects for a batch, or set a schedule. The same authorization check runs before each client visit. A skipped scheduled check advances to the next interval. Run manually after renewal if needed. A change detected at save time discards the result. Pausing does not undo requests already sent.
 4. Open **Evidence archive** and choose a baseline. Expand **Remediation & retests**, set an owner, due date and status, then save each task. After another project check, reopen the baseline and link a later report from that project. Inspect the evidence and close the task manually. A link alone does not establish resolution.
-5. **Open tasks by due date** shows saved unresolved items across the archive. Select a row to reopen the task. Potential discrepancies count comparison rows on the latest saved report per current site. Evidence gaps count sites with no report, failed last visit, incomplete review, or missing, short or partial policy text. A failed visit may leave older findings visible. Zero discrepancies alone cannot establish compliance.
+5. **Open tasks by due date** shows saved unresolved items across the archive. Select a row to reopen the task. Potential discrepancies count comparison rows on the latest saved report per current site. Evidence gaps count sites with no report, failed last visit, incomplete review, or missing, short or partial policy text. Earlier findings remain in the archive after a failed visit. Zero discrepancies alone cannot establish compliance.
 
 ## Boundaries and retention
 
@@ -30,7 +40,7 @@ Choose **Client workspace** on first use or **Clients & projects** in the sideba
 2. 展开网站卡片的「授权」，填写非敏感的凭据编号和起止日期，勾选「启用检查」并保存。按本机日期判断，含起止两天。取消勾选并保存即可暂停。授权原件由你另行保管。
 3. 手动、批量和定时检查都会校验客户项目授权。被跳过的定时任务顺延到下个周期，续期后可手动执行。保存时若检测到授权变化，本次结果不入库。已经发出的请求无法撤回。
 4. 从「审计证据归档」打开基线，在「整改任务与复测」填写责任人、截止日期和状态，逐项保存。再次检查同一项目后，从基线关联后续报告，核对证据并手动关闭任务。关联复测不代表整改通过。
-5. 待处理清单按到期日排列，点击可返回原任务。潜在差异按当前每站最新归档的比对条目统计。未检查、上次失败、报告不完整或政策正文不足都会计入证据缺口。失败后仍可能显示上次成功观测的差异。零差异不能证明合规。
+5. 待处理清单按到期日排列，点击可返回原任务。潜在差异按当前每站最新归档的比对条目统计。未检查、上次失败、报告不完整或政策正文不足都会计入证据缺口。上次检查失败时，旧发现仅供回查。零差异不能证明合规。
 
 客户筛选用于单人管理。本机使用者可查看全部客户和全局历史。客户间需要保密隔离时，请分开部署和存储。登记范围为完整入口网址，保存前会核对入口最终来源，重定向、页面资源及政策链接仍可能访问其他网址。请事先确认这些访问也在许可范围内。独立检查和 Cookie 对比另行管理。
 

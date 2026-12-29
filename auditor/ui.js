@@ -1413,7 +1413,7 @@ function dashboard(){
   const sites=el("projects").open?projectData.sites.filter(inClient):projectData.sites
   const panel=el('overview')
   panel.replaceChildren()
-  panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open
+  panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open || !!activeClient&&el('projects').open
   const options=[['all',t('All projects','全部项目')],['scheduled',t('Scheduled','定期检查')],['changed',t('Latest changes','最近有变化')],['attention',t('Needs attention','待核查项目')]]
   const select=el('projectFilter')
   select.replaceChildren()
@@ -1641,24 +1641,130 @@ function portfolioCharts(panel,d,trend){
   }
   add(comparison,'small',t(d.comparable+(d.comparable===1?' comparable site':' comparable sites'),`${d.comparable} 个可比网站`))
 }
+// Only the latest archived observation per current site contributes to coverage.
+// A failed retry keeps its earlier evidence, but cannot establish current coverage.
+function clientOverview(root,d,client){
+  const sites=d.sites, visited=sites.filter(s=>s.points.length)
+  const latest=visited.filter(s=>s.status!=='failed')
+  const sufficient=latest.filter(s=>!s.points[0].gap)
+  const total=latest.reduce((n,s)=>n+s.points[0].alerts,0)
+  const overdue=d.tasks.filter(task=>task.overdue).length
+  const outstanding=d.topics.reduce((n,x)=>n+x.counts.missing+x.counts.more+x.counts.pending,0)
+  const grid=add(root,'div',null,'deskMetrics')
+  function metric(title,value,note,warn){
+    const box=add(grid,'div',null,warn?'needsReview':'')
+    add(box,'span',title)
+    add(box,'strong',value)
+    add(box,'small',note)
+  }
+  const failed=sites.filter(s=>s.status==='failed').length
+  const inactive=sites.filter(s=>s.grant!=='active').length
+  metric(t('Sites reviewed','已审计网站'),sites.length?visited.length+' / '+sites.length:'—',
+    [failed?t(failed+' failed last check',failed+' 站上次失败'):'',inactive?t(inactive+' inactive grants',inactive+' 站需核对授权'):''].filter(Boolean).join(' · ')||
+      (sites.length?t('Sites with a saved review','已有归档的网站'):t('No current sites','暂无在管网站')),failed||inactive)
+  metric(t('Potential discrepancies','潜在差异'),latest.length?total:'—',
+    latest.length?t('Check against the notice','需对照政策人工核实'):t('No current results','暂无本次可用结果'),total)
+  metric(t('Policy evidence','政策证据'),latest.length?sufficient.length+' / '+latest.length:'—',
+    outstanding?t(outstanding+' materials to check',outstanding+' 份材料待核实'):t('Sufficient text / usable visits','正文充分 / 可用结果'),outstanding||sufficient.length<latest.length)
+  metric(t('Tasks resolved','已解决整改'),d.tracked?d.resolved+' / '+d.tracked:'—',
+    d.tracked?t(overdue+' overdue · '+(d.tracked-d.resolved)+' open',overdue+' 项逾期 · '+(d.tracked-d.resolved)+' 项未完成'):t('No tasks recorded','暂无已登记任务'),overdue)
+  const issues=[]
+  for(const task of d.tasks.filter(task=>task.overdue).sort((a,b)=>a.due.localeCompare(b.due))){
+    issues.push([-1,task.name,[t('Overdue','已逾期'),label(task.topic),task.due].join(' · '),
+      ()=>openVisit({id:task.id},task.key)])
+  }
+  for(const s of sites){
+    const point=s.points[0]
+    const site=projectData.sites.find(x=>x.grant?.client===client.id&&x.url===s.url)
+    if(!site)continue
+    if(s.grant!=='active')issues.push([1,s.name,t('Check authorization before another visit','再次访问前请核对授权'),()=>focusProject(site.id,'grant')])
+    if(s.status==='failed'){
+      issues.push([0,s.name,t('Latest check failed. Verify access first.','上次检查失败，请先核实访问条件。'),()=>focusProject(site.id,s.grant==='active'?'run':'grant')])
+    }else if(point){
+      const reasons=[]
+      if(point.gap)reasons.push(t('Incomplete evidence','证据不完整'))
+      if(point.alerts)reasons.push(t(point.alerts+' possible discrepancies',point.alerts+' 项潜在差异'))
+      if(reasons.length)issues.push([2,s.name,reasons.join(' · '),()=>openVisit(point)])
+    }else if(s.grant==='active')issues.push([4,s.name,t('First review pending','尚未首次审计'),()=>focusProject(site.id,'run')])
+  }
+  for(const x of d.topics){
+    const n=x.counts.missing+x.counts.more+x.counts.pending
+    const topic=followupLibrary()[x.topic]?.title
+    if(n)issues.push([3,x.name,[topic,t(n+' materials to check',n+' 份材料待核实')].filter(Boolean).join(' · '),async()=>{
+      await openVisit({id:x.id})
+      if(storedId===x.id&&!editing)openCorrespondence(x.topic)
+    }])
+  }
+  if(!issues.length)return
+  const list=add(root,'div',null,'clientIssues')
+  add(list,'h3',t('Review first','优先核查'))
+  let rest
+  issues.sort((a,b)=>a[0]-b[0]).forEach(([,name,reason,go],i)=>{
+    if(i===2){
+      rest=add(list,'details')
+      add(rest,'summary',t('More items ('+(issues.length-2)+')','另有 '+(issues.length-2)+' 项'))
+    }
+    const link=add(rest||list,'button')
+    add(link,'strong',name)
+    add(link,'span',reason)
+    add(link,'b',' →').setAttribute('aria-hidden','true')
+    link.onclick=go
+  })
+}
+
+function deliveryStatus(box,client,state,opened=false){
+  box.replaceChildren()
+  const message=add(box,'div')
+  const date=state.confirmed?new Date(state.confirmed).toLocaleString(document.documentElement.lang):''
+  const title=state.current?t('Delivery confirmed manually','已人工确认交付'):
+    state.confirmed?t('Records changed since delivery','交付后记录有变化'):opened?t('Report opened · delivery unconfirmed','已打开报告 · 交付待确认'):t('Delivery unconfirmed','尚未确认交付')
+  add(message,'strong',title)
+  add(message,'small',state.current?t('Recorded ','登记于 ')+date:
+    state.confirmed?t('Last confirmed ','上次确认于 ')+date+t(' · Review the new version.',' · 请复核新版。'):
+    t('Only confirm after sharing the report yourself.','请在自行交付报告后再确认。'))
+  if(!opened&&!state.confirmed)return
+  const confirmNew=opened&&!state.current
+  const action=add(box,'button',confirmNew?t('Confirm delivery','确认已交付'):t('Undo confirmation','撤销确认'))
+  action.onclick=async()=>{
+    if(!confirm(confirmNew?t('Have you shared this report with the client? This only records delivery locally.','已将这份报告交给客户？本操作只在本机登记。'):t('Remove the last delivery confirmation?','撤销最近一次交付确认？')))return
+    action.disabled=true
+    try{
+      const next=await projectAPI('/clients/'+client.id+'/delivery','PUT',
+        {version:state.version,confirmed:state.confirmed,delivered:confirmNew})
+      deliveryStatus(box,client,next,opened)
+    }catch(e){
+      action.disabled=false
+      action.textContent=t('Refresh records','刷新记录')
+      action.onclick=()=>projectsAction()
+      message.lastElementChild.textContent=e.message==='409'?t('Records changed. Refresh and review again.','记录已变化，请刷新后重新核对。'):projectError(e)
+    }
+  }
+}
 function portfolioView(root,client){
+  const overview=add(root,'div',null,'clientOverview')
   const panel=add(root,'div',null,'portfolio')
-  const summary=add(panel,'strong',t('Loading trend…','正在加载趋势…'))
+  const status=add(panel,'div',null,'clientStatus')
+  status.setAttribute('role','status')
+  const summary=add(status,'strong',t('Loading client records…','正在读取客户记录…'))
   const button=add(panel,'button',t('Client report / PDF','客户综合报告 / PDF'))
   button.id='clientPDF'
   button.disabled=true
   projectAPI('/clients/'+client.id+'/report').then(d=>{
     if(!panel.isConnected)return
-    const completion=d.tracked?Math.round(100*d.resolved/d.tracked)+'% ('+d.resolved+'/'+d.tracked+')':'—'
-    summary.textContent=d.tracked?t('Saved tasks resolved · ','已登记任务完成率 · ')+completion:t('No saved task updates','暂无已登记的任务更新')
-    const trend=d.comparable?t('Potential discrepancies, previous → latest','潜在差异，上次 → 最新')+'  '+d.prior+' → '+d.current+'  ·  '+d.comparable+t(d.comparable===1?' comparable site':' comparable sites',' 个可比网站'):t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
-    portfolioCharts(panel,d,trend)
-    add(panel,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
-    button.disabled=false
+    clientOverview(overview,d,client)
+    const hasRecords=d.sites.some(s=>s.points.length)||d.tracked||d.topics.length
+    if(hasRecords)deliveryStatus(status,client,d.delivery)
+    else summary.textContent=t('No report evidence yet','暂无可汇总的报告证据')
+    const charts=add(panel,'details',null,'clientTrends')
+    add(charts,'summary',t('Remediation and trends','整改进度与变化趋势'))
+    const trend=t('Trend requires two comparable reviews of a site.','每站至少需要两次可比观测才能展示趋势。')
+    portfolioCharts(charts,d,trend)
+    add(charts,'small',t('Same version and adequate text coverage. PDF contains URLs and excerpts. Review before sharing.','仅汇总同版本且正文覆盖充分的报告。PDF 包含网址与摘录，请核对后分享。'))
+    button.disabled=!hasRecords
     button.onclick=()=>reviewDelivery({
       portfolio:true,
       load:()=>projectAPI('/clients/'+client.id+'/report'),
-      send:(paper,w)=>{
+      send:(paper,w,fresh)=>{
         const doc=w.document
         doc.title=paper.printTitle
         doc.documentElement.lang=paper.printLang
@@ -1666,10 +1772,12 @@ function portfolioView(root,client){
         doc.body.className='delivery'
         add(doc.body,'button',t('Print / Save PDF','打印 / 另存为 PDF')).onclick=()=>w.print()
         doc.body.append(...paper.childNodes)
+        deliveryStatus(status,client,fresh.delivery,true)
       },
       build:buildPortfolio
     })
     function buildPortfolio(d,rows){
+      const completion=d.tracked?Math.round(100*d.resolved/d.tracked)+'% ('+d.resolved+'/'+d.tracked+')':'—'
       const doc=document.implementation.createHTMLDocument()
       const body=doc.createElement('div')
       doc.title='AI Privacy Auditor · '+d.name
@@ -1727,13 +1835,14 @@ function portfolioView(root,client){
         const tile=add(stats,'div');add(tile,'strong',n);add(tile,'small',title)
       }
       const overdue=d.tasks.filter(x=>x.overdue).length
-      const alerts=d.sites.reduce((sum,s)=>sum+(s.points[0]?.alerts||0),0)
+      const usable=d.sites.filter(s=>s.status!=='failed'&&s.points.length)
+      const alerts=usable.reduce((sum,s)=>sum+s.points[0].alerts,0)
       const focus=overdue?t('Confirm an owner and a new review date for overdue work.','请先为逾期事项确认负责人和复核日期。'):
         gaps?t('Complete the missing evidence before drawing conclusions.','请先补齐缺失证据，再作判断。'):
         alerts?t('Check each apparent conflict against the applicable wording.','逐项核对潜在差异与适用的政策条款。'):
         t('Check the coverage and confirm which actions still need evidence.','核对审计范围，确认哪些事项仍需补充证据。')
-      const observed=d.sites.some(s=>s.points.length)
-      add(body,'p',t('Latest saved discrepancies · ','最新归档潜在差异 · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
+      const observed=usable.length>0
+      add(body,'p',t('Potential discrepancies excluding failed checks · ','潜在差异（不含失败检查） · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
       clientCharts(body,d,trend)
       add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and identical app versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份同版本且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
       add(body,'small',t('Completion counts manually resolved tasks among all saved tasks, including removed projects. A linked retest does not prove resolution.','完成率为所有已保存任务中人工标记解决的比例，含已移除项目。关联复测不能证明整改完成。'))
@@ -1784,7 +1893,13 @@ function portfolioView(root,client){
       body.printLang=doc.documentElement.lang
       return body
     }
-  }).catch(()=>{summary.textContent=t('Report unavailable. Refresh the workspace.','暂时无法生成报告，请刷新工作台。')})
+  }).catch(()=>{
+    if(!panel.isConnected)return
+    status.textContent=t('Unable to load the client summary.','暂时无法读取客户概览。')
+    button.disabled=false
+    button.textContent=t('Retry','重新读取')
+    button.onclick=()=>projectsAction()
+  })
 }
 
 // The shortcut moves focus only. Authorization and each visit still require explicit actions.
@@ -1806,10 +1921,18 @@ function focusProject(id,step){
 }
 function clientPath(desk,sites,archive){
   const paused=sites.find(s=>!allowed(s))
-  const ready=sites.find(s=>allowed(s)&&!s.visits.length)
+  const failed=sites.find(s=>allowed(s)&&s.status==='failed')
+  const ready=failed||sites.find(s=>allowed(s)&&!s.visits.length)
   const open=archive.flatMap(a=>a.tasks.map(task=>({a,task})))
-  const due=open.find(x=>x.task.overdue)||open[0]
-  const stage=due?.task.overdue?3:ready?2:paused?1:due?3:!sites.length?0:4
+  const due=open.sort((a,b)=>(a.task.due||'9999-12-31').localeCompare(b.task.due||'9999-12-31'))[0]
+  const issue=sites.find(s=>s.visits.length&&(s.gap||s.alerts))
+  let stage=4
+  if(due?.task.overdue||due?.task.today)stage=3
+  else if(ready)stage=2
+  else if(paused)stage=1
+  else if(due)stage=3
+  else if(issue)stage=2
+  else if(!sites.length&&!archive.length)stage=0
   const path=add(desk,'div',null,'clientPath')
   const steps=add(path,'ol')
   const stages=[t('Website','网站'),t('Authorization','授权'),t('Review','审计'),t('Remediation','整改'),t('Report','报告')]
@@ -1820,7 +1943,7 @@ function clientPath(desk,sites,archive){
   const action=add(path,'button',[
     t('Add first website','添加首个网站'),
     t('Review authorization','核对授权'),
-    t('Go to first check','前往首次检查'),
+    failed?t('Review site settings','检查网站设置'):ready?t('Go to first check','前往首次检查'):t('Check findings','核对发现'),
     t('Open saved task','打开整改任务'),
     t('Review evidence','查看归档证据')
   ][stage])
@@ -1832,6 +1955,7 @@ function clientPath(desk,sites,archive){
     if(!stage){el('projectUrl').focus();return}
     if(target){focusProject(target.id,stage===1?'grant':'run');return}
     if(due){openVisit(due.a,due.task.task);return}
+    if(issue){openVisit(issue.visits[0]);return}
     const log=desk.querySelector('.archiveLog')
     log.open=true
     log.querySelector('button')?.focus()
@@ -1852,6 +1976,11 @@ function clientDesk(){
   select.disabled=batchActive
   select.onchange=()=>{guidedReview.leave();selectClient(select.value);projectView()}
   const client=clients.find(c=>c.id===activeClient)
+  if(client){
+    el('projectTitle').textContent=client.name
+    el('projectHelp').textContent=t('Findings exclude failed checks. Tasks include archived projects.','网站统计不含失败检查的旧发现，整改任务包含历史归档。')
+    row.firstElementChild.textContent=t('Client overview','客户概览')
+  }
   for(const c of client?[null,client]:[null]){
     const form=deskForm(desk,c?t('Edit profile','编辑档案'):t('New client','新建客户'))
     const name=deskField(form,t('Client name','客户名称'),c?.name,100)
@@ -1887,26 +2016,12 @@ function clientDesk(){
   if(client.contact||client.notes)add(desk,'p',[client.contact,client.notes].filter(Boolean).join(' · '))
   clientPath(desk,sites,archive)
   el('projectAdd').textContent=t('Add site','添加网站')
-  if(!archive.length && !sites.some(s=>s.last)){
-    add(desk,'small',sites.length?
+  if(!archive.length && !sites.some(s=>s.last||s.status==='failed')){
+    add(desk,'small',sites.some(allowed)?t('Authorization active. Start the first review when ready.','授权已生效，准备好后即可开始首次审计。'):sites.length?
       t('Save the authorization and enable checks before the first visit. You choose when to run it.','请先保存授权并启用检查，再手动开始首次审计。'):
       t('Paste the approved website URL below. You can name it or use the domain. Adding a site does not start a visit.','在下方粘贴获授权的网址即可，网站名称可留空。添加后不会自动访问。'))
     return
   }
-  const metrics=add(desk,'div',null,'deskMetrics')
-  for(const [label,n] of [
-    [t('Sites','网站'),sites.length],
-    [t('Inactive grants','授权未生效或失效'),sites.filter(s=>!allowed(s)).length],
-    [t('Potential discrepancies','潜在差异'),sites.reduce((n,s)=>n+s.alerts,0)],
-    [t('Evidence gaps','证据缺口网站'),sites.filter(s=>s.gap||s.status==='failed').length],
-    [t('Overdue tasks','逾期任务'),archive.reduce((n,a)=>n+a.overdue,0)],
-    [t('Linked retests','关联复测'),archive.reduce((n,a)=>n+a.linked,0)]]){
-    const tile=add(metrics,'div')
-    if(n&&[1,2,3,4].includes(metrics.children.length-1))tile.className='needsReview'
-    add(tile,'strong',n)
-    add(tile,'span',label)
-  }
-  add(desk,'small',t('Latest saved observations per site · Tasks across all archived visits · Verify manually before drawing conclusions.','每站最新保存的观测 · 任务汇总全部归档 · 请人工核实后再作判断。'))
   portfolioView(desk,client)
   const tasks=archive.flatMap(a=>a.tasks.map(task=>({...task,visit:a})))
   if(tasks.length){
@@ -1914,7 +2029,9 @@ function clientDesk(){
     add(work,'summary',t('Open tasks by due date','待处理任务 · 按期限排序')+' · '+tasks.length)
     for(const x of tasks.sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31','en',{numeric:true})||0)){
       const item=add(work,'div',null,'deskEntry')
-      add(item,'button',x.visit.name+' · '+new Date(x.visit.started).toLocaleDateString()+' · '+x.task+' ↗').onclick=()=>openVisit(x.visit,x.task)
+      const topic=x.topic==='coverage'?t('Policy coverage','政策完整性'):
+        x.topic==='wording'?t('Policy versions','政策版本'):x.topic?label(x.topic):t('Task','整改任务')
+      add(item,'button',[x.visit.name,new Date(x.visit.started).toLocaleDateString(),topic].join(' · ')+' ↗').onclick=()=>openVisit(x.visit,x.task)
       add(item,'span',(x.owner||t('Unassigned','待分配'))+' · '+(x.due||t('No deadline','未设期限')))
       if(x.overdue)add(item,'b',t('Overdue','已逾期'),'attentionTag')
       add(item,'small',x.linked?t('Retest linked','已关联复测'):t('No linked retest','未关联复测'))

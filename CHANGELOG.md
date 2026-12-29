@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Bring client coverage, priority items, evidence, remediation and PDF delivery together. Record delivery manually on this device and flag changes to previously confirmed report records.
+
 - Prioritize overdue and due-today work across client follow-ups and remediation. Filter by client and deadline, see local next-step suggestions, and retry a failed workspace load without starting a visit.
 
 - Check addresses inline before visiting, optionally remove query and fragment details, and review individual reports beside their settings on desktop. Narrow screens keep the single-column preview with a shortcut back to editing.

@@ -150,11 +150,15 @@ def validate(data, restore=False):
                     sql = "SELECT name,sql FROM sqlite_master WHERE type IN ('table','trigger','view') ORDER BY name"
                     def schema(conn):
                         return [(name, stmt) for name, stmt in conn.execute(sql)]
-                    # Migrate only a complete pre-4.4 schema, never arbitrary missing tables.
-                    previous = [pair for pair in schema(clean) if pair[0] not in ("correspondence", "supporting_files")]
+                    # Only migrate complete known historical schemas.
+                    before_delivery = [pair for pair in schema(clean) if pair[0] != "client_delivery"]
+                    previous = [pair for pair in before_delivery if pair[0] not in ("correspondence", "supporting_files")]
                     if schema(db) == previous:
                         from .correspondence import tables
                         tables(db)
+                    if schema(db) == before_delivery:
+                        from .governance import delivery_table
+                        delivery_table(db)
                     if schema(clean) != schema(db):
                         raise ValueError
                 for (key,) in db.execute("SELECT id FROM snapshots"):

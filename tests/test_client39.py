@@ -32,6 +32,29 @@ class ClientReport(unittest.TestCase):
         self.scan.return_value = dict(sample(text, when), comparison=dict(rows=[row]), version=version)
         return self.c.post(self.url+"/run").json()["id"]
 
+    def test_delivery_requires_current_client_records(self):
+        path = self.report.replace("/report", "/delivery")
+        def state():
+            return self.c.get(self.report).json()["delivery"]
+        def record(previous, delivered=True):
+            return self.c.put(path, json=dict(version=previous["version"],
+                              confirmed=previous["confirmed"], delivered=delivered))
+        self.assertEqual(record(state()).status_code, 422)
+        self.visit("2026-01-01", "有相关表述")
+        initial = state()
+        self.assertIsNone(initial["confirmed"])
+        self.assertTrue(record(initial).json()["current"])
+        self.assertEqual(record(initial).status_code, 409)
+        saved = state()
+        self.assertTrue(saved["current"])
+        self.visit("2026-02-01", "潜在差异，需核实")
+        self.assertEqual(record(saved).status_code, 409)
+        changed = state()
+        self.assertFalse(changed["current"])
+        self.assertEqual(saved["confirmed"], changed["confirmed"])
+        self.assertIsNone(record(changed, False).json()["confirmed"])
+        self.assertEqual(self.scan.await_count, 2)
+
     def test_trend_and_saved_work(self):
         first = self.visit("2026-01-01", "潜在差异，需核实")
         second = self.visit("2026-02-01", "有相关表述")
@@ -70,6 +93,10 @@ class ClientReport(unittest.TestCase):
     def test_backup_restore(self):
         self.c.put(self.url, json={"days": 7})
         key = self.visit("2026-01-01", "有相关表述")
+        state = self.c.get(self.report).json()["delivery"]
+        record = self.c.put(self.report.replace("/report", "/delivery"),
+                            json=dict(version=state["version"], confirmed=None, delivered=True)).json()
+        self.assertTrue(record["current"])
         self.c.post("/vault/enable", content=self.pw)
         other = self.pw + b"2"
         blob = self.c.post("/vault/backup", content=other).content
@@ -84,6 +111,9 @@ class ClientReport(unittest.TestCase):
             site = self.c.get("/projects").json()["sites"][0]
             self.assertEqual(site["days"], 0)
             self.assertEqual(site["grant"]["state"], "paused")
+            restored = self.c.get(self.report).json()["delivery"]
+            self.assertEqual(restored["confirmed"], record["confirmed"])
+            self.assertFalse(restored["current"])  # Restoring pauses grants and changes report contents.
             self.assertEqual(self.c.get("/history/"+key).json()["policy"]["text"], "notice")
             self.assertTrue(history.DB.read_bytes().startswith(vault.STORE))
             self.c.post("/vault/lock")
