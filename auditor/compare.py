@@ -311,7 +311,7 @@ def compare(report):
     modern = report.get("version", "").startswith(("3.", "4.", "5."))
     context = "3.4" if report.get("version", "").startswith(("3.4.", "3.5.", "3.6.", "3.7.", "3.8.", "3.9.", "4.", "5.")) else report.get("version", "").startswith(("3.1.", "3.2.", "3.3."))
     if context == "3.4":
-        context = {"1.4.0": "5", "1.5.0": "5.1", "1.6.0": "5.2", "1.7.0": "5.3"}.get(
+        context = {"1.4.0": "5", "1.5.0": "5.1", "1.6.0": "5.2", "1.7.0": "5.3", "1.8.0": "5.3"}.get(
             report["services"].get("version"), context)
     source_quality = coverage(policy) if modern else None
     rows = []
@@ -324,6 +324,8 @@ def compare(report):
             rows[-1].update(provider=host["service"], endpoint_role=host.get("endpoint_role"))
             if host.get("match_type") == "domain":
                 rows[-1].update(match_type="domain", matched_host=host["matched_host"])
+            if host.get("init_indices"):
+                rows[-1]["init_requests"] = host["init_indices"]
             if host.get("event_indices"):
                 rows[-1]["event_requests"] = host["event_indices"]
     if report["cookies"]:
@@ -367,7 +369,7 @@ def compare(report):
             state = "有相关表述"
         if modern:
             row["coverage"] = source_quality
-            if state == "潜在差异，需核实" and row.get("endpoint_role") in ("asset", "sdk_api"):
+            if state == "潜在差异，需核实" and row.get("endpoint_role") in ("asset", "sdk_api", "init"):
                 state = "用途待核实"
             if state == "潜在差异，需核实" and row["coverage"] != "extracted":
                 state = "原文覆盖不足"

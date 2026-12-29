@@ -56,6 +56,37 @@ def site(host):
     return extract(host).top_domain_under_public_suffix or host
 
 
+class RequestWindow:
+    """Group attempts without retaining paths, bodies or cookie values in reports."""
+
+    def __init__(self):
+        self.counts = Counter()
+        self.pending = {}
+
+    def observe(self, request):
+        parsed = urlsplit(request.url)
+        host = parsed.hostname
+        if host and parsed.scheme in ("http", "https"):
+            role = request_role(host, parsed.path, request.method, request.resource_type, query=parsed.query)
+            key = (host, request.resource_type, role)
+            self.counts[(*key, False)] += 1
+            self.pending[request] = key
+
+    def resolved(self, request, blocked=False):
+        key = self.pending.pop(request, None)
+        if key and blocked:
+            self.counts[(*key, False)] -= 1
+            self.counts[(*key, True)] += 1
+
+    def rows(self, host):
+        self.pending.clear()
+        base = site(host)
+        return [dict(host=h, type=t, count=n, **({"role": role} if role else {}),
+                     **({"blocked_by_guard": True} if blocked else {}))
+                for (h, t, role, blocked), n in sorted(self.counts.items())
+                if n and site(h) != base]
+
+
 async def public(url, *, diagnose=False):
     try:
         u = urlsplit(url)
@@ -156,26 +187,24 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
         policy_url = ""
     if policy_url and not await public(policy_url):
         raise ValueError("请使用公开的 HTTP(S) 政策网址。")
-    counts = Counter()
-    pending_event_posts = {}
+    window = RequestWindow()
     notes = []
     started = datetime.now(timezone.utc).isoformat()
 
     async def guard(route):
         req = route.request
         if demo:
+            window.resolved(req)
             if req.url in pages:
                 return await route.fulfill(content_type="text/html; charset=utf-8",
                                            body=pages[req.url])
             return await route.fulfill(status=204)
         if req.method in ("GET", "HEAD") and await public(req.url):
+            window.resolved(req)
             return await route.continue_()
         await route.abort()
         # Only attribute a block to the guard once the browser accepted the abort.
-        key = pending_event_posts.pop(req, None)
-        if key:
-            counts[(*key, False)] -= 1
-            counts[(*key, True)] += 1
+        window.resolved(req, blocked=True)
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(**browser_options(), chromium_sandbox=True, headless=assist is None)
@@ -187,16 +216,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 page = await ctx.new_page()
                 page.set_default_timeout(3500)
                 if record:
-                    def observe(req):
-                        parsed = urlsplit(req.url)
-                        host = parsed.hostname
-                        if host and parsed.scheme in ("http", "https"):
-                            role = request_role(host, parsed.path, req.method, req.resource_type)
-                            key = (host, req.resource_type, role)
-                            counts[(*key, False)] += 1
-                            if role == "events" and req.method == "POST" and not demo:
-                                pending_event_posts[req] = key
-                    page.on("request", observe)
+                    page.on("request", window.observe)
                 statuses = []
                 issues = []
 
@@ -280,10 +300,7 @@ async def scan(url, demo=False, demo_language="zh", policy_url="", revised=False
                 evidence = await screenshot(page, images) if images is not None else None
                 await ctx.close()
                 base = site(host)
-                requests = [dict(host=h, type=t, count=n, **({"role": role} if role else {}),
-                                 **({"blocked_by_guard": True} if blocked else {}))
-                            for (h, t, role, blocked), n in sorted(counts.items())
-                            if n and site(h) != base]
+                requests = window.rows(host)
                 for c in cookies:
                     c["purpose_hint"] = purpose(c["name"])
                     c["cross_site"] = site(c["domain"]) != base

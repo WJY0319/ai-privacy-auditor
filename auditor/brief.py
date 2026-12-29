@@ -51,7 +51,7 @@ def overview(report):
             n = c["line"]
             tail = lines[n-1][c["start"]+len(c["quote"]):]
             line, following = adjacent(lines, n, tail)
-            enhanced = report.get("services", {}).get("version") in ("1.4.0", "1.5.0", "1.6.0", "1.7.0")
+            enhanced = report.get("services", {}).get("version") in ("1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0")
             if limited(following) or enhanced and SCOPE_TAIL.match(following):
                 c["exception_line"] = line
             elif enhanced and not lines[n-1][:c["start"]].strip():

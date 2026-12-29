@@ -107,7 +107,9 @@ function reviewPrompt(item) {
 function findingSummary(row){
   const [owner,question]=reviewPrompt(row)
   const count=row.cookies?.length
-  const fact=row.requests?t(`The page tried to contact ${row.observed}.`,`页面尝试连接 ${row.observed}。`):
+  const fact=row.endpoint_role==='init'?t(`The page requested configuration from ${row.observed}.`,`页面尝试从 ${row.observed} 获取配置。`):
+    row.event_requests?.length?t(`The page attempted an event request to ${row.observed}. Receipt is unverified.`,`页面尝试向 ${row.observed} 发起事件请求，是否送达尚未核实。`):
+    row.requests?t(`The page tried to contact ${row.observed}.`,`页面尝试连接 ${row.observed}。`):
     row.cookies?t(`The browser held ${count} cookie${count===1?'':'s'} at capture time.`,`采集时，浏览器中有 ${count} 项 Cookie。`):
     t('The policy mentions how long data is kept.','政策提到了数据保存期限。')
   function reason(){
@@ -117,6 +119,7 @@ function findingSummary(row){
     if(row.status==='服务未识别')return t('The address alone cannot tell us who runs the service or what it does.','仅凭地址无法确认服务商和用途，也无法判断是否涉及追踪。')
     if(row.citations.some(c=>c.exception))return t('An exception may change which activity the policy excludes.','政策中有例外条款，可能改变这段承诺的适用范围。')
     if(priority(row)==='alert')return t('The policy appears to rule out related activity. The conditions may differ.','政策似乎否定了相关行为，需要确认两者是否发生在相同条件下。')
+    if(row.endpoint_role==='init')return t('The page requested settings. This does not prove setup completed or an event was sent.','页面尝试读取配置，无法确认初始化完成或已上报事件。')
     if(row.endpoint_role==='asset')return t('Loading a tool does not show that it sent visitor activity.','加载工具并不能证明它发送了访客行为记录。')
     if(row.endpoint_role==='sdk_api'||row.status==='用途待核实')return t('This address can serve several purposes. A request alone cannot establish tracking.','同一地址可能有多种用途，发起请求不足以证明存在追踪。')
     if(row.status==='所分析文本未匹配')return t('No matching passage was found. The policy may use different wording.','本次没有找到匹配条款，政策也可能使用了其他说法。')
@@ -182,10 +185,14 @@ function priority(row) {
   if (row.status === '无法验证') return 'unknown'
   return 'review'
 }
+function attemptKind(req){
+  return {asset:req.type==='script'?t('Script requested','请求加载脚本'):t('Resource requested','资源请求'),
+    init:t('Setup or configuration request','初始化或配置请求'),sdk_api:t('Purpose unverified','用途未核实'),
+    events:t('Event request attempted','尝试请求事件接口')}[req.role] || ''
+}
 function attemptLabel(req){
   const type=req.type+' × '+req.count
-  const purpose={asset:t('Resource load','资源加载'),sdk_api:t('Purpose unverified','用途未核实'),
-    events:t('Event request attempted','尝试请求事件接口')}[req.role]
+  const purpose=attemptKind(req)
   return [type,purpose,req.blocked_by_guard&&t('Blocked by this audit','本次审计已阻止发送')].filter(Boolean).join(' · ')
 }
 function matchStrength(item) {
@@ -202,11 +209,13 @@ function evidenceBasis(item) {
   if(item.provider)tags.push(item.provider)
   if(item.match_type==='domain')tags.push(t('Domain clue only','仅域名线索')+' · '+item.matched_host)
   const role={
-    asset:t('SDK asset or configuration','SDK 资源或配置'),
+    asset:t('Resource requested','资源请求'),
+    init:t('Configuration requested','请求初始化配置'),
     events:t('Event API attempt','事件接口请求尝试'),
     sdk_api:t('Purpose unverified','请求用途未核实')
   }[item.endpoint_role]
   if(role)tags.push(role+(item.event_requests?.length?' '+item.event_requests.map(i=>'R'+(i+1)).join(', '):''))
+  if(item.init_requests?.length)tags.push(t('Setup','初始化线索')+' '+item.init_requests.map(i=>'R'+(i+1)).join(', '))
   if(item.coverage && item.coverage!=='extracted'){
     tags.push(({short:t('Short source','正文较短'),missing:t('No text','正文缺失'),partial:t('Incomplete source','正文不完整')})[item.coverage])
   }
@@ -221,6 +230,8 @@ function verification(item) {
   if(item.topic==='数据保留')
     return t('Data owner · Match the start date to deletion logs and backup expiry. Close only after checking a completed cycle.',
       '数据负责人 · 对照起算点、删除日志和备份到期记录，核实完整清理周期后再关闭。')
+  if(item.endpoint_role==='init')
+    return t('Web team · Check which settings were requested and whether event calls followed the choice.','网站团队 · 核对请求的配置，检查用户选择后是否出现独立事件请求。')
   if(item.endpoint_role==='asset')
     return t('Web team · Identify the script loader. Check separately for event calls before choice, after rejection and after acceptance.',
       '网站团队 · 追溯脚本加载方，分别核对选择前、拒绝后、同意后有无独立事件请求。')
@@ -301,18 +312,20 @@ let choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
 function consentExample(){
   const host='shop.example.com'
   function sample(time,analytics){
-    const attempts=[{host:'cdn.example.org',type:'script',count:1}]
+    const attempts=[{host:'cdn.example.org',type:'script',role:'asset',count:1},
+      {host:'settings.example.org',type:'fetch',role:'init',count:1}]
     const cookies=[{name:'theme',domain:host}]
     if(analytics){
-      attempts.push({host:'metrics.example.net',type:'image',count:2})
+      attempts.push({host:'metrics.example.net',type:'image',role:'events',count:2})
       cookies.push({name:'_ga',domain:host,purpose_hint:'analytics'})
     }
-    return {host,utc:'2026-12-18T09:'+time+':00Z',attempts,cookies,total:analytics?3:1}
+    return {host,utc:'2026-12-18T09:'+time+':00Z',attempts,cookies,total:analytics?4:2}
   }
-  const run=(choice,x,y)=>({demo:true,manual_choice:choice,window_ms_after_dom:2000,
+  const run=(choice,x,y)=>({demo:true,catalog:'1.8.0',manual_choice:choice,window_ms_after_dom:2000,
+    confirmed:{host,window_ms:1000,total:1,attempts:[{host:'metrics.example.net',type:'fetch',role:'events',count:1,blocked_by_guard:true}]},
     before:sample(x,false),after:{...sample(y,choice==='accept'),cookiebot:{
       preferences:choice==='accept',statistics:choice==='accept',marketing:choice==='accept'}},
-    choice_signal:'consistent',blocked_methods:{}})
+    choice_signal:'consistent',blocked_methods:{POST:1}})
   return {reject:run('reject','00','01'),accept:run('accept','02','03')}
 }
 
@@ -328,25 +341,61 @@ function choiceSignal(run){
   return 'Cookiebot · '+state+' · '+Object.entries(flags).map(([k,v])=>names[k]+' '+(v?t('on','开'):t('off','关'))).join(' / ')
 }
 
+function rejectionReview(run){
+  if(!run.catalog)return null
+  const summarize=sample=>{
+    const totals={events:0,blocked:0,init:0,scripts:0}
+    for(const r of sample.attempts){
+      if(r.role==='events'){
+        totals.events+=r.count
+        if(r.blocked_by_guard)totals.blocked+=r.count
+      }else if(r.role==='init')totals.init+=r.count
+      else if(r.type==='script')totals.scripts+=r.count
+    }
+    return totals
+  }
+  return {choice:run.choice_signal,confirmed:run.confirmed?summarize(run.confirmed):null,reload:summarize(run.after)}
+}
+function showRejection(box,review){
+  if(!review)return
+  add(box,'h3',t('After manual rejection','手动拒绝后'))
+  if(review.choice!=='consistent')add(box,'p',review.choice==='review'?
+    t('Check the choice first. The site reported different settings.','请先核对选择。网站返回的设置与手动选择不一致。'):
+    t('First confirm the site saved the rejection.','请先确认网站已保存拒绝选择。'),'alert')
+  for(const [label,n] of [[t('1 s after confirmation','确认后 1 秒'),review.confirmed],[t('Reload','重新加载'),review.reload]]){
+    if(!n)continue
+    add(box,'p',label+' · '+t(`Event attempts ${n.events} · blocked by audit ${n.blocked} · setup requests ${n.init} · scripts ${n.scripts}`,
+      `事件请求尝试 ${n.events} 次 · 其中审计已阻止 ${n.blocked} 次 · 配置请求 ${n.init} 次 · 脚本请求 ${n.scripts} 次`))
+  }
+  const phases=[review.confirmed,review.reload].filter(Boolean)
+  const note=phases.some(n=>n.events>n.blocked)?
+    t('Check consent triggers and redacted server logs. Delivery is unknown for attempts without a confirmed block.','请核对同意触发条件及脱敏接收日志。未确认拦截的请求是否送达仍未知。'):
+    phases.some(n=>n.events)?
+    t('The audit blocked all observed event attempts. Verify behavior without relying on this guard.','观测到的事件请求尝试均被审计工具阻止。请核对网站自身的拦截设置。'):
+    t('No recognized event requests in these windows. Scripts and configuration alone cannot confirm tracking.','这些时段未识别到事件请求。仅凭脚本或配置请求无法确认追踪，也不能排除其他追踪方式。')
+  add(box,'p',note)
+}
+
 // The baseline is a pair, always in reject / accept order.
 function consentSummary(runs){
   const samples=[runs.reject.before,runs.accept.before,runs.reject.after,runs.accept.after]
-  if(new Set(samples.map(x=>x.host)).size!==1 ||
-     runs.accept.window_ms_after_dom!==runs.reject.window_ms_after_dom)return null
+  if(new Set([...samples,runs.reject.confirmed,runs.accept.confirmed].filter(Boolean).map(x=>x.host)).size!==1 ||
+     runs.accept.window_ms_after_dom!==runs.reject.window_ms_after_dom ||
+     runs.accept.catalog!==runs.reject.catalog || runs.accept.confirmed?.window_ms!==runs.reject.confirmed?.window_ms)return null
   const rows=[]
   function group(kind, entries){
     const map=new Map()
     samples.forEach((sample,i)=>{
-      for(const [label,n,hint] of entries(sample)){
-        if(!map.has(label))map.set(label,{counts:[0,0,0,0],hint})
+      for(const [label,n,hint,role,blocked] of entries(sample)){
+        if(!map.has(label))map.set(label,{counts:[0,0,0,0],hint,role,blocked})
         map.get(label).counts[i]+=n
       }
     })
     for(const [label,item] of map)rows.push({kind,label,...item})
   }
-  group('request',s=>s.attempts.map(x=>[x.host+' · '+x.type,x.count]))
+  group('request',s=>s.attempts.map(x=>[[x.host,x.type,attemptKind(x),x.blocked_by_guard&&t('Audit blocked','审计已阻止')].filter(Boolean).join(' · '),x.count,null,x.role,Boolean(x.blocked_by_guard)]))
   group('cookie',s=>s.cookies.map(x=>[x.name+' @ '+x.domain,1,x.purpose_hint||'unknown']))
-  rows.sort((a,b)=>Number(b.counts[2]>0)-Number(a.counts[2]>0)||a.label.localeCompare(b.label))
+  rows.sort((a,b)=>Number(b.counts[2]>0)-Number(a.counts[2]>0)||a.label.split(' · ')[0].localeCompare(b.label.split(' · ')[0]))
   rows.forEach((row,i)=>row.id='E'+(i+1))
   const checks=[]
   function check(code,text,refs=[]){checks.push({code,text,evidence:refs.map(x=>x.id)})}
@@ -358,18 +407,27 @@ function consentSummary(runs){
   if(flagged.length)check('cookie_purpose',t('Names suggest analytics or marketing after rejection. Check the issuer and actual use before drawing conclusions.','拒绝后出现疑似统计或营销 Cookie。请核实设置方与实际用途，不能仅凭名称判断。'),flagged)
   const drift=rows.filter(x=>x.counts[0]!==x.counts[1])
   if(drift.length)check('baseline',t('First visits differ. Repeat under the same conditions before attributing changes to consent.','两次首次访问有差异。请在相同条件下复测，再判断变化是否与选择有关。'),drift)
+  const immediate=(runs.reject.confirmed?.attempts||[]).map((x,i)=>({...x,id:'R'+(i+1)}))
+  const early=immediate.filter(x=>x.role==='events')
+  if(early.length)check('reject_confirmed_events',t('Event attempts in the first second after confirmation. Review the block status separately from the reload.','确认拒绝后首秒有事件请求尝试。请单独核对这些请求的拦截记录，与重载结果分开判断。'),early)
   const rejected=rows.filter(x=>x.counts[2] && x.kind==='request')
-  if(rejected.length)check('reject_requests',t('Requests appeared after rejection. Check the endpoint purpose and whether any data was sent.','拒绝后仍有请求尝试。请核对接口用途和数据是否实际发出。'),rejected)
+  const events=rejected.filter(x=>x.role==='events')
+  const unblocked=events.filter(x=>!x.blocked),blocked=events.filter(x=>x.blocked)
+  if(unblocked.length)check('reject_events',t('Event attempts on reload. Check consent triggers and receipt logs. Delivery is unknown.','拒绝轮重载时有事件请求尝试。请核对同意触发条件与接收日志，是否送达未知。'),unblocked)
+  if(blocked.length)check('reject_blocked',t('The audit blocked these event attempts on reload. Check whether the website suppresses them itself.','拒绝轮重载时，审计已阻止这些事件请求。请核查网站自身是否会阻止触发。'),blocked)
+  const setup=rejected.filter(x=>x.role==='init')
+  if(setup.length)check('reject_setup',t('Settings requested on reload. Check for separate event calls.','重载时尝试读取配置，请另查事件请求。'),setup)
+  if(rejected.length&&!runs.reject.catalog)check('reject_requests',t('Requests appeared after rejection. Check the endpoint purpose and whether any data was sent.','拒绝后仍有请求尝试。请核对接口用途和数据是否实际发出。'),rejected)
   const cookies=rows.filter(x=>x.counts[2] && x.kind==='cookie')
   if(cookies.length)check('reject_cookies',t('Check cookies present after rejection against the preference and essential storage inventory.','核对拒绝后的 Cookie 是否用于保存偏好或维持必要功能。'),cookies)
   const only=rows.filter(x=>x.counts[3] && x.counts.slice(0,3).every(n=>!n))
-  if(only.length)check('accept_only',t('Only observed after acceptance. Match the listed items to the purposes shown on the banner.','仅在同意后观测到。请逐项核对弹窗列出的用途。'),only)
+  if(only.length)check('accept_only',t('Among the four page loads, these appeared only on the acceptance reload. Check the banner purposes.','在四次页面加载中，这些项目仅在同意轮重载时出现。请核对弹窗列出的用途。'),only)
   if(rows.every(x=>x.counts[2]===x.counts[3]))check('same',t('Reload results match. Check whether the choice persisted and whether services start later.','两次重载结果相同。请检查选择是否保存，以及服务是否延迟启动。'))
   const differences=rows.filter(x=>x.counts[2]!==x.counts[3]).length
   return {demo:Boolean(runs.accept.demo || runs.reject.demo),differences,version:'5.0.0',type:'consent-comparison',host:samples[0].host,
-    columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
+    rejection:rejectionReview(runs.reject),columns:['before_reject','before_accept','reject','accept'],runs,rows,checks,
     totals:{attempts:samples.map(x=>x.total),cookies:samples.map(x=>x.cookies.length)},
-    limits:t('Manual choices, not independently verified. Reload observations exclude clicks. Attempts may fail. No legal conclusion.','选择由用户确认，未独立验证。重载观测不含点击瞬间，请求可能失败。结果不构成法律结论。')}
+    limits:t('Manual choices are unverified. Click-to-confirm traffic is excluded. Attempts do not prove delivery or a legal breach.','选择由用户确认，未独立验证。不含点击到返回确认之间的流量。请求尝试不能证明送达或违法。')}
 }
 
 function saveConsent(data,name){
@@ -383,7 +441,7 @@ function saveConsent(data,name){
 function combinedReport(box,runs){
   const result=consentSummary(runs)
   if(!result){
-    add(box,'p',t('Different final hosts or time windows. Repeat both runs to compare.','最终主机或观测窗口不同，无法合并。请重新观测两轮。'),'alert')
+    add(box,'p',t('Different hosts, windows or rules. Repeat both runs to compare.','最终主机、观测窗口或规则版本不同，请重新观测两轮。'),'alert')
     return
   }
   const paper=add(box,'article',null,'consentPaper')
@@ -391,6 +449,7 @@ function combinedReport(box,runs){
   add(paper,'h2',t('Cookie consent review','Cookie 同意对比报告'))
   if(result.demo)add(paper,'p',t('SIMULATED EXAMPLE · No website visited','模拟示例 · 未访问网站'),'alert')
   add(paper,'strong',result.host)
+  showRejection(paper,result.rejection)
   add(paper,'p',t(result.differences+' of '+result.rows.length+' evidence rows differ between reloads. Start with the checks below.',
     '全部观测共记录 '+result.rows.length+' 类证据，其中 '+result.differences+' 类数量不同。建议按下方顺序核查。'))
   add(paper,'p',t('First visits are shown in rejection / acceptance order. Each reload is measured through 2 seconds after DOM readiness.','首次访问按拒绝轮 / 同意轮排列。每次重载记录至 DOM 就绪后 2 秒。'))
@@ -418,9 +477,15 @@ function combinedReport(box,runs){
   else add(paper,'p',t('No cross-site attempts or cookies observed in these windows.','观测窗口内未记录到跨站请求尝试或 Cookie。'))
   for(const key of ['reject','accept']){
     const r=runs[key]
+    if(r.confirmed){
+      add(paper,'h3',key==='reject'?t('Reject · first second after confirmation','拒绝轮 · 确认后 1 秒'):t('Accept · first second after confirmation','同意轮 · 确认后 1 秒'))
+      for(const [i,x] of r.confirmed.attempts.entries())
+        add(paper,'p',(key==='reject'?'R':'A')+(i+1)+' · '+x.host+' · '+attemptLabel(x))
+      if(!r.confirmed.total)add(paper,'p',t('No cross-site attempts observed.','未观测到跨站请求尝试。'))
+    }
     add(paper,'p',(key==='reject'?t('Reject','拒绝轮'):t('Accept','同意轮'))+' · '+choiceSignal(r))
     add(paper,'p',(key==='reject'?t('Reject','拒绝轮'):t('Accept','同意轮'))+' · '+r.before.utc+' → '+r.after.utc+
-      t(' · Blocked: ',' · 拦截：')+(Object.entries(r.blocked_methods).map(([k,n])=>k+' × '+n).join(', ')||'0'))
+      t(' · Entire session blocked methods: ',' · 整轮拦截方法统计：')+(Object.entries(r.blocked_methods).map(([k,n])=>k+' × '+n).join(', ')||'0'))
   }
   add(paper,'p',t('Cookie categories are name-based hints. Site-reported preferences do not verify actual processing.','Cookie 用途依名称推测，页面报告的偏好不能证明实际处理行为。'))
   add(paper,'p',result.limits)
@@ -484,20 +549,22 @@ function drawChoice(){
     t('1/2 · Open a fresh window and reject to complete the comparison.','1/2 · 再打开独立窗口并选择拒绝，生成综合报告。'))
   for(const [key,r] of Object.entries(choiceReports)){
     const a=r.before,b=r.after
+    if(key==='reject'&&!accept)showRejection(box,rejectionReview(r))
     add(box,'p',choiceSignal(r))
     add(box,'h3',a.host+' · '+(key==='accept'?t('Accepted','已同意'):t('Rejected','已拒绝')))
-    add(box,'small',t('First visit → reload · 2 seconds after DOM ready','首次访问 → 重新加载 · 记录至 DOM 就绪后 2 秒'))
+    add(box,'small',t('First visit → reload · 2 seconds after DOM ready. Click-to-confirm traffic excluded.','首次访问 → 重新加载 · 记录至 DOM 就绪后 2 秒。不含点击至返回确认之间的流量。'))
     const values=(title,x,y)=>add(box,'p',title+'   '+x+' → '+y+'  ('+(y>x?'+':'')+(y-x)+')')
     values(t('Cross-site attempts','跨站请求尝试'),a.total,b.total)
     values('Cookie',a.cookies.length,b.cookies.length)
     const details=add(box,'details')
     add(details,'summary',t('Compare domains and cookies','核对域名与 Cookie'))
     for(const [title,items] of [['Cookie',s=>s.cookies.map(c=>c.name+' @ '+c.domain+' · '+purposeLabel(c.purpose_hint))],
-        [t('Attempts','请求尝试'),s=>s.attempts.map(c=>c.host+' · '+c.type+' × '+c.count)]]){
+        [t('Attempts','请求尝试'),s=>s.attempts.map(c=>c.host+' · '+attemptLabel(c))]]){
       add(details,'strong',title)
       for(const [name,s] of [[t('Before','首次'),a],[t('After','选择后'),b]])
         add(details,'p',name+' · '+(items(s).join(' / ')||'—'))
     }
+    if(r.confirmed)add(details,'p',t('1 s after confirmation','确认后 1 秒')+' · '+(r.confirmed.attempts.map(c=>c.host+' · '+attemptLabel(c)).join(' / ')||'—'))
     add(box,'p',t('Manual label only. Blocked requests may prevent saving. Attempts do not prove tracking. Blocked: ','仅记录用户选择。拦截可能导致选择未保存，请求尝试不能证明追踪。拦截统计：')+JSON.stringify(r.blocked_methods))
     const save=add(box,'button',t('Download comparison JSON','下载对比 JSON'))
     save.type='button'

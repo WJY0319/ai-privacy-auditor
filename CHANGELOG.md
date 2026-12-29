@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Separate setup requests, event attempts and confirmed audit blocks. Review the first second after manual confirmation separately from reloads in [Cookie comparisons](benchmarks/validation54.md).
+
 - Add a [reviewed local service catalog](docs/service-catalog.md) with 52 domain rules, explicit evidence limits and offline update checks.
 
 - Explain the strength of policy matches in findings and report evidence. Add 27 service hosts, scope advertising quotes to providers and filter peripheral link lists on older notices. See [coverage and limitations](benchmarks/validation52.md).

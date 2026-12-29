@@ -1718,3 +1718,44 @@ class ClientFlow(unittest.TestCase):
             self.assertIn("L3  For guests:", evidence["task"]["quotes"])
             self.assertIn("Limited match" if language=="en" else "匹配依据有限", evidence["task"]["ref"])
         self.assertFalse(self.errors)
+
+    def test_rejection_evidence_windows(self):
+        page = self.page
+        page.click("#advancedTitle")
+        page.click("#consentTitle")
+        page.click("#sampleChoice")
+        paper = page.locator(".consentPaper")
+        self.assertIn("1 s after confirmation", paper.inner_text())
+        self.assertIn("blocked by audit 1", paper.inner_text())
+        self.assertIn("R1 · metrics.example.net", paper.inner_text())
+        data = page.evaluate("""() => {
+          const runs=consentExample()
+          runs.reject.choice_signal='unknown'
+          runs.reject.after.cookiebot=null
+          const sample=runs.reject.after
+          const req={host:'shared.example.net',type:'fetch',role:'events',count:1}
+          sample.attempts.push(req,{...req,blocked_by_guard:true},{...req,role:'init'})
+          sample.total+=3
+          return consentSummary(runs)
+        }""")
+        self.assertEqual(data["rejection"]["reload"], dict(events=2, blocked=1, init=2, scripts=1))
+        self.assertEqual(data["rejection"]["confirmed"]["events"], 1)
+        checks = {x["code"]: x["evidence"] for x in data["checks"]}
+        self.assertEqual(checks["reject_confirmed_events"], ["R1"])
+        self.assertNotEqual(checks["reject_blocked"], checks["reject_events"])
+        self.assertEqual(len(checks["reject_setup"]), 2)
+        self.assertTrue(page.evaluate("""runs=>{
+          runs.reject.catalog='older'
+          return consentSummary(runs)===null
+        }""", data["runs"]))
+        page.evaluate("window.print=()=>{}")
+        page.get_by_text("Print / Save PDF", exact=True).click()
+        pdf = PdfReader(io.BytesIO(page.pdf(prefer_css_page_size=True)))
+        text = " ".join(sheet.extract_text() for sheet in pdf.pages)
+        self.assertIn("metrics.example.net", text)
+        self.assertIn("After manual rejection", text)
+        page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+        page.click("#lang button[aria-pressed=false]")
+        self.assertIn("手动拒绝后", paper.inner_text())
+        self.assertIn("审计已阻止 1 次", paper.inner_text())
+        self.assertFalse(self.errors)

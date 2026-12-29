@@ -32,6 +32,8 @@ def evidence(report):
                 rows[task].update(match_type="domain", matched_host=row["matched_host"])
             if row.get("match_confidence"):
                 rows[task].update(match_confidence=row["match_confidence"], provider=row.get("provider"))
+            if row.get("init_requests"):
+                rows[task]["init_requests"] = row["init_requests"]
             if row.get("event_requests"):
                 rows[task]["event_requests"] = row["event_requests"]
                 rows[task]["blocked"] = ["R"+str(i+1) for i in row["event_requests"]

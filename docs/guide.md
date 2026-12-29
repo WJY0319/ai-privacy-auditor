@@ -531,18 +531,22 @@ Open **Compare Cookie choices → Preview sample report** for an offline example
 
 展开 **高级选项 → Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，同一网址分别完成拒绝和同意两轮，顺序不限。综合报告保留两次首次访问，核查建议可通过编号追溯到证据。支持下载综合 JSON 或通过浏览器打印保存 PDF。无需账户或模型。
 
-Read the first column as two separate visits in reject / accept order. Rows group requests by host and resource type, cookies by name and domain. A changed count cannot establish causation. Check blocked methods and baseline changes first. A different final host prevents merging. Changing the URL or refreshing clears the comparison. Export before leaving and review domain and cookie names before sharing.
+Read the first column as two separate visits in reject / accept order. Rows separate hosts, resource types, observed roles and confirmed audit blocks. Cookies are grouped by name and domain. A changed count cannot establish causation. Check blocked methods and baseline changes first. A different final host prevents merging. Changing the URL or refreshing clears the comparison. Export before leaving and review domain and cookie names before sharing.
 
-首次访问一栏按拒绝轮 / 同意轮列出两次读数。请求按主机和资源类型归组，Cookie 按名称和域名归组。请先核查被拦截的方法与基线波动，数量变化无法证明因果关系。最终主机不同不会合并。更换网址或刷新前请导出，分享前检查域名及 Cookie 名称。
+首次访问一栏按拒绝轮 / 同意轮列出两次读数。请求按主机、资源类型、用途线索和审计拦截情况分开，Cookie 按名称和域名归组。请先核查被拦截的方法与基线波动，数量变化无法证明因果关系。最终主机不同不会合并。更换网址或刷新前请导出，分享前检查域名及 Cookie 名称。
 
 
 Compare Cookie choices on a graphical desktop. Enter an authorized URL, expand **Advanced options → Compare Cookie choices**, and open a fresh window. Wait for the workspace prompt before clicking the site's banner, then confirm your choice back in the workspace within three minutes. Repeat for the other choice. Cancel if no banner appears. Do not sign in.
 
 在本机桌面版输入获授权网址，展开 **高级选项 → Cookie 同意前后对比**，打开独立窗口。等工作台提示后，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。重新运行可测试另一种选择，每轮可单独下载 JSON。
 
-Each run compares its own first visit with a repeat load through two seconds after DOM readiness. Click-time traffic is excluded. POST and other non-GET/HEAD requests are blocked, which can prevent consent persistence. Manual labels cannot verify consent or prove compliance. Only the latest pair per choice stays in the tab. Comparison JSON is separate from audit history and replay. Requires a graphical desktop, unavailable in headless Docker.
+**After manual rejection** appears as soon as the rejection run finishes. Check that the site saved the choice first. Compare the first second after you confirm in the app with the repeat load. The first and repeat loads each run through two seconds after DOM readiness. Traffic between clicking the banner and confirming is excluded. The confirmation rows use R for rejection and A for acceptance. E numbers refer to the four page loads. Older saved runs lack the extra window.
 
-每轮独立比较首次加载和选择后再次加载，均记录至 DOM 就绪后两秒，不含点击瞬间的流量。POST 等请求受限，选择可能没有保存。手动标签不证明同意已生效或网站合规。每种选择在页面保留最近一轮，对比 JSON 独立于历史记录和回放。无桌面的 Docker 环境不支持此功能。
+**手动拒绝后**的摘要会在拒绝轮完成时显示。先确认网站已保存拒绝选择，再查看“确认后 1 秒”和“重新加载”两组记录。确认窗口中的 R 表示拒绝轮，A 表示同意轮。E 编号对应四次页面加载。旧记录没有额外的确认窗口。配置请求可能携带信息，不能仅凭配置请求确认初始化成功或已经上报事件。未确认拦截时，请核对脱敏接收日志。
+
+A setup request can carry information and does not establish successful initialization or event delivery. A confirmed audit block describes the audit tool's own decision. For other attempts, check redacted receipt logs. POST and other non-GET/HEAD requests are blocked, which can prevent consent persistence. Manual labels cannot verify consent or prove compliance. Only the latest pair per choice stays in the tab. Comparison JSON is separate from audit history and replay. Requires a graphical desktop, unavailable in headless Docker.
+
+每轮首次加载和再次加载均记录至 DOM 就绪后两秒，不含点击弹窗至返回应用确认之间的流量。“审计已阻止”仅表示本工具实施了拦截。POST 等请求受限，选择可能没有保存。手动标签不证明同意已生效或网站合规。每种选择在页面保留最近一轮，对比 JSON 独立于历史记录和回放。无桌面的 Docker 环境不支持此功能。
 
 ## v1.8 · Website evidence / 网站证据对照
 

@@ -4,7 +4,7 @@ import re
 
 from .catalog17 import DOMAINS, RELEASE
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 CATALOG_SOURCE = "https://www.npmjs.com/package/third-party-web/v/" + RELEASE
 ALIASES = {"Google/Doubleclick Ads": "Google Ads", "AppNexus": "Microsoft Xandr"}
 NON_SERVICE = frozenset("www help support docs documentation blog developer developers careers jobs login accounts status privacy legal community mail webmail admin dashboard app".split())
@@ -152,12 +152,26 @@ EVENT_PATHS = {
     "api.eu.amplitude.com": {"/2/httpapi"},
     "api.segment.io": {"/v1/track", "/v1/page", "/v1/screen"},
     "plausible.io": {"/api/event"},
+    "us.i.posthog.com": {"/i/v0/e/"},
+    "eu.i.posthog.com": {"/i/v0/e/"},
     "gateway.umami.is": {"/api/send", "/api/batch"},
 }
 
 
-def request_role(host, path, method, resource):
+def request_role(host, path, method, resource, *, query=""):
     host = host.lower().removesuffix(".")
+    # Only test key presence in memory. Never retain the URL or parameter values.
+    if host == "www.facebook.com" and path in ("/tr", "/tr/") and method == "GET" and resource == "image":
+        if re.search(r"(?:^|&)ev=[^&]+", query) and re.search(r"(?:^|&)id=[0-9]+(?:&|$)", query):
+            return "events"
+    if host == "connect.facebook.net" and resource == "script":
+        return "asset"
+    if (host == "cdn.segment.com" and method == "GET" and resource in ("fetch", "xhr")
+            and re.fullmatch(r"/v1/projects/[a-zA-Z0-9_-]+/settings", path)):
+        return "init"
+    if (host in ("us.i.posthog.com", "eu.i.posthog.com") and path in ("/flags", "/flags/")
+            and method == "POST" and resource in ("fetch", "xhr")):
+        return "init"
     if FLOODLIGHT.fullmatch(host) or (host in RULES and RULES[host][1] == "广告与衡量"):
         return "asset" if resource == "script" else "sdk_api"
     if host not in RULES or RULES[host][1] != "访问分析":
@@ -166,7 +180,7 @@ def request_role(host, path, method, resource):
             "scripts.clarity.ms", "static.cloudflareinsights.com", "cloud.umami.is"):
         return "asset"
     if host in EVENT_PATHS:
-        if path in EVENT_PATHS[host] and (method == "POST" or (
+        if resource in ("fetch", "xhr", "ping", "image", "other") and path in EVENT_PATHS[host] and (method == "POST" or (
                 method == "GET" and path in ("/collect", "/g/collect"))):
             return "events"
         return "sdk_api"
@@ -177,37 +191,55 @@ LIMIT = "按完整主机名匹配。分类只说明服务的常见用途，不�
 
 
 def classify(attempts, version=VERSION):
-    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, "1.5.0": V15, "1.6.0": RULES, VERSION: RULES}[version]
+    catalog = {"0.4.0": LEGACY, "1.0.0": V1, "1.1.0": V11, "1.2.0": V12, "1.3.0": V13, "1.4.0": V14, "1.5.0": V15, "1.6.0": RULES, "1.7.0": RULES, VERSION: RULES}[version]
     hosts = {}
     for i, req in enumerate(attempts):
         host = req["host"].lower().removesuffix(".")
         if host not in hosts:
             service, category, source = catalog.get(host, (None, "未识别", None))
-            if version in ("1.5.0", "1.6.0", VERSION) and FLOODLIGHT.fullmatch(host):
+            if version in ("1.5.0", "1.6.0", "1.7.0", VERSION) and FLOODLIGHT.fullmatch(host):
                 service, category, source = "Google Floodlight", "广告与衡量", FLOODLIGHT_SOURCE
             hosts[host] = dict(host=host, service=service, category=category,
                                source=source, matched_host=host if source else None,
                                count=0, request_indices=[])
-            if version == VERSION and not service and (hint := domain_hint(host)):
+            if version in ("1.7.0", VERSION) and not service and (hint := domain_hint(host)):
                 root, provider, kind = hint
                 hosts[host].update(service=provider, category=kind, source=CATALOG_SOURCE,
                                    matched_host="*." + root, match_type="domain", dataset=RELEASE)
-            if version in ("1.3.0", "1.4.0", "1.5.0", "1.6.0", VERSION) and host in EXTRA:
+            if version in ("1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", VERSION) and host in EXTRA:
                 hosts[host]["endpoint_role"] = EXTRA[host][1]
-            if version in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", VERSION) and host in ENDPOINTS:
+            if version in ("1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", VERSION) and host in ENDPOINTS:
                 hosts[host]["endpoint_role"] = ENDPOINTS[host][1]
         hosts[host]["count"] += req["count"]
         hosts[host]["request_indices"].append(i)
-    if version in ("1.4.0", "1.5.0", "1.6.0", VERSION):
+    if version in ("1.4.0", "1.5.0", "1.6.0", "1.7.0", VERSION):
         for row in hosts.values():
             indices = row["request_indices"]
             roles = [attempts[i].get("role") or ("asset" if attempts[i].get("type") == "script" else None)
                      for i in indices]
+            if version == VERSION:
+                if row["host"] == "www.facebook.com":
+                    events = [i for i in indices if attempts[i].get("role") == "events"
+                              and attempts[i].get("type") == "image"]
+                    if events:
+                        row.update(service="Meta", category="广告与衡量", matched_host=row["host"],
+                                   source=RULES["connect.facebook.net"][2], endpoint_role="events",
+                                   event_indices=events)
+                    continue
+                if row["host"] == "connect.facebook.net" and set(roles) == {"asset"}:
+                    row["endpoint_role"] = "asset"
+                if row["category"] == "访问分析" and row.get("match_type") != "domain":
+                    init = [i for i in indices if attempts[i].get("role") == "init"]
+                    if init:
+                        row["init_indices"] = init
+                        if set(roles) <= {"asset", "init"}:
+                            row["endpoint_role"] = "init"
+                            continue
             if row.get("match_type") == "domain":
                 row["endpoint_role"] = "asset" if all(attempts[i].get("type") in
                     ("script", "stylesheet", "font") for i in indices) else "sdk_api"
                 continue
-            if row["service"] == "Google Floodlight" or (version in ("1.6.0", VERSION) and row["category"] == "广告与衡量"):
+            if row["service"] == "Google Floodlight" or (version in ("1.6.0", "1.7.0", VERSION) and row["category"] == "广告与衡量"):
                 row["endpoint_role"] = "sdk_api"
             if row["category"] == "广告与衡量" and set(roles) == {"asset"}:
                 row["endpoint_role"] = "asset"
@@ -222,5 +254,5 @@ def classify(attempts, version=VERSION):
                 row["endpoint_role"] = "sdk_api"
             elif row["service"] == "Umami":
                 row["endpoint_role"] = "asset" if row["host"] == "cloud.umami.is" else "sdk_api"
-    limits = LIMIT if version != VERSION else LIMIT.replace("按完整主机名匹配", "优先匹配完整主机名。域名线索需另行核实")
+    limits = LIMIT if version not in ("1.7.0", VERSION) else LIMIT.replace("按完整主机名匹配", "优先匹配完整主机名。域名线索需另行核实")
     return dict(version=version, limits=limits, hosts=list(hosts.values()))
