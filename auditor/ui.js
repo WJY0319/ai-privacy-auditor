@@ -1128,17 +1128,17 @@ function workspaceSteps(data,clients){
     if(!group)continue
     const reason=(request.overdue?t('Overdue · ','已逾期 · '):request.today?t('Due today · ','今天跟进 · '):'')+reminderText(request.stage)
     const missing=request.missing?t(request.missing+' outstanding','缺 '+request.missing+' 份材料'):''
-    steps.push({rank:request.overdue?0:request.today?1.5:2.5,client:clients.get(request.client),visit:request,request,
+    steps.push({rank:request.overdue?0:request.today?0.5:2.5,client:clients.get(request.client),visit:request,request,
       name:(request.kind==='demo'?t('Demo · ','模拟示例 · '):'')+(request.name||(request.kind==='pdf'?t('Policy PDF','政策 PDF'):t('Saved review','已保存报告'))),
       reason,detail:[group.title,missing].filter(Boolean).join(' · '),label:t('Follow up','跟进回复')})
   }
   function appendTasks(visit,client){
     for(const task of visit.tasks){
-      const reason=task.overdue?t('Overdue','已逾期'):task.linked?t('Retest linked','已关联复测'):t('Open task','整改未完成')
+      const reason=task.overdue?t('Overdue','已逾期'):task.today?t('Due today','今天到期'):task.linked?t('Retest linked','已关联复测'):t('Open task','整改未完成')
       const topic=task.topic==='coverage'?t('Policy coverage','政策完整性'):
         task.topic==='wording'?t('Policy versions','政策版本'):task.topic?label(task.topic):''
       const caption=task.linked?t('Verify retest','核对复测结果'):t('Continue task','继续整改')
-      steps.push({rank:task.overdue?0:task.linked?2:3,client,visit,task,label:caption,
+      steps.push({rank:task.overdue?0:task.today?0.5:task.linked?2:3,client,visit,task,label:caption,
         name:visit.name||savedReviewName(visit),reason,detail:[topic,task.owner].filter(Boolean).join(' · ')})
     }
   }
@@ -1163,14 +1163,119 @@ function workspaceSteps(data,clients){
   return steps.sort((a,b)=>demo(a)-demo(b)||a.rank-b.rank||(a.task?.due||a.request?.due||'9999-99-99').localeCompare(b.task?.due||b.request?.due||'9999-99-99'))
 }
 
+// Suggestions use only the saved work summary. Never treat a browser signal as a deadline.
+function nextWorkAdvice(item){
+  const {task,request,site}=item
+  if(request){
+    return {
+      draft:t('Check the questions and record whether they were shared.','核对问题清单，确认是否已交给客户。'),
+      waiting:t('Check for a reply before following up with the client.','先确认是否已收到回复，再决定是否提醒客户。'),
+      missing:t('Confirm what is still missing and agree on a delivery date.','核对缺少的材料，与客户约定补交日期。'),
+      review:t('Compare the reply with the evidence before closing this topic.','对照证据核实回复，再决定能否结束跟进。')
+    }[request.stage]
+  }
+  if(task){
+    if(task.linked)return t('Compare the retest with the original evidence before closing the task.','先对照原始证据与复测结果，再决定是否结案。')
+    if(task.topic==='coverage')return t('Ask for the full notice that applied on the visit date.','请网站负责人提供访问当天适用的完整政策。')
+    if(task.topic==='数据保留')return t('Confirm when deletion starts and whether it includes backups.','请数据负责人确认删除时间和备份清理范围。')
+    if(task.topic==='共享'||task.topic==='访问分析')return t('Ask the site owner to confirm the provider, purpose and data involved.','请网站负责人核实服务商、使用目的及涉及的数据。')
+    return task.owner?t('Check progress with the owner and record evidence for a retest.','与负责人确认进展，记录复测所需的证据。'):
+      t('Confirm who will handle the task and how to verify the outcome.','确认由谁处理，以及如何验证整改结果。')
+  }
+  if(item.step==='grant')return site.grant.state==='future'?
+    t('Check the agreed start date. Wait for authorization to take effect.','核对约定的开始日期，等待授权生效。'):
+    t('Confirm scope and dates with the client before a new visit.','再次访问前，请与客户核实授权范围和有效期。')
+  if(site?.status==='failed')return t('Check the address and access requirements before trying again.','重试前先确认网址和访问条件。')
+  if(site)return t('Confirm the approved address before the first visit.','首次访问前，请核对获授权的网址。')
+  if(!item.visit)return t('Add the approved site and record the authorization period.','添加获授权的网站，并记录授权期限。')
+}
+
+function projectAdvice(site){
+  if(!allowed(site))return nextWorkAdvice({site,step:'grant'})
+  if(site.status==='failed'||!site.visits.length)return nextWorkAdvice({site})
+  if(site.gap)return t('Check which evidence is missing in the latest report before drawing conclusions.','先查看最新报告中缺少哪些证据，补齐后再判断。')
+  if(site.alerts)return t('Compare the flagged observations with the original policy wording.','对照政策原文，核实报告中标出的潜在差异。')
+  if(site.changed)return t('Compare the latest two reports to see what changed.','对照最近两份报告，确认具体变化。')
+  if(site.pending)return t('Review the observations in the latest report with the site owner.','与网站负责人核实最新报告中的待核查事项。')
+}
+
+function workGroup(item){
+  if(item.visit?.kind==='demo')return 'demo'
+  if(item.task?.overdue||item.request?.overdue)return 'late'
+  if(item.task?.today||item.request?.today)return 'today'
+  return 'other'
+}
+
+let workScope='', workGroupFilter='', unavailableWorkspace=null
+function workFilters(panel,steps){
+  const scopes=new Map()
+  for(const item of steps){
+    if(item.visit?.kind==='demo')scopes.set('demo',t('Demo','模拟示例'))
+    else if(item.client)scopes.set(item.client.id,item.client.name)
+    else scopes.set('independent',t('No client assigned','未关联客户'))
+  }
+  if(!scopes.has(workScope))workScope=''
+  const scoped=steps.filter(item=>!workScope||(item.visit?.kind==='demo'?'demo':item.client?.id||'independent')===workScope)
+  const filters=add(panel,'div',null,'workFilters')
+  const names={late:t('Overdue','已逾期'),today:t('Due today','今天到期'),other:t('Other work','其他待办'),demo:t('Demo','示例')}
+  const counts=new Map()
+  for(const key of Object.keys(names)){
+    const count=scoped.filter(item=>workGroup(item)===key).length
+    if(count)counts.set(key,count)
+  }
+  if(!counts.has(workGroupFilter)||counts.size<2)workGroupFilter=''
+  function change(id){
+    homeView()
+    const target=el(id)||panel.querySelector('.dailyHeading button')
+    target?.focus({preventScroll:true})
+  }
+  if(counts.size>1){
+    const group=add(filters,'div',null,'workTabs')
+    group.setAttribute('role','group')
+    group.setAttribute('aria-label',t('Filter by deadline','按期限筛选'))
+    for(const [key,count] of [['',scoped.length],...counts]){
+      const tab=add(group,'button',key?names[key]:t('All','全部'))
+      tab.id='workTab-'+(key||'all')
+      tab.dataset.group=key
+      tab.setAttribute('aria-pressed',String(workGroupFilter===key))
+      add(tab,'span',count)
+      tab.onclick=()=>{workGroupFilter=key;change(tab.id)}
+    }
+  }
+  if(scopes.size>1){
+    const select=add(filters,'select')
+    select.id='workClient'
+    select.setAttribute('aria-label',t('Filter work by client','按客户筛选待办'))
+    for(const [key,name] of [['',t('All clients','全部客户')],...scopes])
+      select.add(new Option(name,key,false,key===workScope))
+    select.onchange=()=>{workScope=select.value;workGroupFilter='';change(select.id)}
+  }
+  if(!filters.childElementCount)filters.remove()
+  return scoped.filter(item=>!workGroupFilter||workGroup(item)===workGroupFilter)
+}
+
 let homeExpanded=false, pausedReview=''
 function homeView(){
   const panel=el('dailyWork')
   panel.hidden=true
+  panel.removeAttribute('aria-labelledby')
   panel.replaceChildren()
   if(busy||choiceToken||batchActive||current&&!editing||el('projects').open)return
+  if(unavailableWorkspace===projectData){
+    panel.hidden=false
+    add(panel,'p',t('Could not load your local work. Your saved records have not changed.','暂时无法读取待办。已保存的记录未改动。'),'workError').setAttribute('role','alert')
+    const retry=add(panel,'button',t('Try again','重新读取'))
+    const inbox=el('tryTasks')
+    inbox.replaceChildren()
+    entryIcon(inbox,'tryTasks')
+    add(inbox,'strong',t('Reload to-do list','重新读取待办'))
+    inbox.onclick=()=>retry.click()
+    retry.onclick=()=>{retry.disabled=true;refreshWorkspace()}
+    return
+  }
   const clients=new Map((projectData.clients||[]).map(c=>[c.id,c]))
   const steps=workspaceSteps(projectData,clients)
+  if(steps.length<2)workScope=workGroupFilter=''
   const inbox=el('tryTasks')
   inbox.replaceChildren()
   entryIcon(inbox,'tryTasks')
@@ -1179,17 +1284,19 @@ function homeView(){
   inbox.onclick=()=>{
     if(!steps.length){
       panel.hidden=false
+      panel.removeAttribute('aria-labelledby')
       panel.replaceChildren()
       add(panel,'h2',t('No outstanding items','暂无待办'))
       add(panel,'p',t('Client replies, overdue tasks and authorization reminders will appear here.','客户回复、逾期任务和授权提醒将在这里显示。'))
       add(panel,'button',t('Back','返回')).onclick=()=>{homeView();inbox.focus()}
     }else{
       homeExpanded=true
+      workScope=workGroupFilter=''
       homeView()
     }
     panel.tabIndex=-1
     panel.focus({preventScroll:true})
-    panel.scrollIntoView({block:'center'})
+    panel.scrollIntoView({block:'start'})
   }
   const recent=steps.length?[]:projectData.sites.filter(s=>s.visits.length)
     .map(s=>({client:clients.get(s.grant?.client),name:s.name,visit:s.visits[0]}))
@@ -1202,15 +1309,24 @@ function homeView(){
     }
   }
   const items=steps.length?steps:recent
+  if(items.length<2)homeExpanded=false
   if(!items.length)return
   panel.hidden=false
   const head=add(panel,'div',null,'dailyHeading')
-  add(head,'h2',steps.length?t('Needs your attention','需要你跟进'):
+  const title=add(head,'h2',steps.length?(homeExpanded?t('Work queue','待办清单'):t('Recommended next','建议优先处理')):
     recent.some(x=>x.independent)?t('Continue a saved review','继续已保存的审计'):t('Recent project reports','最近的项目报告'))
+  title.id='dailyTitle'
+  panel.setAttribute('aria-labelledby',title.id)
+  if(steps.length&&!homeExpanded){
+    const due=steps.filter(x=>workGroup(x)==='today').length
+    const late=steps.filter(x=>workGroup(x)==='late').length
+    if(late)add(head,'span',t(late+' overdue',late+' 项已逾期'),'lateCount')
+    if(due)add(head,'span',t(due+' due today',due+' 项今天到期'),'todayCount')
+  }
   if(items.length>1){
     const more=add(head,'button',homeExpanded?t('Show less','收起'):t('View all ('+items.length+')','查看全部（'+items.length+'）'))
     more.setAttribute('aria-expanded',String(homeExpanded))
-    more.onclick=()=>{homeExpanded=!homeExpanded;homeView();panel.querySelector('button')?.focus()}
+    more.onclick=()=>{homeExpanded=!homeExpanded;workScope=workGroupFilter='';homeView();panel.querySelector('button')?.focus()}
   }
   const names=new Set(), repeated=new Set()
   for(const item of steps){
@@ -1218,8 +1334,10 @@ function homeView(){
     if(names.has(item.name))repeated.add(item.name)
     names.add(item.name)
   }
-  for(const item of items.slice(0,homeExpanded?items.length:1)){
+  const shown=!homeExpanded?items.slice(0,1):steps.length?workFilters(panel,steps):items
+  for(const item of shown){
     const row=add(panel,'div',null,'dailyRow')
+    row.dataset.group=workGroup(item)
     const info=add(row,'div')
     add(info,'strong',[item.client?.name,item.name].filter(Boolean).join(' · '))
     const date=item.visit?.started?new Date(item.visit.started).toLocaleString(document.documentElement.lang,
@@ -1233,8 +1351,12 @@ function homeView(){
     if(date&&!item.request&&(!item.task||!item.client&&repeated.has(item.name)))
       add(details,'time',date).dateTime=item.visit.started
     if(item.task?.overdue||item.request?.overdue)row.classList.add('late')
+    if(item===shown[0]){
+      const advice=nextWorkAdvice(item)
+      if(advice)add(info,'p',advice,'workAdvice')
+    }
     const action=add(row,'button',item.label||t('Open report','打开报告'))
-    action.setAttribute('aria-label',[action.textContent,...Array.from(info.children,n=>n.textContent)].join(' · '))
+    action.setAttribute('aria-label',[action.textContent,info.firstElementChild.textContent,details.textContent].filter(Boolean).join(' · '))
     action.onclick=async()=>{
       if(busy||choiceToken||batchActive||projectLoading||loadingHistory)return
       if(item.visit){
@@ -1249,9 +1371,16 @@ function homeView(){
           }
         }else{
           if(current&&workLogs.get(current)?.drafts.size&&!confirm(t('Discard unsaved task edits and open another report?','放弃未保存的整改修改，打开另一份报告？')))return
+          action.disabled=true
+          action.setAttribute('aria-busy','true')
+          action.textContent=t('Opening…','正在打开…')
           await openVisit(item.visit,item.task?.task)
+          action.disabled=false
+          action.removeAttribute('aria-busy')
+          action.textContent=item.label||t('Open report','打开报告')
           if(el('notice').textContent){
-            const alert=add(panel,'p',el('notice').textContent)
+            panel.querySelector('.workError')?.remove()
+            const alert=add(panel,'p',el('notice').textContent,'workError')
             alert.setAttribute('role','alert')
           }
         }
@@ -1859,6 +1988,8 @@ function projectView(){
     if(site.changed)add(heading,'span',t('Changed','有变化'),'changedTag')
     if(site.pending)add(heading,'span',site.pending+t(' to review',' 项待核查'),'attentionTag')
     add(card,'small',site.url)
+    const advice=projectAdvice(site)
+    if(advice)add(card,'p',advice,'siteAdvice')
     const line=add(card,'div',null,'projectTools')
     const run=add(line,'button',t('Check now & save','立即检查并保存'))
     renderGrant(card,site)
@@ -4707,12 +4838,9 @@ async function refreshWorkspace(){
       dashboard()
     }
   }catch{
-    if(seq===homeRefresh&&!el('projects').open&&!el('form').hidden){
-      el('tryTasks').replaceChildren()
-      add(el('tryTasks'),'strong',t('Reload to-do list','重新读取待办'))
-      el('tryTasks').onclick=refreshWorkspace
-      el('dailyWork').hidden=false
-      el('dailyWork').textContent=t('Could not refresh local work. Open the client workspace to retry.','暂时无法刷新待办，请打开客户工作台重试。')
+    if(seq===homeRefresh&&previous===projectData&&!projectLoading&&!el('projects').open&&!el('form').hidden){
+      unavailableWorkspace=projectData
+      homeView()
     }
   }
 }

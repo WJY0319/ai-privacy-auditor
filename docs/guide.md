@@ -56,7 +56,7 @@ Start a client review with **Guide me**. For one authorized URL, use the quick f
 
 To pause an unsaved review, choose **Save for later** in the decision brief and confirm local storage of the report, including the policy text. Save task edits separately. Download any screenshots you need as JPEG files before leaving. With no outstanding work, home offers the latest independent review and the latest report for each project. Find older reviews in **Saved reports**.
 
-Home highlights one action. Use **View all** to see the rest. Overdue work comes first, followed by authorization issues, retests, reminders and other open work. Demo tasks appear after real work. **Continue task** opens the saved task without revisiting the website. This also works for standalone website and PDF reviews. Mark a task resolved, save it and choose **Back to workspace** to see what remains. Client names, owners and dates may be visible when sharing your screen.
+Home highlights one action. Use **View all** to see the rest. Overdue work comes first, then work due today, authorization issues, retests and other open work. Filter by client or deadline when multiple groups are available. The first visible item has a suggested next step based on saved records. Demo tasks appear last and do not count toward overdue or due-today totals. These priorities describe workload, not legal risk. **Continue task** opens the saved task without revisiting the website. This also works for standalone website and PDF reviews. Mark a task resolved, save it and choose **Back to workspace** to see what remains. Client names, owners and dates may be visible when sharing your screen.
 
 ## Client questions
 
@@ -318,7 +318,7 @@ Ubuntu 24.04 可能限制便携浏览器的用户命名空间。此时网站观�
 
 需要中途离开时，在未保存报告的管理层摘要点击 **保存并稍后继续**，确认将含政策正文的报告保存到本机。整改修改需单独保存。如需保留截图，请在离开前另存为 JPEG。没有待办时，首页可打开最近一份独立报告和各项目的最新报告。更早的记录可在 **历史报告** 中查找。
 
-首页先显示一项优先工作，其余可点 **查看全部**。优先显示逾期事项，其次是授权异常、复测、跟进提醒等。示例待办排在实际工作之后。普通网址检查和 PDF 复核中保存的整改也会显示。点击 **继续整改** 直接定位到原任务，不会重新访问网站。选择“已解决”并保存后，点 **返回工作台** 查看剩余待办。共享屏幕时请留意首页可能显示客户名、负责人和日期。
+首页先显示一项优先工作，其余可点 **查看全部**。先看已逾期、今天到期的工作，再看授权异常、复测和其他跟进。有多个客户或多类待办时，可按客户或期限筛选。第一项下方的建议来自本地记录。示例排在最后，不计入逾期和今日到期数量。排序只表示处理顺序，不代表法律风险等级。普通网址检查和 PDF 复核中保存的整改也会显示。点击 **继续整改** 直接定位到原任务，不会重新访问网站。选择“已解决”并保存后，点 **返回工作台** 查看剩余待办。共享屏幕时请留意首页可能显示客户名、负责人和日期。
 
 ### 客户核查清单
 

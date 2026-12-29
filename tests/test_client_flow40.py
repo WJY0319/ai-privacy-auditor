@@ -1411,3 +1411,64 @@ class ClientFlow(unittest.TestCase):
         p.keyboard.press("Escape")
         self.assertTrue(p.is_visible("#clientPrint:focus"))
         self.assertFalse(self.errors)
+
+    def test_workspace_deadlines_and_filtering(self):
+        p = self.page
+        p.wait_for_load_state("networkidle")
+        p.evaluate("""() => {
+          projectData={sites:[],clients:[
+            {name:'A',id:'a',archive:[{id:'1',name:'Store',tasks:[{linked:true},{overdue:true}]}]},
+            {name:'B',id:'b',archive:[{id:'2',name:'Portal',tasks:[{today:true,topic:'数据保留'}]}]}],
+            independent:[{kind:'demo',id:'3',tasks:[{overdue:true}]}]}
+          homeView()
+        }""")
+        self.assertEqual(p.inner_text(".lateCount"), "1 overdue")
+        self.assertEqual(p.inner_text(".todayCount"), "1 due today")
+        p.click(".dailyHeading button")
+        rows = p.locator(".dailyRow")
+        self.assertEqual(rows.nth(1).get_attribute("data-group"), "today")
+        p.click("#workTab-today")
+        self.assertEqual(rows.count(), 1)
+        self.assertIn("backups", p.inner_text(".workAdvice"))
+        p.select_option("#workClient", "a")
+        self.assertEqual(rows.count(), 2)
+        p.click("#workTab-other")
+        p.click("#lang button[aria-pressed=false]")
+        self.assertEqual(p.input_value("#workClient"), "a")
+        self.assertIn("复测", p.inner_text(".workAdvice"))
+        p.set_viewport_size(dict(width=320, height=660))
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        p.click(".dailyHeading button")
+        p.click(".dailyHeading button")
+        self.assertEqual(rows.count(), 4)
+        self.assertFalse(self.errors)
+
+    def test_workspace_retry_after_load_failure(self):
+        p = self.page
+        p.route("**/projects", lambda route: route.fulfill(status=503, json={}), times=1)
+        p.reload()
+        p.wait_for_selector(".workError")
+        p.click("#lang button[aria-pressed=false]")
+        self.assertIn("读取", p.inner_text(".workError"))
+        p.click("#dailyWork button")
+        p.wait_for_selector(".workError", state="detached")
+        self.assertTrue(p.is_hidden("#dailyWork"))
+        self.assertFalse(self.errors)
+
+    def test_workspace_recent_reports_and_site_guidance(self):
+        p = self.page
+        p.wait_for_load_state("networkidle")
+        p.evaluate("""() => {
+          const visits=[{started:'2026-01-01',id:'1'}]
+          projectData={sites:[{name:'Portal',visits},{name:'Shop',visits:[{started:'2026-02-01',id:'2'}]}]}
+          homeView()
+        }""")
+        self.assertIn("Shop", p.inner_text(".dailyRow"))
+        p.click(".dailyHeading button")
+        self.assertEqual(p.locator(".dailyRow").count(), 2)
+        self.assertEqual(p.locator(".workAdvice,.workFilters").count(), 0)
+        self.assertIn("scope", p.evaluate("projectAdvice({grant:{state:'expired'},status:'failed',visits:[]})"))
+        self.assertIn("first visit", p.evaluate("projectAdvice({gap:true,visits:[]})"))
+        self.assertIn("missing", p.evaluate("projectAdvice({gap:true,alerts:1,visits:[{}]})"))
+        self.assertIn("policy wording", p.evaluate("projectAdvice({alerts:1,visits:[{}]})"))
+        self.assertFalse(self.errors)

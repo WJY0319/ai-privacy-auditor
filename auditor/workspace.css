@@ -1244,3 +1244,38 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
  #deliveryReview.liveReview .previewJumps{margin-top:10px;padding-top:9px}
  #deliveryReview.liveReview .previewJumps button{padding:6px 10px}
 }
+
+/* A single recommendation on entry, a filterable queue on demand. */
+#dailyWork:not([hidden]){background:white;border:1px solid var(--line);border-radius:16px;padding:18px 22px;box-shadow:var(--panel-shadow);scroll-margin-top:12px}
+#dailyWork .dailyHeading{flex-wrap:wrap;justify-content:flex-start;gap:8px}
+#dailyWork .dailyHeading h2{font-size:17px;color:#172f43;margin-right:4px}
+#dailyWork .dailyHeading button{margin-left:auto;color:#096656}
+.dailyHeading span,.projectHeading :is(.attentionTag,.changedTag){border-radius:20px;padding:3px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.lateCount,.workError{color:#92391f;background:#fff0eb}
+.todayCount{color:#77520d;background:#fff5da}
+.workFilters,.workTabs{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.workFilters{justify-content:space-between;gap:10px;margin-top:12px}
+#workClient{width:auto;max-width:min(100%,260px);padding:7px 12px;border:1px solid #bdcfd6;border-radius:9px;font-size:14px;background:white;color:#243f53}
+.workTabs button{margin:0;padding:7px 11px;background:#f1f5f7;color:#365368;font-size:14px;border:1px solid transparent;border-radius:9px}
+.workTabs button span{margin-left:7px;font-variant-numeric:tabular-nums}
+.workTabs button:hover{border-color:#8dbab3}
+.workTabs button[aria-pressed=true]{background:#163d49;color:white}
+#dailyWork .dailyRow{padding-top:13px;line-height:1.5}
+#dailyWork .dailyRow+.dailyRow,.workFilters+.dailyRow{margin-top:13px;border-top:1px solid var(--line)}
+#dailyWork .dailyRow strong{color:#172f43;font-size:16px}
+#dailyWork .dailyRow[data-group=today] small{color:#77520d}
+#dailyWork .workFilters+.dailyRow button{background:var(--accent);color:white;border-color:var(--accent)}
+#dailyWork .workAdvice,#projectList .siteAdvice{margin:6px 0 0;font-size:14px;color:#155a52;line-height:1.55}
+.workError{border-radius:10px;padding:10px 14px;margin:0 0 10px}
+@media(max-width:680px){
+ #dailyWork:not([hidden]){padding:14px}
+ #dailyWork .dailyHeading{gap:6px}
+ #dailyWork .dailyHeading h2{font-size:16px}
+ .workTabs button{font-size:13px;padding:7px 9px}
+ #workClient{width:100%;max-width:100%}
+ #dailyWork .dailyRow{align-items:stretch;flex-direction:column}
+ #dailyWork .dailyRow button{max-width:none;width:100%}
+ #dailyWork .dailyHeading button{order:1}
+ #dailyWork .dailyHeading span{order:2}
+ #dailyWork .dailyHeading:has(span)::after{content:"";order:1;flex-basis:100%;height:0;margin-top:-6px}
+}

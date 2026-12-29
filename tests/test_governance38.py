@@ -100,6 +100,15 @@ class Governance(unittest.TestCase):
         self.c.put(save, json=dict(task, state="resolved", revision=1))
         self.assertEqual(self.c.get("/projects").json()["clients"][0]["archive"][0]["overdue"], 0)
 
+    def test_task_due_today_is_not_overdue(self):
+        self.c.put(self.site+"/grant", json=self.grant)
+        first = self.visit(self.site, "2026-01-01")
+        task = dict(state="active", note="", revision=0, owner="Team", due_date=date.today().isoformat())
+        self.assertEqual(self.c.put("/history/"+first+"/tasks/coverage", json=task).status_code, 200)
+        entry = self.c.get("/projects").json()["clients"][0]["archive"][0]["tasks"][0]
+        self.assertTrue(entry["today"])
+        self.assertFalse(entry["overdue"])
+
     def test_profile_lifecycle(self):
         route = "/projects/clients/" + self.client
         self.assertEqual(self.c.put(route, json=dict(name="Updated", contact="Office")).status_code, 200)

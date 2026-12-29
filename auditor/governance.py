@@ -111,7 +111,7 @@ def independent_work(db):
         WHERE e.snapshot IS NULL AND r.state!='resolved'
         ORDER BY s.started DESC,r.task"""):
         visit = reports.setdefault(sid, dict(id=sid, started=started, kind=kind, host=host, tasks=[]))
-        visit["tasks"].append(dict(task=task, due=due, overdue=bool(due and due < today), linked=bool(linked)))
+        visit["tasks"].append(dict(task=task, due=due, today=due == today, overdue=bool(due and due < today), linked=bool(linked)))
     for sid, visit in reports.items():
         task_topics(db, sid, visit["tasks"])
     recent = db.execute("""
@@ -134,7 +134,7 @@ def profiles(db):
             JOIN evidence_scope ON snapshot=baseline WHERE client=? AND state!='resolved'
             ORDER BY due_date IS NULL, due_date, task""", (key,)):
             work.setdefault(sid, []).append(dict(task=task, owner=owner, due=due, state=state,
-                                                  overdue=bool(due and due < today), linked=bool(retest)))
+                                                  today=due == today, overdue=bool(due and due < today), linked=bool(retest)))
         for sid, project, title, url, started, count, overdue, verified in db.execute("""
             SELECT e.snapshot,e.project,e.name,e.url,s.started,
               count(r.task),sum(CASE WHEN r.state!='resolved' AND r.due_date<? THEN 1 ELSE 0 END),
