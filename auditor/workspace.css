@@ -1392,3 +1392,8 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
 .centerEvidence{font-size:14px;margin:8px 0}
 .centerEvidence p{white-space:pre-wrap}
 .centerTask .clientLate{color:#9a361b}
+
+/* Keep evidence separate from the P1–P3 review order. */
+.evidenceMark{font-weight:650;color:#285477}
+.evidenceMark.investigate{color:#8b480d}
+.evidenceMark.gap{color:#505967}

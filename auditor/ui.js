@@ -75,6 +75,7 @@ function termGuide(parent,key,title,entries) {
 }
 function reportGuide(web) {
   const entries=[
+    [t('Evidence labels','证据分级'),t('Observed facts describe a browser record or policy passage. Investigate possible differences under the same conditions. Where evidence is insufficient, collect the missing records first.','已确认事实仅描述浏览器记录或政策原文。值得调查表示存在需要在相同条件下核实的疑点。证据不足时，先补齐相关材料。')],
     [t('Review order','核查顺序'),t('P1 means check a possible conflict first. P2 means gather more evidence. P3 means confirm the details. These are work priorities, not fines or risk scores.','P1 优先核对可能的冲突，P2 补充证据，P3 例行确认。数字表示处理顺序，不能用来推算处罚或风险程度。')],
     [t('Tasks and evidence','任务和证据'),t('A01 is a task number. Open Evidence to see its source, record an owner and note what would resolve the question.','A01 是任务编号。点击「查看依据」找到对应记录，注明由谁负责、还需要什么材料。')],
     [t('Source coverage','原文覆盖范围'),t('The tool can only check text it recovered. If text is missing or short, check the full official policy for this region and date.','工具只能核对成功读取的文字。正文缺失或过短时，先找到适用地区和日期对应的完整政策。')]
@@ -103,6 +104,57 @@ function reviewPrompt(item) {
     return [t('Web team','网站团队'),t('Did the page only load a tool, or did it also send a record of visitor activity?', '页面只是加载了工具，还是也发送了访客行为记录？'),t('A comparison of what the tool sends before a choice, after rejection and after acceptance, without personal data.','选择前、拒绝后、同意后三种状态下的发送内容对照，移除个人信息。')]
   return [t('Web team','网站团队'),t('What does this address provide, and which policy clause covers that use?', '这个地址提供什么功能？政策中的哪一条说明了这种用途？'),t('The supplier, actual purpose and corresponding policy wording.','供应商名称、实际用途和对应的政策原文。')]
 }
+// A grade describes what a statement supports, independently of task priority.
+function evidenceLabel(level){
+  return {fact:t('Observed fact','已确认事实'),investigate:t('Worth investigating','值得调查'),
+    gap:t('Insufficient evidence','证据不足')}[level]
+}
+function evidenceMark(parent,level){
+  add(parent,'span',evidenceLabel(level)+' · ','evidenceMark '+level)
+}
+function assessment(row,page){
+  const gap=reason=>({level:'gap',reason})
+  const citations=row.citations||[]
+  const coverage=row.coverage||page.comparison?.coverage
+  if(coverage!=='extracted'||page.policy?.truncated||page.policy?.empty_pages?.length)
+    return gap(t('Obtain the complete notice for this page and region.','请补齐适用于该页面和地区的政策正文。'))
+  if((page.policy?.selection==='manual'||page.supplement)&&!page.supplement?.verified)
+    return gap(t('Confirm that the selected notice applies to this visit.','请先确认所选政策适用于本次访问。'))
+  if(row.topic==='数据保留')return gap(t('Deletion requires server and backup records.','是否按期删除需核对服务器和备份记录。'))
+  if(row.match_type==='domain'||row.status==='服务未识别')
+    return gap(t('The address alone cannot identify the operator or purpose.','仅凭地址无法确认服务商或用途。'))
+  if(!citations.length)return gap(t('Check other wording before concluding that disclosure is missing.','请核对其他表述，未匹配到条款不能证明未披露。'))
+  if(citations.some(c=>c.partial||c.exception||['mixed','scoped','possible','conditional'].includes(c.wording)))
+    return gap(t('Check the full clause, conditions and exceptions.','请核对完整条款、适用条件和例外。'))
+  if(row.cookies?.length){
+    if(citations.every(c=>c.denial===true)&&row.cookies.some(i=>page.cookies?.[i]))
+      return {level:'investigate',reason:t('Check when these cookies were set and whether the denial covers them.','请核对 Cookie 的写入时间及否定条款是否涵盖这些记录。')}
+    return gap(t('A stored Cookie does not establish its purpose or use.','Cookie 的存在无法证明其用途或使用情况。'))
+  }
+  const events=(row.event_requests||[]).map(i=>page.third_party_attempts?.[i])
+    .filter(r=>r?.role==='events'&&r.host===row.observed&&r.count>0)
+  if(!events.length){
+    if(row.endpoint_role==='init')return gap(t('A configuration request cannot show whether setup finished or an event was sent.','配置请求无法证明初始化完成或已上报事件。'))
+    if(row.endpoint_role==='asset')return gap(t('A resource request cannot show whether the tool sent visitor activity.','请求加载资源无法证明工具发送了访客行为记录。'))
+    return gap(t('Confirm which feature used the address and what it sent.','请核实哪个功能使用了该地址、发送了什么。'))
+  }
+  if(events.every(r=>r.blocked_by_guard))
+    return gap(t('The audit blocked these attempts. Check the site’s own controls.','这些尝试已被审计工具拦截，请核对网站自身的控制。'))
+  if(!row.provider||!citations.some(c=>c.scope==='named'))
+    return gap(t('General wording cannot establish whether this service is covered.','仅凭同类表述无法确认条款涵盖该服务。'))
+  if(citations.every(c=>c.denial===true))
+    return {level:'investigate',reason:t('The notice rules out this service. Compare the same feature and consent state.','政策对该服务有否定表述，请核对功能和同意状态是否相同。')}
+  if(citations.some(c=>c.denial||c.wording!=='mention'))
+    return gap(t('Read the related passages together before drawing a conclusion.','请结合相关段落核对含义后再判断。'))
+  return {level:'fact',reason:t('The notice names the service and the browser attempted an event request. Receipt and purpose remain unverified.','政策点名了该服务，浏览器尝试请求事件接口。是否送达及实际用途仍待核实。')}
+}
+function gradeTask(page,row,excerpt){
+  if(row)return assessment(row,page)
+  if(!excerpt||excerpt.truncated||excerpt.exception_line||page.comparison?.coverage!=='extracted')
+    return {level:'gap',reason:t('Check the complete source and its scope.','请核对完整原文和适用范围。')}
+  if(excerpt.flags?.length)return {level:'gap',reason:t('Ask the policy owner to clarify the wording.','请政策负责人澄清表述。')}
+  return {level:'fact',reason:t('Only the wording was observed. Implementation is unverified.','仅确认原文表述，执行情况尚未核实。')}
+}
 // Separate a browser observation from its interpretation and the human decision.
 function findingSummary(row){
   const [owner,question]=reviewPrompt(row)
@@ -112,29 +164,17 @@ function findingSummary(row){
     row.requests?t(`The page tried to contact ${row.observed}.`,`页面尝试连接 ${row.observed}。`):
     row.cookies?t(`The browser held ${count} cookie${count===1?'':'s'} at capture time.`,`采集时，浏览器中有 ${count} 项 Cookie。`):
     t('The policy mentions how long data is kept.','政策提到了数据保存期限。')
-  function reason(){
-    if((row.coverage&&row.coverage!=='extracted')||['无可用正文','原文覆盖不足'].includes(row.status))
-      return t('Missing text may contain conditions that change the assessment.','缺失的原文可能包含适用条件，会影响判断。')
-    if(row.topic==='数据保留')return t('The browser cannot show whether stored copies were deleted on time.','仅凭浏览器记录，无法确认服务器和备份是否按时删除了数据。')
-    if(row.status==='服务未识别')return t('The address alone cannot tell us who runs the service or what it does.','仅凭地址无法确认服务商和用途，也无法判断是否涉及追踪。')
-    if(row.citations.some(c=>c.exception))return t('An exception may change which activity the policy excludes.','政策中有例外条款，可能改变这段承诺的适用范围。')
-    if(priority(row)==='alert')return t('The policy appears to rule out related activity. The conditions may differ.','政策似乎否定了相关行为，需要确认两者是否发生在相同条件下。')
-    if(row.endpoint_role==='init')return t('The page requested settings. This does not prove setup completed or an event was sent.','页面尝试读取配置，无法确认初始化完成或已上报事件。')
-    if(row.endpoint_role==='asset')return t('Loading a tool does not show that it sent visitor activity.','加载工具并不能证明它发送了访客行为记录。')
-    if(row.endpoint_role==='sdk_api'||row.status==='用途待核实')return t('This address can serve several purposes. A request alone cannot establish tracking.','同一地址可能有多种用途，发起请求不足以证明存在追踪。')
-    if(row.status==='所分析文本未匹配')return t('No matching passage was found. The policy may use different wording.','本次没有找到匹配条款，政策也可能使用了其他说法。')
-    if(row.cookies)return t('Cookies are small browser records. One visit cannot show which ones change after a visitor accepts or refuses.','Cookie 是网站保存在浏览器中的小段信息。只访问一次，无法判断用户同意或拒绝后哪些信息会变化。')
-    if(row.citations.some(c=>c.scope==='category'))return t('The passage mentions a type of service but may cover a different provider.','条款提到了这类服务，但未必涵盖本次访问的服务商。')
-    return t('The policy mentions this topic, but the purpose or conditions may differ.','政策提到了这个主题，实际用途或启用条件仍需核对。')
-  }
-  return [fact,reason(),owner+' · '+question]
+  return [fact,owner+' · '+question]
 }
-function showSummary(parent,parts){
+function showSummary(parent,parts,grade){
   const list=add(parent,'dl',null,'findingSummary')
   const labels=[t('What we found','发现了什么'),t('Why it matters','为什么重要'),t('Next step','下一步')]
-  parts.forEach((text,i)=>{
+  const values=[parts[0],grade.reason,parts[1]]
+  values.forEach((text,i)=>{
     add(list,'dt',labels[i])
-    add(list,'dd',text,i===2?'why':'')
+    const line=add(list,'dd',null,i===2?'why':'')
+    if(i<2)evidenceMark(line,i?grade.level:'fact')
+    line.append(text)
   })
 }
 function showPrompt(parent,item){
@@ -329,7 +369,7 @@ function consentExample(){
     choice_signal:'consistent',blocked_methods:{POST:1}})
   const reject=run('reject','00','01')
   reject.after.signal='consistent'
-  reject.notice_review={started_utc:reject.before.utc,coverage:'extracted',
+  reject.notice_review={started_utc:reject.before.utc,manual_source:false,coverage:'extracted',
     links:[{provider:'Example Analytics',evidence:['D1'],lines:[{line:8,scope:'named',wording:'conditional'}]},
       {provider:'Cookie',evidence:['DK1'],lines:[{line:9,scope:'category',wording:'mention'}]}]}
   reject.delayed={signal:'consistent',window_ms:8000,cookies:[{name:'_ga',domain:host,purpose_hint:'analytics'}],attempts:[{host:'metrics.example.net',type:'image',role:'events',count:1}]}
@@ -397,7 +437,13 @@ function rejectionBrief(run,stages){
     if(!open.length&&!blocked.length&&!fresh.length&&!existing.length&&!issue&&!gap)continue
     const code=issue?'settings':open.length?(s.signal==='consistent'?'unexpected':'receipt'):
       fresh.length?'storage':gap?'gap':blocked.length?'guard':'existing'
-    findings.push({stage:s.id,signal:s.signal||'not_sampled',code,open,blocked,fresh,existing})
+    const investigate=issue||Boolean(open.length&&s.signal==='consistent')
+    const missing=gap||Boolean(open.length||fresh.length||existing.length)
+    const levels=[]
+    if(issue||open.length||blocked.length||fresh.length||existing.length)levels.push('fact')
+    if(investigate)levels.push('investigate')
+    if(missing)levels.push('gap')
+    findings.push({levels,stage:s.id,signal:s.signal||'not_sampled',code,open,blocked,fresh,existing})
   }
   const priority=['settings','unexpected','receipt','storage','gap','guard','existing']
   findings.sort((a,b)=>priority.indexOf(a.code)-priority.indexOf(b.code))
@@ -424,22 +470,42 @@ function showBrief(box,follow){
     const parts=[]
     if(f.signal==='consistent'&&f.open.length)parts.push(t('Settings match rejection, event attempted','设置与拒绝一致，仍有事件尝试'))
     if(f.signal==='review')parts.push(t('Settings differ from rejection','设置与拒绝不一致'))
-    for(const [k,label] of [['open',t('Receipt unknown','送达未知')],['blocked',t('Audit blocked','审计拦截')],
+    for(const [k,label] of [['open',t('Event attempted','事件请求尝试')],['blocked',t('Audit blocked','审计拦截')],
         ['fresh',t('First observed','首次观察到')],['existing',t('Present before choice','选择前已有')]]){
       if(!f[k].length)continue
       f[k].forEach(id=>refs.add(id))
       parts.push(label+' '+f[k].join(', '))
     }
-    if(parts.length)add(box,'p',f.stage+' · '+parts.join(' / '))
+    if(parts.length){
+      const line=add(box,'p')
+      evidenceMark(line,'fact')
+      line.append(f.stage+' · '+parts.join(' / '))
+    }
+    if(f.levels.includes('investigate')){
+      const line=add(box,'p')
+      evidenceMark(line,'investigate')
+      line.append(f.stage+' · '+(f.signal==='review'?t('Did the site keep the rejection?','网站是否保留了拒绝选择？'):
+        t('What triggered this event despite the recorded settings?','在该偏好设置下，什么触发了事件请求？')))
+    }
+    if(f.levels.includes('gap')){
+      const missing=[]
+      if(['unknown','unavailable'].includes(f.signal))missing.push(t('saved choice','选择是否保存'))
+      if(f.open.length)missing.push(t('event receipt','事件是否送达'))
+      if(f.fresh.length||f.existing.length)missing.push(t('Cookie purpose','Cookie 实际用途'))
+      const line=add(box,'p')
+      evidenceMark(line,'gap')
+      line.append(f.stage+' · '+missing.join(' / '))
+    }
   }
   add(box,'strong',t('Policy cross-check','政策核对'))
   if(!notice){
-    add(box,'p',t('No matching notice linked. Run a website audit for this exact URL in this tab, then repeat rejection within 30 minutes.','未关联到政策。请在本标签页对相同网址完成网站审计，取得正文后在 30 分钟内重新核查拒绝选择。'))
+    add(box,'p',evidenceLabel('gap')+' · '+t('No matching notice linked. Run a website audit for this exact URL in this tab, then repeat rejection within 30 minutes.','未关联到政策。请在本标签页对相同网址完成网站审计，取得正文后在 30 分钟内重新核查拒绝选择。'))
     return refs
   }
   add(box,'p',t('Main page only · compare the original clauses and exceptions. Same-stage observations do not establish cause.','仅关联主页面。请对照原文及例外条件，同一阶段出现的现象不能证明因果关系。'))
   if(notice.sha256)add(box,'small',notice.started_utc+' · SHA-256 '+notice.sha256.slice(0,12)+'…')
-  if(notice.coverage!=='extracted')add(box,'p',t('Limited policy text. Request the full version.','正文覆盖有限，请索取完整版本。'))
+  if(notice.coverage!=='extracted')add(box,'p',evidenceLabel('gap')+' · '+t('Limited policy text. Request the full version.','正文覆盖有限，请索取完整版本。'))
+  if(notice.manual_source!==false)add(box,'p',evidenceLabel('gap')+' · '+t('Confirm the policy source applies to this visit.','请核实政策来源是否适用于本次访问。'))
   if(!notice.links.length)add(box,'p',t('No eligible main-page evidence to link.','没有可供关联的主页面证据。'))
   for(const link of notice.links){
     const lines=link.lines.map(c=>{
@@ -449,7 +515,14 @@ function showBrief(box,follow){
         (limit?t(' · check context',' · 核对上下文'):c.wording==='denial'?t(' · check negative wording',' · 核对否定表述'):'')+
         (c.exception_line?t(' · exception line ',' · 例外见第 ')+c.exception_line+t('',' 行'):'')
     })
-    add(box,'p',link.provider+' · '+link.evidence.join(', ')+' · '+(lines.join(' / ')||
+    const clear=notice.manual_source===false&&notice.coverage==='extracted'&&link.lines.length&&
+      link.lines.every(c=>c.scope==='named'&&!c.partial&&!c.exception_line)
+    const attempted=findings.some(f=>f.open.some(id=>link.evidence.includes(id)))
+    const level=clear&&attempted&&link.lines.every(c=>c.wording==='denial')?'investigate':
+      clear&&link.lines.every(c=>c.wording==='mention')?'fact':'gap'
+    const citation=add(box,'p')
+    evidenceMark(citation,level)
+    citation.append(link.provider+' · '+link.evidence.join(', ')+' · '+(lines.join(' / ')||
       t('No wording matched. Check alternative names before drawing conclusions.','未匹配到相关表述，请核对别名，不能据此认定未披露。')))
   }
   return refs
@@ -3322,7 +3395,7 @@ function reportPlan(d,locationOf){
       ...(row.cookies||[]).map(i=>'C'+(i+1)),
       ...row.citations.flatMap(c=>[c,c.exception].filter(Boolean).map(q=>'L'+q.line))
     ]:excerpt?[excerpt.line,excerpt.exception_line].filter(Boolean).map(n=>'L'+n):[]
-    tasks.push({key,rank,title,reason,action,ref,quotes,topic,evidenceIds})
+    tasks.push({key,rank,title,reason,action,ref,quotes,topic,evidenceIds,assessment:gradeTask(d,row,excerpt)})
   }
   if(!p.text||p.truncated||p.empty_pages?.length){
     const gap=!p.text?t('No policy text available','未取得政策正文'):
@@ -3383,7 +3456,7 @@ function sitePlan(d,locationOf){
     const local=reportPlan(page,locationOf)
     if(item.consistency?.wording==='different'){
       different++
-      local.push({key:'wording',rank:2,title:t('Notice text differs','政策正文有差异'),
+      local.push({key:'wording',rank:2,assessment:{level:'investigate',reason:t('Check whether the same notice should apply to both pages.','请核实两个页面是否应适用同一政策。')},title:t('Notice text differs','政策正文有差异'),
         reason:t('Compare with the main page','请对照主页面'),ref:'',
         quotes:item.consistency.samples.map((q,n)=>(n?item.path:pages[0].path)+' · '+q),
         action:t('Check locale, effective date and scope before reconciling the notices.','先核对语言、生效时间和适用范围，再决定是否统一政策。')})
@@ -4035,12 +4108,16 @@ function decisionCard(d,site,anchor,ranks,openTask){
           x.key.endsWith('wording')?t('Different pages may apply different terms.','不同页面可能适用不同条款。'):
           t('The wording alone cannot confirm what happens in practice. ','仅凭政策表述，无法确认实际执行情况。')+x.action
       const policyFact=x.key.endsWith('wording')?t('This page and the main page show different policy text.','本页与主页面的政策文字不同。'):x.reason
-      const [fact,reason]=row?findingSummary(row):[policyFact,impact]
+      const fact=row?findingSummary(row)[0]:policyFact
       const facts=add(explanation,'dl',null,'findingSummary')
       add(facts,'dt',t('What we found','发现了什么'))
-      add(facts,'dd',fact)
+      const observation=add(facts,'dd')
+      if(row)evidenceMark(observation,'fact')
+      observation.append(fact)
       add(facts,'dt',t('Why check','为什么要核实'))
-      add(facts,'dd',reason)
+      const reading=add(facts,'dd')
+      if(x.assessment)evidenceMark(reading,x.assessment.level)
+      reading.append(x.assessment?.reason||impact)
       for(const [index,group] of checks.entries()){
         const section=index?add(explanation,'details',null,'findingDetails'):explanation
         if(index)add(section,'summary',t('Also check · ','还需核实 · ')+group.title)
@@ -4193,7 +4270,7 @@ function clientReport(d,locationOf,actions,anchor){
         let heading=x.title+' · '+x.reason
         if(promptRow?.status==='服务未识别') heading=plainTaskTitle(d,x)+' · '+t('Identify the operator','确认地址由谁运营')
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
-        add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading))
+        add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading)+(print&&x.assessment?' · '+evidenceLabel(x.assessment.level):''))
         if(print){
           const [first]=taskChecks(groups,i)
           const owner=first?.owner||t('Policy owner','政策负责人')
@@ -4217,6 +4294,11 @@ function clientReport(d,locationOf,actions,anchor){
     tasks.forEach((x,i)=>{
       const item=add(root,'div',null,'caseItem')
       add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      if(x.assessment){
+        const reading=add(item,'p')
+        evidenceMark(reading,x.assessment.level)
+        reading.append(x.assessment.reason)
+      }
       if(root.classList.contains('appendix')){
         const row=taskRow(d,x.key)
         const [owner,,proof]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),null,t('The applicable clause and the date it took effect.','适用条款及其生效日期。')]
@@ -4816,12 +4898,11 @@ function render() {
     const heading = add(box,'div',null,'caption')
     add(heading,'strong',label(item.topic))
     add(heading,'span',item.status==='所分析文本未匹配'?t('No matching clause found','未找到对应条款'):label(item.status),'badge')
-    if(item.match_confidence)add(box,'small',matchStrength(item),'basis')
-    showSummary(box,findingSummary(item))
+    showSummary(box,findingSummary(item),assessment(item,d))
     const toggle=add(box,'button',null,'toggle')
     linkTask(box,'row:'+box.dataset.row)
     const extra=add(box,'div',null,'extra')
-    const basis=evidenceBasis({...item,match_confidence:null})
+    const basis=evidenceBasis(item)
     if(basis)add(extra,'small',basis,'basis')
     add(extra,'p',guidance(item))
     add(extra,'p',t('Evidence to request · ','建议索取 · ')+reviewPrompt(item)[2])

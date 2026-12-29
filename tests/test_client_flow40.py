@@ -1292,6 +1292,7 @@ class ClientFlow(unittest.TestCase):
         pdf = PdfReader(saved.path())
         self.assertEqual(len(pdf.pages), 1)
         text = pdf.pages[0].extract_text()
+        self.assertIn("Insufficient evidence", text)
         self.assertIn("Example client", text)
         self.assertIn("Review team", text)
         self.assertNotIn("Follow-up checklist", text)
@@ -1719,6 +1720,81 @@ class ClientFlow(unittest.TestCase):
             self.assertIn("Limited match" if language=="en" else "匹配依据有限", evidence["task"]["ref"])
         self.assertFalse(self.errors)
 
+    def test_assessment_boundaries(self):
+        p = self.page
+        levels = p.evaluate("""() => {
+          const event={host:'stats.example.org',count:1,role:'events'}
+          const named={line:2,scope:'named',wording:'mention',denial:false}
+          const denial={...named,wording:'denial',denial:true}
+          const row={topic:'访问分析',provider:'Example',observed:event.host,requests:[0],
+            status:'有相关表述',coverage:'extracted',event_requests:[0],citations:[named]}
+          const grade=(change={},evt={},policy={})=>assessment({...row,...change},
+            {third_party_attempts:[{...event,...evt}],policy,cookies:[{name:'test'}]}).level
+          const conflict={citations:[denial]}
+          return [grade(), grade(conflict), grade(conflict,{blocked_by_guard:true}),
+            grade(conflict,{role:'init'}),grade(conflict,{role:'asset'}),grade(conflict,{host:'other'}),
+            grade({...conflict,match_type:'domain'}),grade({...conflict,coverage:'partial'}),
+            grade({citations:[{...denial,scope:'category'}]}),grade({citations:[]}),
+            grade({citations:[named,denial]}),grade({citations:[{...denial,exception:{line:3}}]}),
+            grade({citations:[{...named,wording:'conditional'}]}),grade({...conflict,topic:'数据保留'}),
+            grade(conflict,{}, {selection:'manual'}),grade({...conflict,event_requests:[7]}),
+            grade({cookies:[0],topic:'Cookie',citations:[named]})]
+        }""")
+        self.assertEqual(levels, ['fact', 'investigate'] + ['gap'] * 15)
+        from tests.test_evidence50 import result
+        from auditor.services import VERSION
+        event = dict(host='www.google-analytics.com', type='fetch', count=1, role='events')
+        cases = [
+            ('We use Google Analytics.', event, 'fact'),
+            ('We never use Google Analytics.', event, 'investigate'),
+            ('We never use Google Analytics.', dict(event, blocked_by_guard=True), 'gap'),
+            ('We never use analytics.', event, 'gap'),
+            ('We never use Google Analytics. However, exceptions apply.', event, 'gap'),
+            ('We use Google Analytics only with consent.', event, 'gap'),
+            ('We never use Google Analytics.', dict(event, role='init'), 'gap'),
+            ('We never use Google Analytics.', dict(event, role='asset', type='script'), 'gap'),
+        ]
+        for text, request, expected in cases:
+            with self.subTest(text=text, request=request):
+                report = result(text, [request], VERSION)
+                grades = p.evaluate("""d=>{
+                  const row=d.comparison.rows[0]
+                  const task=reportPlan(d,n=>'L'+n).find(t=>t.key==='row:0')
+                  return [assessment(row,d).level,task.assessment.level]
+                }""", report)
+                self.assertEqual(grades, [expected, expected])
+        groups = p.evaluate("""() => {
+          const r=consentExample().reject
+          r.revisit={error:'unavailable'}
+          return Object.fromEntries(followEvidence(r).brief.findings.map(f=>[f.stage,f.levels]))
+        }""")
+        self.assertEqual(groups['R'], ['fact'])
+        self.assertEqual(groups['D'], ['fact','investigate','gap'])
+        self.assertEqual(groups['P'], ['fact','investigate'])
+        self.assertEqual(groups['V'], ['gap'])
+        grades = p.evaluate("""() => {
+          const r=consentExample().reject
+          const link=r.notice_review.links[0]
+          function label(wording,id){
+            link.evidence=[id]
+            link.lines[0].wording=wording
+            const box=document.createElement('div')
+            showBrief(box,followEvidence(r))
+            return [...box.querySelectorAll('p')].find(x=>x.textContent.includes('Example Analytics'))
+              .querySelector('.evidenceMark').textContent
+          }
+          const labels=[label('denial','D1'),label('denial','R1'),label('conditional','D1'),label('mention','D1')]
+          r.notice_review.manual_source=true
+          labels.push(label('denial','D1'))
+          delete r.notice_review.manual_source
+          labels.push(label('denial','D1'))
+          return labels
+        }""")
+        self.assertEqual([x.split(' ·')[0] for x in grades],
+                         ['Worth investigating','Insufficient evidence','Insufficient evidence','Observed fact',
+                          'Insufficient evidence','Insufficient evidence'])
+        self.assertFalse(self.errors)
+
     def test_rejection_evidence_windows(self):
         page = self.page
         def cmp_text():
@@ -1747,6 +1823,8 @@ class ClientFlow(unittest.TestCase):
         }""")
         page.click("#sampleChoice")
         paper = page.locator(".consentPaper")
+        for label in ("Observed fact", "Worth investigating", "Insufficient evidence"):
+            self.assertIn(label, paper.inner_text())
         self.assertIn("What to check first", paper.inner_text())
         self.assertIn("line 8 named", paper.inner_text())
         self.assertIn("First observed DK1", paper.inner_text())
@@ -1817,6 +1895,8 @@ class ClientFlow(unittest.TestCase):
         page.click("#lang button[aria-pressed=false]")
         self.assertIn("Didomi · 用途已开启 1/3", cmp_text())
         self.assertIn("平台或可核查范围有变化", cmp_text())
+        for label in ("已确认事实", "值得调查", "证据不足"):
+            self.assertIn(label, paper.inner_text())
         self.assertIn("优先核查", paper.inner_text())
         self.assertIn("第 8 行 点名服务", paper.inner_text())
         self.assertIn("手动拒绝后", paper.inner_text())

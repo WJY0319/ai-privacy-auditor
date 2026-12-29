@@ -56,6 +56,12 @@ class PolicyLinks(unittest.IsolatedAsyncioTestCase):
         rejection.correlate(self.report, self.url, self.token)
         self.assertEqual(self.report['notice_review']['links'], [])
 
+    async def test_manual_notice_keeps_scope_warning(self):
+        self.audit['policy'].update(selection='manual', truncated=False)
+        rejection.remember(self.token, self.url, self.audit)
+        rejection.correlate(self.report, self.url, self.token)
+        self.assertTrue(self.report['notice_review']['manual_source'])
+
     async def test_no_demo_or_missing_text(self):
         for update in [dict(demo=True), dict(mode='notice'), dict(policy={})]:
             rejection.remember(self.token, self.url, {**self.audit, **update})

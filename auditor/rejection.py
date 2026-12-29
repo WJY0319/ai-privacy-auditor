@@ -24,7 +24,7 @@ def remember(token, url, report):
         _notices.pop(next(iter(_notices)))
     deadline = time.monotonic() + TTL
     asyncio.get_running_loop().call_later(TTL, expire, token, deadline)
-    policy = {k: report["policy"][k] for k in ("text", "truncated", "status") if k in report["policy"]}
+    policy = {k: report["policy"][k] for k in ("text", "truncated", "status", "selection") if k in report["policy"]}
     _notices[token] = (deadline, hashlib.sha256(url.encode()).digest(),
                        report["final_host"], report["started_utc"], policy)
 
@@ -73,4 +73,5 @@ def correlate(report, url, token):
                               exception_line=c.get("exception", {}).get("line")))
         links.append(dict(provider=row.get("provider") or row["topic"], evidence=refs, lines=lines))
     report["notice_review"] = dict(started_utc=started, coverage=result["coverage"], links=links,
+                                   manual_source=policy.get("selection") == "manual",
                                    sha256=hashlib.sha256(policy["text"].encode()).hexdigest())

@@ -525,6 +525,26 @@ Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，
 
 [Regression fixtures and public page checks / 回归用例及公开页面验证](../benchmarks/compatibility.md)
 
+### Reading evidence labels / 如何阅读证据分级
+
+Read each label with the sentence next to it. A single review can contain all three. P1–P3 sets the order of work. It does not measure certainty, severity or legal liability.
+
+每个标签只说明旁边那句话的依据。同一事项可以同时有事实、疑点和待补证据。P1–P3 表示核查顺序，不能据此判断可信度、严重程度或法律责任。
+
+| Label / 标签 | Example after rejection / 拒绝后的示例 | What to do / 如何处理 |
+| --- | --- | --- |
+| Observed fact / 已确认事实 | The browser attempted an event request while the site reported optional settings off. / 网站返回的可选设置均关闭，同一观测阶段内记录到事件请求尝试。 | Keep the stage and request ID. / 留存阶段与请求编号。 |
+| Worth investigating / 值得调查 | The trigger may have run despite the recorded preference. / 触发规则可能没有遵循已记录的偏好。 | Ask the web team for the trigger and consent timing. / 请网站团队核对触发规则与偏好生效时间。 |
+| Insufficient evidence / 证据不足 | Receipt, fields received and use remain unknown. / 是否送达、接收字段及用途仍未知。 | Compare redacted receipt logs for the same time window. / 核对同一时段的脱敏接收日志。 |
+
+In website comparisons, a direct negative statement naming a service and a corresponding event attempt can warrant investigation. A script load, setup request, domain clue, audit block, generic wording, partial notice or unresolved exception alone cannot establish that conflict. A Cookie snapshot establishes presence only. Check the time of writing and scope of any explicit denial. A policy statement alone cannot establish what the server did.
+
+网站对照中，如果政策点名否认使用某项服务，同时记录到对应事件请求尝试，可列为值得调查。仅凭脚本加载、配置请求、域名线索、审计拦截、同类表述、不完整正文或尚未核清的例外，无法确认冲突。Cookie 快照只能证明采集时存在该记录，需核对写入时间和否定条款的范围。政策原文也无法证明服务器实际执行了何种操作。
+
+The interface and client PDF derive these labels locally from the evidence. The technical match indicator describes how a passage relates to a request. The original website JSON stays unchanged. Rejection comparison exports include stage labels in `followup.brief.findings[].levels`. No model or network service is needed for grading.
+
+界面及客户 PDF 在本地根据证据生成标签。技术详情中的匹配强度说明原文与请求的对应程度。原网站审计 JSON 保持不变，拒绝对比导出的 `followup.brief.findings[].levels` 包含阶段标签。分级无需调用模型或网络服务。
+
 ### Automatic preference checks / 自动核对偏好
 
 After a manual choice, the app reads available settings from the top page at reload, the delayed check, the optional page and the return visit. The first second after confirmation records requests only. No extra setup, API account or automatic click is involved.
