@@ -340,9 +340,20 @@ function purposeLabel(kind){
   return ({security:t('Security / potentially essential','安全 / 可能必要'),preferences:t('Consent preferences','同意偏好'),
     analytics:t('Analytics','统计分析'),marketing:t('Marketing','营销')})[kind] || t('Unclassified','未分类')
 }
+function cmpDetails(rows){
+  const reason={pending:t('choice unconfirmed','选择未确认'),incomplete:t('incomplete response','响应不完整'),timeout:t('response timed out','响应超时')}
+  const units={Cookiebot:t('switches','开关'),OneTrust:t('groups','类别'),Didomi:t('purposes','用途'),Usercentrics:t('services','服务')}
+  return rows.map(r=>r.provider+' · '+(reason[r.reason]||t(
+    r.enabled+'/'+r.total+' '+units[r.provider]+' on',units[r.provider]+'已开启 '+r.enabled+'/'+r.total))).join(' · ')
+}
 function choiceSignal(run){
+  const rows=run.after.cmp_signals
+  if(rows?.length){
+    const label={consistent:t('Matches your choice','与手动选择一致'),review:t('Recheck site settings','请核对网站设置'),unknown:t('Choice unconfirmed','选择未确认')}
+    return label[run.choice_signal]+' · '+cmpDetails(rows)
+  }
   const flags=run.after.cookiebot
-  if(!flags)return t('No readable Cookiebot response. Choice persistence unknown.','未读取到 Cookiebot 响应，无法确认选择是否保留。')
+  if(!flags)return t('No readable preference response. Choice persistence unknown.','未读取到网站偏好设置，无法确认选择是否保留。')
   const names={preferences:t('Preferences','偏好'),statistics:t('Statistics','统计'),marketing:t('Marketing','营销')}
   const state=run.choice_signal==='consistent'?t('matches manual label','与手动标签一致'):t('check manual label','请核对手动标签')
   return 'Cookiebot · '+state+' · '+Object.entries(flags).map(([k,v])=>names[k]+' '+(v?t('on','开'):t('off','关'))).join(' / ')
@@ -377,13 +388,14 @@ function followEvidence(run){
     if(!s)continue
     const attempts=(s.attempts||[]).map((r,i)=>({...r,id:id+(i+1)}))
     const events=attempts.filter(r=>r.role==='events')
-    stages.push({id,utc:s.utc,flags:s.cookiebot,title:title+(s.path?' '+s.path:''),signal:s.error?'unavailable':s.signal,
+    stages.push({id,utc:s.utc,flags:s.cookiebot,cmp_signals:s.cmp_signals,title:title+(s.path?' '+s.path:''),signal:s.error?'unavailable':s.signal,
       attempts,events:events.reduce((n,r)=>n+r.count,0),
       blocked:events.filter(r=>r.blocked_by_guard).reduce((n,r)=>n+r.count,0),
       cookies:(s.cookies||[]).map((c,i)=>({...c,id:id+'K'+(i+1)}))})
   }
   const actions={
-    changed:t('Settings changed. Check consent storage and page-specific defaults.','偏好信号发生变化。检查偏好保存方式和各页面默认设置。'),
+    scope:t('Platform or coverage changed. Compare the available settings on both pages.','平台或可核查范围有变化，请对照两个阶段的设置。'),
+    changed:t('More items appear enabled. Check saved choices and page defaults.','观察到开启项增加，请核对保存的选择和页面默认设置。'),
     conflict:t('Check the selected switches against the site response.','网站信号与拒绝选择不一致，请核对偏好开关。'),
     unknown:t('No complete preference signal. Verify in the site settings.','未读到完整偏好信号，请在网站设置中核实。'),
     receipt:t('Match event attempts to tag triggers and redacted receipt logs. Delivery is unknown.','核对事件触发条件和脱敏接收日志，是否送达未知。'),
@@ -407,11 +419,16 @@ function showFollow(box,follow){
     add(line,'th',s.id+' · '+s.title).scope='row'
     const toggles={statistics:t('Statistics','统计'),marketing:t('Marketing','营销'),preferences:t('Preferences','偏好')}
     const active=Object.keys(toggles).filter(k=>s.flags?.[k]).map(k=>toggles[k])
-    add(line,'td',active.length?active.join(' / ')+t(' on','已开启'):signals[s.signal]||'—')
+    const status=active.length?active.join(' / ')+t(' on','已开启'):signals[s.signal]||'—'
+    const cell=add(line,'td',s.cmp_signals?.length?signals[s.signal]:status)
+    if(s.cmp_signals?.length){
+      add(cell,'div',cmpDetails(s.cmp_signals))
+      if(active.length)add(cell,'small',status)
+    }
     for(const n of [s.events,s.blocked])add(line,'td',s.signal==='unavailable'?'—':String(n))
   }
   if(!follow.stages.some(s=>s.id==='P'))add(box,'small',t('No second page selected. Cross-page persistence was not tested.','未选第二页，本次未验证跨页偏好。'))
-  add(box,'p',t('Cookiebot signals only. A new tab shares this session’s cookies. Browser restart and later visits were not tested.','偏好信号仅来自 Cookiebot。回访使用共享本次 Cookie 的新标签页，未验证重启浏览器或隔日访问。'))
+  add(box,'p',t('Site settings alone cannot confirm tracking stopped. A new tab shares this session’s cookies. Browser restart and later visits were not tested.','网站设置无法单独证明追踪已停止。回访使用共享本次 Cookie 的新标签页，未验证重启浏览器或隔日访问。'))
   add(box,'h3',t('Technical review checklist','技术复核清单'))
   if(!follow.checks.length)add(box,'p',t('No additional checks flagged in the observed windows.','本次窗口未触发额外核查项，仍需确认覆盖范围。'))
   for(const c of follow.checks)add(box,'p',c.evidence.join(' / ')+' · '+c.action)
@@ -475,7 +492,7 @@ function consentSummary(runs){
   if(Object.values(runs).some(r=>Object.values(r.blocked_methods).some(n=>n>0)))
     check('blocked',t('Verify that the site saved each choice. Inspect blocked methods before interpreting differences.','先核实网站是否保存了选择。查看各轮拦截的方法，再解释差异。'))
   if(Object.values(runs).some(r=>r.choice_signal==='review'))
-    check('preference_conflict',t('Cookiebot reports a different or partial selection. Reopen preferences and verify all three switches.','Cookiebot 返回了不同或部分选择。请重新打开偏好设置并核对三项开关。'))
+    check('preference_conflict',t('Site settings differ from your choice. Reopen preferences and check enabled items.','网站返回的设置与手动选择不同，请重新打开偏好设置核对开启项。'))
   const flagged=rows.filter(x=>x.counts[2] && ['analytics','marketing'].includes(x.hint))
   if(flagged.length)check('cookie_purpose',t('Names suggest analytics or marketing after rejection. Check the issuer and actual use before drawing conclusions.','拒绝后出现疑似统计或营销 Cookie。请核实设置方与实际用途，不能仅凭名称判断。'),flagged)
   const drift=rows.filter(x=>x.counts[0]!==x.counts[1])

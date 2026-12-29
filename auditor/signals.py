@@ -1,7 +1,7 @@
 """Local hints only. Do not read or export cookie values."""
-import asyncio
 import re
-from playwright.async_api import Error
+
+from .cmp import consistency, read_preferences
 
 NAMES = {
     "security": r"__cf_bm|cf_clearance|__Host-csrf|csrftoken|XSRF-TOKEN",
@@ -19,23 +19,4 @@ def purpose(name, *, legacy=False):
 
 
 async def preference(page):
-    # Read only a bounded set of booleans from the top document.
-    try:
-        flags = await asyncio.wait_for(page.evaluate("""() => {
-          const cmp = window.Cookiebot
-          if (cmp?.hasResponse !== true) return null
-          const c = cmp.consent
-          const flags = [c?.preferences, c?.statistics, c?.marketing]
-          return flags.every(x=>typeof x==='boolean') ? flags : null
-        }"""), 1)
-    except (Error, TimeoutError):
-        return None
-    if not isinstance(flags, list) or len(flags) != 3 or not all(type(x) is bool for x in flags):
-        return None
-    return dict(zip(("preferences", "statistics", "marketing"), flags))
-
-
-def consistency(choice, flags):
-    if flags is None:
-        return "unknown"
-    return "consistent" if all(v == (choice == "accept") for v in flags.values()) else "review"
+    return (await read_preferences(page))["cookiebot"]

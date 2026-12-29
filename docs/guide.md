@@ -525,6 +525,27 @@ Cookie 用途按名称推测。拒绝后若仍有疑似统计或营销 Cookie，
 
 [Regression fixtures and public page checks / 回归用例及公开页面验证](../benchmarks/compatibility.md)
 
+### Automatic preference checks / 自动核对偏好
+
+After a manual choice, the app reads available settings from the top page at reload, the delayed check, the optional page and the return visit. The first second after confirmation records requests only. No extra setup, API account or automatic click is involved.
+
+手动选择后，工具会在重载、延迟检查、可选的第二页和回访时自动读取主页面上的设置。确认后首秒只记录请求。无需另行配置或注册账号，工具不会代替用户点击。
+
+| Platform / 平台 | Checked items / 核查项目 | Evidence required / 所需信号 |
+| --- | --- | --- |
+| [Cookiebot](https://www.cookiebot.com/en/developer/) | Preferences, statistics, marketing / 偏好、统计、营销 | Response and three switches / 已响应且三个开关完整 |
+| [OneTrust](https://developer.onetrust.com/onetrust/docs/javascript-api) | Groups excluding always-active groups / 排除始终开启的类别 | Valid banner closure and mapped active groups in a flat configuration / 有效关闭记录与可匹配的单层类别 |
+| [Didomi](https://developers.didomi.io/cmp/web-sdk/reference/api) | GDPR notice purposes requiring choices / GDPR 界面要求选择的用途 | Updated, non-partial status with all required IDs / 有更新日期且所有所需用途均有状态 |
+| [Usercentrics](https://usercentrics.com/docs/control-functionality) | Nonessential services / 非必要服务 | No outstanding choice and explicit service states, checked against [latest history](https://docs.usercentrics.com/cmp_browser_sdk/4.47.0/interfaces/ConsentHistory.html) when present / 无待选项，明确选择与可用的最新记录一致 |
+
+**Example** — OneTrust 1/4 means one of four checked groups is enabled. After rejection, reopen the settings and compare that group with the event evidence. A match requires complete, matching responses from every detected platform. Any known mismatch prompts review. Otherwise unavailable, partial or timed-out responses remain unknown. Compare counts within each platform only. The same count can cover different items. A closed banner alone cannot establish which button was clicked.
+
+**示例** — OneTrust 显示“类别已开启 1/4”，表示四个核查类别中有一个开启。若刚才选择了拒绝，请重新打开设置并对照事件记录。所有已识别平台均完整且一致时才显示匹配。任一明确不符就提示核对，其余缺失、部分响应或超时显示未知。不同平台的数字不能相加，同样的数量也可能代表不同项目。仅凭弹窗关闭无法确认用户点击了哪个按钮。
+
+These are local SDK summaries. They exclude raw consent strings, user IDs and choice histories. Embedded-only interfaces and custom configurations may be missed. This check cannot establish delivery, actual processing or legality. Validation uses simulated SDKs in a local browser.
+
+偏好核查仅保留本地摘要，不导出同意字符串、用户标识或选择历史。仅在内嵌页面提供的接口及自定义配置可能无法识别。偏好信号不能证明数据已送达、实际处理情况或是否合法。当前验证使用本地浏览器模拟平台接口。
+
 ## Rejection follow-up / 拒绝后持续观测
 
 Open **Advanced options → Compare Cookie choices**. Use the final authorized public URL. Optionally enter one other approved path such as `/about` on the same origin. Leave the field empty to skip the second page. Both addresses must be free of parameters and fragments for this option. Avoid private paths, identifiers and actions. The selected path is printed and exported. Never sign in.

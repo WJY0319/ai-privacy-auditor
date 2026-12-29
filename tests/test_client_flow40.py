@@ -1721,8 +1721,30 @@ class ClientFlow(unittest.TestCase):
 
     def test_rejection_evidence_windows(self):
         page = self.page
+        def cmp_text():
+            return page.evaluate("""() => {
+              const r=consentExample().reject
+              r.after.cmp_signals=[{provider:'OneTrust',enabled:0,total:2},
+                {provider:'Usercentrics',reason:'timeout'},{provider:'Didomi',enabled:1,total:3}]
+              r.after.signal=r.choice_signal='review'
+              r.technical_checks=[{phase:'after',code:'scope',evidence:['L','D']}]
+              const box=document.createElement('div')
+              showFollow(box,followEvidence(r))
+              return box.textContent+choiceSignal(r)
+            }""")
+        self.assertIn("OneTrust · 0/2 groups on", cmp_text())
+        self.assertIn("Usercentrics · response timed out", cmp_text())
         page.click("#advancedTitle")
         page.click("#consentTitle")
+        page.evaluate("""() => {
+          const original=consentExample
+          consentExample=()=>{
+            const runs=original()
+            runs.reject.revisit.cmp_signals=[{provider:'OneTrust',enabled:0,total:2}]
+            runs.reject.technical_checks.push({phase:'revisit',code:'scope',evidence:['P','V']})
+            return runs
+          }
+        }""")
         page.click("#sampleChoice")
         paper = page.locator(".consentPaper")
         self.assertIn("1 s after confirmation", paper.inner_text())
@@ -1768,9 +1790,12 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("metrics.example.net", text)
         self.assertIn("After manual rejection", text)
         self.assertIn("Technical review checklist", text)
+        self.assertIn("OneTrust", text)
         self.assertIn("D1", text)
         page.evaluate("window.dispatchEvent(new Event('afterprint'))")
         page.click("#lang button[aria-pressed=false]")
+        self.assertIn("Didomi · 用途已开启 1/3", cmp_text())
+        self.assertIn("平台或可核查范围有变化", cmp_text())
         self.assertIn("手动拒绝后", paper.inner_text())
         self.assertIn("审计已阻止 1 次", paper.inner_text())
         self.assertFalse(self.errors)

@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright, Error
 from .multipage import targets
 from .access import check_document
-from .signals import purpose, preference, consistency
+from .signals import purpose
+from .cmp import read_preferences, scope, stage_signal
 from .scan import browser_options, public, RequestWindow
 from .services import VERSION
 
@@ -40,7 +41,7 @@ async def measure(page, url, expected=None, *, window=None, confirmed=False, sta
     cookies = await page.context.cookies()
     return dict(host=host, utc=datetime.now(timezone.utc).isoformat(),
                 attempts=requests, total=sum(r["count"] for r in requests),
-                cookiebot=await preference(page),
+                **(await read_preferences(page)),
                 cookies=[dict(name=c["name"], domain=c["domain"], purpose_hint=purpose(c["name"]))
                          for c in cookies])
 
@@ -64,15 +65,22 @@ def review_stages(report):
             checks.append(dict(phase=phase, code=code, evidence=refs))
         if sample.get("error"):
             add("incomplete", [prefix])
+            previous = None
             continue
         if phase != "confirmed":
-            signal = consistency("reject", sample["cookiebot"])
+            signal = stage_signal("reject", sample)
+            if previous and scope(sample) != scope(report[previous[0]]):
+                add("scope", [previous[1], prefix])
+                previous = None
             sample["signal"] = signal
             if signal == "unknown":
                 add("unknown", [prefix])
             elif signal == "review":
-                add("changed" if previous else "conflict", [previous, prefix] if previous else [prefix])
-            previous = prefix if signal == "consistent" else None
+                if previous and report[previous[0]]["signal"] == "consistent":
+                    add("changed", [previous[1], prefix])
+                else:
+                    add("conflict", [prefix])
+            previous = (phase, prefix)
         for i, cookie in enumerate(sample.get("cookies", []), 1):
             key = (cookie["name"], cookie["domain"])
             if key not in seen and cookie["purpose_hint"] in ("analytics", "marketing"):
@@ -172,7 +180,7 @@ async def run(url, job):
                                   start_tail=start_tail if extended else None)
             report = dict(before=before, confirmed=confirmed, after=after, catalog=VERSION,
                           manual_choice=job["choice"], window_ms_after_dom=2000,
-                          choice_signal=consistency(job["choice"], after["cookiebot"]),
+                          choice_signal=stage_signal(job["choice"], after),
                           limits="Manual label, not verified. Click interval excluded. Attempts do not establish delivery. No legal conclusion.")
             if extended:
                 try:
@@ -185,7 +193,7 @@ async def run(url, job):
                                for c in await ctx.cookies()]
                     report["delayed"] = dict(utc=datetime.now(timezone.utc).isoformat(),
                                              window_ms=DELAY_MS, attempts=requests, cookies=cookies,
-                                             cookiebot=await preference(page))
+                                             **(await read_preferences(page)))
                 except (ValueError, Error, TimeoutError):
                     report["delayed"] = dict(error="unavailable")
                 finally:

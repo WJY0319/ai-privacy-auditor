@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Check manual Cookie choices against OneTrust, Didomi and Usercentrics alongside Cookiebot. See platform counts, incomplete responses and changes in coverage in the local report and technical checklist.
+
 - Follow manual rejection through delayed requests, an optional approved page and a same-session return visit. Export a [technical checklist](docs/guide.md#rejection-follow-up--拒绝后持续观测) before running acceptance.
 
 - Separate setup requests, event attempts and confirmed audit blocks. Review the first second after manual confirmation separately from reloads in [Cookie comparisons](benchmarks/validation54.md).
