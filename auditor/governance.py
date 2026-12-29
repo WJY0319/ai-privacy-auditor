@@ -133,7 +133,10 @@ def independent_work(db):
 def profiles(db):
     result = []
     today = date.today().isoformat()
-    for key, name, contact, notes in db.execute("SELECT * FROM clients ORDER BY name"):
+    # Let the workspace refresh when another local tab records or undoes delivery.
+    for key, name, contact, notes, confirmed in db.execute("""
+            SELECT c.id,c.name,c.contact,c.notes,d.confirmed FROM clients c
+            LEFT JOIN client_delivery d ON d.client=c.id ORDER BY c.name"""):
         archive = []
         work = {}
         for sid, task, owner, due, state, retest in db.execute("""
@@ -152,5 +155,5 @@ def profiles(db):
             task_topics(db, sid, work.get(sid))
             archive.append(dict(id=sid, project=project, name=title, url=url, started=started,
                                 tasks=work.get(sid, []), tracked=count, overdue=overdue, linked=verified))
-        result.append(dict(id=key, name=name, contact=contact, notes=notes, archive=archive))
+        result.append(dict(id=key, name=name, contact=contact, notes=notes, archive=archive, delivery_updated=confirmed))
     return result

@@ -2,6 +2,16 @@
 
 [Client PDF, metrics and encrypted recovery · 综合报告、指标与加密恢复](protection.md)
 
+## All clients / 多客户管理
+
+Open **Clients & projects** to see the local client list. Choose **Overdue tasks** for clients with late remediation, or **Priority** to include overdue follow-ups, work due today, failed checks, inactive grants, missing materials, evidence concerns and changed or unavailable delivery records. Each filter counts clients once. The groups can overlap. Search by name within a filter and open a row to check the details. Returning to the list keeps your search and filter during this session.
+
+**Awaiting confirmation** means the client has records for a report without a manual delivery confirmation. Review before sharing. **Changed since delivery** means the records differ from the last confirmation. Check the new version before deciding whether to share it again. No email is sent and no website is visited by opening this list.
+
+点击「客户与项目」查看本机客户列表。「整改逾期」只统计有逾期整改的客户。「优先处理」还包括逾期跟进、今天到期、检查失败、授权异常、材料待补、证据待核实，以及交付后记录变化或状态未知。每组按客户去重，同一客户可出现在多个组。可在组内搜索客户名称，点击整行打开详情。返回列表时会保留本次搜索和筛选。
+
+「交付待确认」表示已有可汇总的资料，尚未人工登记交付，分享前仍需复核。「交付后有变化」表示最新记录与上次确认时不同，请核对后决定是否需要再次交付。打开列表不会发送邮件或访问客户网站。
+
 ## Guided review
 
 Choose **Client workspace** on first use or **Clients & projects** in the sidebar. The highlighted step goes to one outstanding action for the selected client. Overdue saved tasks take priority. The next available action may open an eligible site, an authorization form, a saved task or the archive. You can always choose another site directly. Adding a client site opens its paused authorization form. Saving an active approval focuses **Check now & save**. Only pressing the check button starts the manual visit. On success, **Latest report** receives focus.

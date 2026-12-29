@@ -1413,7 +1413,7 @@ function dashboard(){
   const sites=el("projects").open?projectData.sites.filter(inClient):projectData.sites
   const panel=el('overview')
   panel.replaceChildren()
-  panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open || !!activeClient&&el('projects').open
+  panel.hidden=!sites.length || !!(current&&!editing) && !el('projects').open || !!projectData.clients?.length&&el('projects').open
   const options=[['all',t('All projects','全部项目')],['scheduled',t('Scheduled','定期检查')],['changed',t('Latest changes','最近有变化')],['attention',t('Needs attention','待核查项目')]]
   const select=el('projectFilter')
   select.replaceChildren()
@@ -1474,7 +1474,11 @@ window.addEventListener('resize',()=>{
 })
 el('projectSearch').oninput=filterSites
 el('projectFilter').onchange=e=>{dashboardFilter=e.target.value;dashboard();filterSites()}
-el('dashboardNav').onclick=()=>openProjects()
+function openClientList(){
+  if(activeClient&&!batchActive&&!projectLoading&&!homeTarget)selectClient('')
+  openProjects()
+}
+el('dashboardNav').onclick=openClientList
 el('historyNav').onclick=()=>{
   el('projects').open=false
   el('archive').open=true
@@ -1962,6 +1966,128 @@ function clientPath(desk,sites,archive){
   }
 }
 
+// The queue orders follow-up work, not legal risk. Count each client once per filter.
+let clientFilter='all', clientQuery='', clientLimit=8
+function clientWork(client,sites,reminders,status){
+  const tasks=client.archive.flatMap(a=>a.tasks)
+  const late=tasks.filter(x=>x.overdue).length
+  const replies=reminders.filter(x=>x.overdue).length
+  const today=[...tasks,...reminders].filter(x=>x.today).length
+  const failed=sites.filter(s=>s.status==='failed').length
+  const grants=sites.filter(s=>!allowed(s)).length
+  const evidence=sites.filter(s=>s.status!=='failed'&&s.visits.length&&(s.gap||s.alerts)).length
+  const missing=reminders.reduce((n,x)=>n+(x.missing||0),0)
+  const reasons=[
+    late&&t(late+(late===1?' overdue task':' overdue tasks'),late+' 项整改逾期'),
+    replies&&t(replies+(replies===1?' overdue follow-up':' overdue follow-ups'),replies+' 项跟进逾期'),
+    today&&t(today+' due today',today+' 项今天到期'),
+    failed&&t(failed+(failed===1?' failed check':' failed checks'),failed+' 站检查失败'),
+    grants&&t(grants+(grants===1?' grant to check':' grants to check'),grants+' 站需核对授权'),
+    missing&&t(missing+(missing===1?' missing document':' missing documents'),missing+' 份材料待补'),
+    evidence&&t(evidence+(evidence===1?' site to verify':' sites to verify'),evidence+' 站需核实证据'),
+    status==='changed'&&t('Review updated records','复核交付后的变化'),
+    status==='unknown'&&t('Check delivery status','核对交付记录')
+  ]
+  const priority=reasons.findIndex(Boolean)
+  const pending=status==='pending'
+  const next=tasks.length?t(tasks.length+(tasks.length===1?' open task':' open tasks'),tasks.length+' 项整改未完成'):
+    reminders.length?t('Follow up with client','跟进客户回复'):
+    sites.some(s=>!s.visits.length)?t('First review pending','等待首次审计'):
+    pending?t('Review before sharing','交付前复核报告'):
+    !sites.length?t('No current sites','暂无在管网站'):t('No priority items','暂无优先事项')
+  return {client,status,late,pending,priority:priority>=0,sites:sites.length,
+    rank:priority>=0?priority:pending?10:tasks.length||reminders.length?11:12,
+    reason:reasons.filter(Boolean).slice(0,2).join(' · ')||next}
+}
+
+function showClient(id){
+  if(batchActive||projectLoading)return
+  guidedReview.leave()
+  selectClient(id)
+  projectView()
+  el('projectTitle').focus({preventScroll:true})
+  window.scrollTo(0,0)
+}
+
+async function clientBoard(desk,clients){
+  const board=add(desk,'section',null,'clientBoard')
+  board.setAttribute('aria-label',t('Client priorities','客户处理顺序'))
+  const notice=add(board,'small',t('Checking local records…','正在核对本地记录…'))
+  notice.setAttribute('role','status')
+  const data=projectData
+  let states={}
+  try{states=await projectAPI('/clients/delivery-status')}catch{}
+  if(!board.isConnected||data!==projectData)return
+  const grouped=new Map(clients.map(c=>[c.id,{sites:[],reminders:[]}]))
+  for(const site of data.sites)grouped.get(site.grant?.client)?.sites.push(site)
+  for(const reminder of data.reminders||[])grouped.get(reminder.client)?.reminders.push(reminder)
+  const entries=clients.map(c=>{
+    const group=grouped.get(c.id)
+    return clientWork(c,group.sites,group.reminders,states[c.id]||'unknown')
+  })
+  entries.sort((a,b)=>a.rank-b.rank||b.late-a.late||a.client.name.localeCompare(b.client.name,document.documentElement.lang))
+  const unknown=entries.some(r=>r.status==='unknown')
+  if(unknown){
+    notice.textContent=t('Some delivery records are unavailable. Counts may be incomplete.','部分交付记录暂时无法读取，统计可能不完整。')
+    add(board,'button',t('Retry','重新读取')).onclick=()=>projectsAction()
+  }else notice.remove()
+  const filters=add(board,'div',null,'clientFilters')
+  const buttons=[]
+  for(const [key,title] of [['all',t('All clients','全部客户')],['priority',t('Priority','优先处理')],
+      ['late',t('Overdue tasks','整改逾期')],['pending',t('Awaiting confirmation','交付待确认')],['changed',t('Changed since delivery','交付后有变化')]]){
+    const count=entries.filter(r=>matches(r,key)).length
+    const b=add(filters,'button')
+    b.dataset.filter=key
+    add(b,'span',title)
+    add(b,'strong',unknown&&['pending','changed'].includes(key)&&!count?'—':count)
+    b.onclick=()=>{clientFilter=key;draw()}
+    buttons.push(b)
+  }
+  function matches(row,key){return key==='all'||(key==='changed'?row.status==='changed':!!row[key])}
+  const tools=add(board,'div',null,'clientSearch')
+  const search=add(tools,'input')
+  search.type='search'
+  search.placeholder=t('Find a client','搜索客户名称')
+  search.setAttribute('aria-label',search.placeholder)
+  search.value=clientQuery
+  const total=add(tools,'small')
+  total.setAttribute('role','status')
+  const list=add(board,'div',null,'clientRows')
+  const labels={empty:t('No report data','暂无报告资料'),pending:t('Delivery unconfirmed','交付待确认'),
+    confirmed:t('Confirmed','已确认交付'),changed:t('Changed since delivery','交付后有变化'),unknown:t('Status unavailable','交付状态未知')}
+  function draw(reset=true){
+    if(reset)clientLimit=8
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.filter===clientFilter))
+    list.replaceChildren()
+    const visible=entries.filter(r=>matches(r,clientFilter)&&r.client.name.toLowerCase().includes(clientQuery.trim().toLowerCase()))
+    total.textContent=t(visible.length+(visible.length===1?' client':' clients')+' · Priority first',visible.length+' 家客户 · 优先事项在前')
+    for(const r of visible.slice(0,clientLimit)){
+      const button=add(list,'button',null,'clientLine')
+      button.disabled=batchActive
+      button.dataset.status=r.status
+      const name=add(button,'span')
+      add(name,'strong',r.client.name)
+      add(name,'small',t(r.sites+(r.sites===1?' site':' sites'),r.sites+' 个网站'))
+      add(button,'span',r.reason,r.late?'clientLate':'clientReason')
+      add(button,'span',labels[r.status],'clientBadge')
+      add(button,'b','→').setAttribute('aria-hidden','true')
+      button.onclick=()=>showClient(r.client.id)
+    }
+    if(!visible.length){
+      add(list,'p',unknown&&['pending','changed'].includes(clientFilter)?t('Retry to verify delivery records.','请重新读取，核实交付状态。'):t('No clients match these filters.','没有符合当前条件的客户。'))
+      add(list,'button',t('Show all clients','显示全部客户')).onclick=()=>{
+        search.value=clientQuery='';clientFilter='all';draw();search.focus()
+      }
+    }
+    if(visible.length>clientLimit){
+      const more=add(list,'button',t('Show more clients','显示更多客户'))
+      more.onclick=()=>{const start=clientLimit;clientLimit+=8;draw(false);list.children[start].focus()}
+    }
+  }
+  search.oninput=()=>{clientQuery=search.value;draw()}
+  draw(false)
+}
+
 function clientDesk(){
   const desk=el('clientDesk'), clients=projectData.clients||[]
   desk.replaceChildren()
@@ -1970,7 +2096,7 @@ function clientDesk(){
   const select=add(row,'select')
   select.id='clientSelect'
   select.setAttribute('aria-label',t('Client','客户'))
-  select.add(new Option(t('All projects','全部项目'),''))
+  select.add(new Option(clients.length?t('All clients','全部客户'):t('All projects','全部项目'),''))
   for(const c of clients)select.add(new Option(c.name,c.id))
   select.value=activeClient
   select.disabled=batchActive
@@ -1980,6 +2106,9 @@ function clientDesk(){
     el('projectTitle').textContent=client.name
     el('projectHelp').textContent=t('Findings exclude failed checks. Tasks include archived projects.','网站统计不含失败检查的旧发现，整改任务包含历史归档。')
     row.firstElementChild.textContent=t('Client overview','客户概览')
+    const back=add(row,'button',t('← All clients','← 全部客户'),'clientListBack')
+    back.disabled=batchActive
+    back.onclick=()=>showClient('')
   }
   for(const c of client?[null,client]:[null]){
     const form=deskForm(desk,c?t('Edit profile','编辑档案'):t('New client','新建客户'))
@@ -2002,6 +2131,10 @@ function clientDesk(){
     }
   }
   if(!client){
+    if(clients.length){
+      el('projectHelp').textContent=t('Counts are clients and may overlap. Delivery requires manual confirmation.','按客户数统计，同一客户可出现在多组。交付状态由人工确认。')
+      clientBoard(desk,clients)
+    }
     add(desk,'small',t('Select a client before adding a site to require authorization. New projects here are independent.','请先选择客户，再添加需授权的网站。当前视图新增的项目为独立项目。'))
     return
   }
@@ -2596,7 +2729,7 @@ function onboarding(hidden){
 }
 el('helpStart').onclick=()=>guidedReview.start()
 el('tryHistory').onclick=()=>el('historyNav').click()
-el('tryProject').onclick=()=>openProjects()
+el('tryProject').onclick=openClientList
 function showAddressExtras(){
   const extras=el('addressExtras')
   extras.hidden=pdfMode||!/[?#]/.test(el('url').value)||!el('addressIssue').hidden

@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Search and filter clients by urgent work, overdue remediation, unconfirmed delivery and changes since confirmation. Return from client details without losing the current filter.
+
 - Bring client coverage, priority items, evidence, remediation and PDF delivery together. Record delivery manually on this device and flag changes to previously confirmed report records.
 
 - Prioritize overdue and due-today work across client follow-ups and remediation. Filter by client and deadline, see local next-step suggestions, and retry a failed workspace load without starting a visit.

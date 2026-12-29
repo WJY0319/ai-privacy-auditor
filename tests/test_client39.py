@@ -150,3 +150,18 @@ class ClientReport(unittest.TestCase):
         self.assertEqual(self.c.put(path+"/followups/cookies", json=update).status_code, 422)
         other = self.c.post("/projects/clients", json=dict(name="Another client")).json()["id"]
         self.assertEqual(self.c.get("/projects/clients/"+other+"/report").json()["topics"], [])
+
+    def test_directory_delivery_states_without_report_contents(self):
+        path = "/projects/clients/delivery-status"
+        client = self.report.split("/")[-2]
+        other = self.c.post("/projects/clients", json=dict(name="Another client")).json()["id"]
+        self.assertEqual(self.c.get(path).json(), {client:"empty", other:"empty"})
+        self.visit("2026-01-01", "有相关表述")
+        self.assertEqual(self.c.get(path).json(), {client:"pending", other:"empty"})
+        state = self.c.get(self.report).json()["delivery"]
+        self.c.put(self.report.replace("/report", "/delivery"),
+                   json=dict(version=state["version"], confirmed=None, delivered=True))
+        self.assertEqual(self.c.get(path).json(), {client:"confirmed", other:"empty"})
+        self.visit("2026-02-01", "潜在差异，需核实")
+        self.assertEqual(self.c.get(path).json(), {client:"changed", other:"empty"})
+        self.assertEqual(self.scan.await_count, 2)

@@ -397,3 +397,31 @@ def update_delivery(client: str, change: DeliveryUpdate):
         else:
             db.execute("DELETE FROM client_delivery WHERE client=?", (client,))
         return delivery_state(db, client, data)
+
+
+@router.get("/clients/delivery-status")
+def client_delivery_status():
+    """Return only client IDs and workflow labels, never the underlying evidence."""
+    from .portfolio import portfolio
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN")
+        # Match portfolio(): current site points plus archived tasks or follow-ups.
+        available = {row[0] for row in db.execute("""
+            SELECT DISTINCT e.client FROM evidence_scope e
+            WHERE EXISTS (SELECT 1 FROM grants g WHERE g.project=e.project AND g.client=e.client)
+               OR EXISTS (SELECT 1 FROM remediation r WHERE r.baseline=e.snapshot)
+               OR EXISTS (SELECT 1 FROM correspondence c WHERE c.snapshot=e.snapshot)""")}
+        result = {}
+        for client, confirmed in db.execute("""SELECT c.id,d.confirmed FROM clients c
+                LEFT JOIN client_delivery d ON d.client=c.id"""):
+            if confirmed is None:
+                result[client] = "pending" if client in available else "empty"
+                continue
+            try:
+                state = delivery_state(db, client, portfolio(db, client))
+            except (HTTPException, KeyError, ValueError, TypeError, IndexError):
+                result[client] = "unknown"
+                continue
+            result[client] = "confirmed" if state["current"] else "changed"
+        return result

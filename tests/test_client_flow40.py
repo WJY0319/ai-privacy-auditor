@@ -1514,3 +1514,63 @@ class ClientFlow(unittest.TestCase):
         p.click("#overviewFixture summary")
         self.assertIn("First review pending", rows.last.inner_text())
         self.assertFalse(self.errors)
+
+    def test_client_directory_priority_and_return(self):
+        p = self.page
+        p.wait_for_load_state("networkidle")
+        def account(i, name, tasks):
+            return dict(id=str(i), name=name, notes="Private notes", contact="Private contact",
+                        archive=[dict(id="v"+str(i), name=name, started="2026-01-01", url="https://example.org/",
+                                      tracked=len(tasks), linked=0, overdue=len(tasks), tasks=tasks)] if tasks else [])
+        clients = [account(0, "North", [{"overdue":True,"due":"2000-01-01"}]*3),
+                   account(1, "West", [{"overdue":True,"due":"2001-01-01"}])]
+        clients.extend(account(i, "Practice "+str(i), []) for i in range(2,12))
+        p.route("**/projects", lambda r: r.fulfill(json=dict(clients=clients, sites=[], choices=[], reminders=[])))
+        states = {c["id"]:"empty" for c in clients}
+        states.update({"0":"pending","1":"confirmed","2":"changed"})
+        p.route("**/projects/clients/delivery-status", lambda r: r.fulfill(json=states))
+        p.click("#tryProject")
+        p.wait_for_selector(".clientLine")
+        rows = p.locator(".clientLine")
+        self.assertEqual(rows.count(), 8)
+        self.assertIn("North", rows.first.inner_text())
+        self.assertIn("3 overdue", rows.first.inner_text())
+        self.assertEqual(p.inner_text(".clientFilters [data-filter=late] strong"), "2")
+        self.assertNotIn("Private", p.inner_text(".clientBoard"))
+        p.click(".clientRows button:last-child")
+        self.assertEqual(rows.count(), 12)
+        p.click(".clientFilters [data-filter=changed]")
+        self.assertEqual(rows.count(), 1)
+        p.click(".clientFilters [data-filter=pending]")
+        p.fill(".clientSearch input", "noR")
+        rows.first.click()
+        p.wait_for_selector(".clientListBack")
+        self.assertEqual(p.inner_text("#projectTitle"), "North")
+        p.click(".clientListBack")
+        p.wait_for_selector(".clientLine")
+        self.assertEqual(rows.count(), 1)
+        self.assertEqual(p.input_value(".clientSearch input"), "noR")
+        p.click("#lang button[aria-pressed=false]")
+        p.wait_for_selector(".clientLine")
+        self.assertIn("交付待确认", rows.first.inner_text())
+        p.fill(".clientSearch input", "not found")
+        p.click(".clientRows button")
+        self.assertEqual(rows.count(), 8)
+        p.set_viewport_size(dict(width=320,height=700))
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        self.assertFalse(self.errors)
+
+    def test_client_directory_does_not_assume_delivery_on_error(self):
+        p = self.page
+        p.wait_for_load_state("networkidle")
+        p.route("**/projects", lambda r: r.fulfill(json=dict(
+            clients=[dict(id="a", name="Example", archive=[])], sites=[], choices=[], reminders=[])))
+        p.route("**/projects/clients/delivery-status", lambda r: r.fulfill(json={"a":"pending"}))
+        p.route("**/projects/clients/delivery-status", lambda r: r.fulfill(status=503, json={}), times=1)
+        p.click("#tryProject")
+        p.wait_for_selector(".clientLine[data-status=unknown]")
+        self.assertEqual(p.inner_text(".clientFilters [data-filter=pending] strong"), "—")
+        p.click(".clientBoard > button")
+        p.wait_for_selector(".clientLine[data-status=pending]")
+        self.assertEqual(p.inner_text(".clientFilters [data-filter=pending] strong"), "1")
+        self.assertFalse(self.errors)
