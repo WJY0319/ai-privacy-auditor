@@ -1151,6 +1151,10 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("A04", p.locator(".draftPaper .firstTask").first.inner_text())
         self.assertNotIn("A02", " ".join(p.locator(".draftPaper .firstTask").all_inner_texts()))
         self.assertIn("A02", p.inner_text(".draftPaper .appendix"))
+        closed = p.locator(".draftPaper .caseItem").filter(has_text="A02").first
+        self.assertIn("No retest is linked",closed.inner_text())
+        self.assertIn("metrics.example.org",closed.inner_text())
+        self.assertEqual(closed.locator(".taskRole").count(),0)
         self.assertIn("backups", p.inner_text(".draftPaper .leadAction"))
         self.assertEqual(advice, p.inner_text(".draftPaper .investigationAdvice"))
         self.assertNotIn("733", p.inner_text(".draftPaper .leadAction"))
@@ -1713,10 +1717,14 @@ class ClientFlow(unittest.TestCase):
               const root=document.createElement('div')
               followUpSheet(root,plan,data)
               return {refs:[...root.querySelectorAll('tbody td:last-child')].map(n=>n.textContent),
+                observation:clientObservation({pages:[{report:data}]},{key:'page:0:row:0'},data.comparison.rows[0]),
                 task:plan.find(x=>x.key==='row:0')}
             }""")
             self.assertIn("R2 · R1 · L4 · L3", evidence["refs"])
             self.assertIn("C1", evidence["refs"])
+            self.assertIn("R2",evidence["observation"])
+            self.assertIn("blocked by the audit tool" if language=="en" else "审计工具已拦截",evidence["observation"])
+            self.assertNotIn("Limited match" if language=="en" else "匹配依据有限",evidence["observation"])
             self.assertNotIn("R99", str(evidence["refs"]))
             self.assertIn("Blocked by this audit" if language=="en" else "本次审计已阻止发送", evidence["task"]["ref"])
             self.assertIn("L3  For guests:", evidence["task"]["quotes"])
@@ -1935,6 +1943,10 @@ class ClientFlow(unittest.TestCase):
         p.click('#view-focus')
         self.assertGreater(p.locator('[data-review-key]').filter(has_text='Human review').count(),0)
         self.assertIn('Confidential-941',editors.first.locator('details').inner_text())
+        controls = p.locator('#taskList .taskControls').first
+        controls.locator('select').first.select_option('active')
+        controls.locator('button').first.click()
+        controls.locator('small').filter(has_text='Saved ·').wait_for()
         p.click('#clientPrint')
         p.fill('#reviewerName','Review team')
         paper = p.locator('.draftPaper')
@@ -1942,9 +1954,15 @@ class ClientFlow(unittest.TestCase):
             self.assertIn(label, paper.inner_text())
         self.assertNotIn('Confidential-941',paper.inner_text())
         self.assertNotIn('Internal-742',paper.inner_text())
+        self.assertEqual(paper.locator('.deliveryTask').count(),0)
         self.assertNotIn('A01',paper.locator('.followUp').inner_text())
         self.assertNotIn('A02',paper.locator('.followUp').inner_text())
         self.assertIn('A03',paper.locator('.followUp').inner_text())
+        self.assertIn('A03',paper.locator('.followUp tbody th').first.inner_text())
+        self.assertIn('Confirmed issue',paper.locator('.firstTask').first.inner_text())
+        self.assertNotIn('issue(s)',paper.inner_text())
+        self.assertNotIn('Limited match',paper.inner_text())
+        self.assertEqual(paper.locator('.caseItem').filter(has_text='No corrective action recommended').count(),2)
         p.check('#approveDelivery')
         with p.expect_download(timeout=35000) as download:
             p.click('#downloadDelivery')

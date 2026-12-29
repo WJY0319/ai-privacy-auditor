@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Simplify bilingual [client reports](docs/guide.md#reading-the-client-report--如何阅读客户报告). Keep evidence references, distinguish resolved tasks from verified fixes, and remove dismissed findings from remediation updates.
+
 - Show a [recommended first action](docs/guide.md#where-to-start--先处理哪一项) with its finding number in the executive summary. Coordinate evidence review and follow-up using saved conclusions and local deadlines.
 
 - Review one finding at a time alongside its evidence, save the conclusion and remediation together, then continue or preview the client PDF. Delivery still requires explicit approval.

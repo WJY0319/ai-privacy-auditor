@@ -70,10 +70,10 @@ function followupLibrary(){
       t('If the choice does not reach dependent services, correct the update process.','如撤回选择未同步至相关服务，请修复同步流程。'),
       t('Withdraw consent in a test account, return and verify the saved choice and behavior.','使用测试账号撤回同意，再次访问并核对选择与实际行为。')),
     service:item(t('Website components','网站外部组件'),
-      t('What does each listed component provide and what information, if any, does it receive?','相关组件各自提供什么功能？如有接收信息，具体包括哪些内容？'),
+      t('Which site features use these external services? What information, if any, do the services receive?','哪些网站功能会用到这些外部服务？如会接收信息，具体包括哪些内容？'),
       t('A component inventory, its settings and the relevant notice clauses.','组件清单、相关设置及对应政策条款。'),web,
       t('Check the feature and purpose before changing settings. Remove unused components if confirmed.','先核实功能与用途，确认不再使用后再清理组件。'),
-      t('Repeat the page visit and compare remaining requests with the inventory.','重新访问页面，对照清单核实剩余请求。'))
+      t('Match each external address to a website feature and the policy wording that covers its use.','逐一核对外部地址对应的网站功能，并找出说明该用途的政策条款。'))
   }
 }
 

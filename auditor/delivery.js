@@ -11,9 +11,9 @@ function deliveryTopic(row,refs){
     material:material||t('No materials registered','未登记材料')}
 }
 
-function deliverySection(paper,rows,tasks,records,short){
+function deliverySection(paper,rows,tasks,records,short,reviews={}){
   const statuses={pending:t('Pending','待处理'),active:t('In progress','处理中'),resolved:t('Resolved','已解决')}
-  const saved=tasks.flatMap((task,i)=>records[task.key]?[{id:followupId(i),title:task.title,...records[task.key]}]:[])
+  const saved=tasks.flatMap((task,i)=>records[task.key]&&!dismissed(reviews[task.key])?[{id:followupId(i),title:task.title,...records[task.key]}]:[])
   if(!saved.length&&!rows.length)return
   const section=add(paper,'div',null,'deliveryUpdate')
   const resolved=saved.filter(r=>r.state==='resolved').length
@@ -38,7 +38,7 @@ function deliverySection(paper,rows,tasks,records,short){
   }
   if(saved.length){
     add(section,'h3',t('Remediation by finding','各项发现的整改进度'))
-    add(section,'p',t('Only saved updates are listed. A linked retest alone does not establish resolution.','仅列出已保存的更新。关联复测本身不能证明整改完成。'))
+    add(section,'p',t('These are recorded updates. Check the retest result before accepting a fix.','以下为已登记的进度。验收整改前，请核对复测结果。'))
     for(const task of saved){
       const line=add(section,'div',null,'deliveryTask')
       add(line,'strong',task.id+'   '+task.title)

@@ -119,6 +119,16 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 首页选择 **开始客户审计**。没有客户档案时，在同一页填写客户名称、获授权页面、凭据编号或简短说明和有效期。勾选授权确认，选择 **保存并核对范围**。保存时会检查域名并启用授权，不开启定期任务。核对网址与选填的地区清单后，点击 **检查并归档** 才会访问网页。尚未生效的授权请选 **分开登记**。交付复核时可选择仅在本次导出显示客户名称。
 
+## Reading the client report / 如何阅读客户报告
+
+Start with **Who should act next**. Use the A-number to find the same item in the evidence appendix and follow-up checklist. Suggested teams are recommendations. The report does not name internal assignees. A browser connection attempt cannot establish that a supplier received or used information.
+
+The appendix separates the original observation, the reviewer’s conclusion and the next check. A finding marked resolved retains its evidence and indicates whether a retest is linked. Read the result before accepting a fix. Findings explained or dismissed as false positives stay in the appendix and leave the action list, even if an earlier task was active.
+
+先看 **建议分工**。按 A 开头的编号，可在证据附录和跟进清单中找到同一事项。报告中的团队是建议分工，不显示内部指派的个人姓名。仅凭浏览器尝试连接外部地址，无法确认对方是否收到或使用了信息。
+
+附录分别列出原始观测、人工结论和核查建议。已标记解决的事项保留证据，并注明是否关联复测。验收前仍需核对结果。标为合理解释或误报的事项保留在附录中，即使之前登记过整改任务，也不再列为待办。
+
 ## Where to start / 先处理哪一项
 
 Open the report and look for **Start with**. The finding number links the suggested action to the evidence below. If the policy or page coverage is incomplete, check the gap first. Expand **Why this matters** for background when available.

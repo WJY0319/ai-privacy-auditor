@@ -123,18 +123,18 @@ function assessment(row,page){
   if(row.topic==='数据保留')return gap(t('Deletion requires server and backup records.','是否按期删除需核对服务器和备份记录。'))
   if(row.match_type==='domain'||row.status==='服务未识别')
     return gap(t('The address alone cannot identify the operator or purpose.','仅凭地址无法确认服务商或用途。'))
-  if(!citations.length)return gap(t('Check other wording before concluding that disclosure is missing.','请核对其他表述，未匹配到条款不能证明未披露。'))
+  if(!citations.length)return gap(t('The policy may describe this activity in different terms.','政策可能使用其他措辞描述这项活动。'))
   if(citations.some(c=>c.partial||c.exception||['mixed','scoped','possible','conditional'].includes(c.wording)))
-    return gap(t('Check the full clause, conditions and exceptions.','请核对完整条款、适用条件和例外。'))
+    return gap(t('The excerpt alone does not show when the clause applies or which exceptions matter.','仅凭摘录无法确定条款在哪些情况下适用、有哪些例外。'))
   if(row.cookies?.length){
     if(citations.every(c=>c.denial===true)&&row.cookies.some(i=>page.cookies?.[i]))
       return {level:'investigate',reason:t('Check when these cookies were set and whether the denial covers them.','请核对 Cookie 的写入时间及否定条款是否涵盖这些记录。')}
-    return gap(t('A stored Cookie does not establish its purpose or use.','Cookie 的存在无法证明其用途或使用情况。'))
+    return gap(t('The cookie name alone does not establish its purpose.','仅凭 Cookie 名称无法确认实际用途。'))
   }
   const events=(row.event_requests||[]).map(i=>page.third_party_attempts?.[i])
     .filter(r=>r?.role==='events'&&r.host===row.observed&&r.count>0)
   if(!events.length){
-    if(row.endpoint_role==='init')return gap(t('A configuration request cannot show whether setup finished or an event was sent.','配置请求无法证明初始化完成或已上报事件。'))
+    if(row.endpoint_role==='init')return gap(t('Requesting settings does not show whether the tool started or sent activity records.','请求读取设置不能证明工具已经启动或发送了行为记录。'))
     if(row.endpoint_role==='asset')return gap(t('A resource request cannot show whether the tool sent visitor activity.','请求加载资源无法证明工具发送了访客行为记录。'))
     return gap(t('Confirm which feature used the address and what it sent.','请核实哪个功能使用了该地址、发送了什么。'))
   }
@@ -143,10 +143,10 @@ function assessment(row,page){
   if(!row.provider||!citations.some(c=>c.scope==='named'))
     return gap(t('General wording cannot establish whether this service is covered.','仅凭同类表述无法确认条款涵盖该服务。'))
   if(citations.every(c=>c.denial===true))
-    return {level:'investigate',reason:t('The notice rules out this service. Compare the same feature and consent state.','政策对该服务有否定表述，请核对功能和同意状态是否相同。')}
+    return {level:'investigate',reason:t('The policy says this service is not used. Check whether that statement covers the same feature and consent choice.','政策称不使用该服务。请核对这一说法是否适用于相同功能和同意选择。')}
   if(citations.some(c=>c.denial||c.wording!=='mention'))
     return gap(t('Read the related passages together before drawing a conclusion.','请结合相关段落核对含义后再判断。'))
-  return {level:'fact',reason:t('The notice names the service and the browser attempted an event request. Receipt and purpose remain unverified.','政策点名了该服务，浏览器尝试请求事件接口。是否送达及实际用途仍待核实。')}
+  return {level:'fact',reason:t('The policy names this service. The browser tried to send an activity record. Receipt and purpose remain unverified.','政策提及该服务。浏览器尝试发送行为记录，是否送达及实际用途仍待核实。')}
 }
 function gradeTask(page,row,excerpt){
   if(row)return assessment(row,page)
@@ -1913,7 +1913,8 @@ function printBar(root,values,total){
   })
 }
 function followUpSheet(root,items,reportData){
-  const ordered=reportData?reviewOrder(reportData,items):items.map((x,i)=>({x,i}))
+  const ordered=reportData?workOrder(reportData,items,Object.fromEntries(items.map(x=>[x.key,x])),
+    Object.fromEntries(items.map(x=>[x.key,x.review]))):items.map((x,i)=>({x,i}))
   const open=ordered.filter(({x})=>x.state!=='resolved'&&!dismissed(x.review))
   if(!open.length)return
   const sheet=add(root,'div',null,'followUp')
@@ -1934,7 +1935,7 @@ function followUpSheet(root,items,reportData){
     const cell=add(tr,'th',followupId(i)+'   '+page+topic)
     cell.scope='row'
     if(reportData){
-      const priority=add(cell,'span',priorityName(x.rank),'sheetPriority')
+      const priority=add(cell,'span',x.review?.outcome==='confirmed'?t('Confirmed issue','已确认问题'):priorityName(x.rank),'sheetPriority')
       priority.dataset.rank=x.rank
     }
     add(tr,'td')
@@ -3804,8 +3805,8 @@ function reviewTakeaway(d,decision,lead){
     '本次只读了政策，实际做法还需向负责人核实。')
   if(lead.rank===1)return t('What the page did may differ from the policy. Check the same feature and consent choice before requesting a change.',
     '页面行为与政策表述可能有差异。请先核对是否使用了相同功能、作出了相同的同意选择。')
-  if(row?.status==='服务未识别')return t('Ask the site owner to match the external address to a supplier and a website feature. A connection attempt alone does not prove tracking.',
-    '请网站负责人把外部地址与供应商、网站功能逐一对应。尝试连接不代表发生了追踪。')
+  if(row?.status==='服务未识别')return t('The browser tried to reach an external address. This alone does not show that visitors were tracked.',
+    '浏览器尝试连接外部地址。仅凭这条记录无法判断网站是否追踪了访客。')
   if(row?.topic==='数据保留')return t('The policy describes retention. A visit cannot confirm whether data and backups are deleted on time.',
     '政策提到了保存期限，但访问网页无法确认数据和备份是否按时删除。')
   if(row?.cookies)return t('Cookies are small records stored in the browser. One visit cannot show what changes after accepting or refusing.',
@@ -3896,16 +3897,16 @@ function managementBrief(d,site,progress={}){
   const waiting=remaining.filter(x=>progress.reviews?.[x.key]?.outcome==='needs_evidence').length
   if(confirmed){
     heading=t('Plan corrective action','安排整改')
-    advice=t(confirmed+' confirmed issue(s) still need action.',confirmed+' 项已确认问题仍需跟进。')
+    advice=t(confirmed+(confirmed===1?' confirmed issue needs action.':' confirmed issues need action.'),confirmed+' 项已确认问题仍需跟进。')
   }else if(waiting&&!urgent){
     heading=t('Collect supporting evidence','补充核查证据')
-    advice=t(waiting+' finding(s) need more evidence.',waiting+' 项复核结论待补充证据。')
+    advice=t(waiting+(waiting===1?' finding needs more evidence.':' findings need more evidence.'),waiting+' 项待补充证据。')
   }else if(finished&&!decision.caution&&!pending&&site.tasks.some(x=>dismissed(progress.reviews?.[x.key]))){
     heading=t('No findings awaiting action','暂无需要跟进的发现')
     advice=t('Review the recorded explanations and evidence before closing.','结案前请核对人工结论和相关证据。')
   }
   const meaning=confirmed&&!decision.caution?
-    t('Confirm an owner, a due date and a retest for each confirmed issue.','请为已确认问题安排责任人、截止日期和复测。'):
+    t('Agree on an owner, a deadline and a way to verify each fix.','请为每项整改明确责任人、截止日期和验收方法。'):
     finished&&!decision.caution?
     t('Task status alone does not confirm that fixes worked.','任务状态本身不能证明整改有效。'):
     reviewTakeaway(d,decision,lead)
@@ -4494,6 +4495,31 @@ function decisionCard(d,site,anchor,ranks,openTask){
   }
 }
 
+// Keep source references and observed attempts separate from the reviewer’s decision.
+function clientObservation(d,x,row){
+  if(!row)return [x.reason,x.ref].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
+  const pageIndex=/^page:(\d+):/.exec(x.key)
+  const page=pageIndex?d.pages?.[Number(pageIndex[1])]?.report:d
+  if(row.cookies){
+    const names=row.cookies.map(i=>['C'+(i+1),page?.cookies?.[i]?.name].filter(Boolean).join(' '))
+    return t('Cookies saved in the browser · ','浏览器保存的 Cookie · ')+names.join(', ')
+  }
+  if(!row.requests)return x.ref
+  const attempts=row.requests.map(i=>{
+    const req=page?.third_party_attempts?.[i]
+    const role={asset:t('load a file','加载文件'),init:t('get settings','读取设置'),
+      events:t('send an activity record','发送行为记录'),sdk_api:t('purpose unknown','用途待核实')}[req?.role]
+    const count=req?.count>1?' × '+req.count:''
+    return ['R'+(i+1)+count,role,req?.blocked_by_guard&&t('blocked by the audit tool','审计工具已拦截')].filter(Boolean).join(' · ')
+  })
+  const basis=row.match_type==='domain'?t('Identified by the domain alone','仅依据域名推测'):
+    row.citations.some(c=>c.scope==='named')?t('Named in the policy','政策提及服务名'):
+    row.citations.some(c=>c.scope==='category')?t('Policy mentions the category only','政策仅提及服务类别'):''
+  const provider=row.provider?t('Possible service · ','可能关联的服务 · ')+row.provider:''
+  const source=!row.citations.length&&(row.coverage||page?.comparison?.coverage)==='extracted'?t('No matching clause found in the text reviewed.','在已读正文中未找到对应条款。'):''
+  return [t('Connection attempted · ','尝试连接 · ')+row.observed,attempts.join(' / '),provider,basis,source].filter(Boolean).join(' · ')
+}
+
 function clientReport(d,locationOf,actions,anchor){
   const pdf=d.mode==='pdf', site=sitePlan(d,locationOf), tasks=site.tasks
   site.highlights=decisionHighlights(d,tasks)
@@ -4552,9 +4578,9 @@ function clientReport(d,locationOf,actions,anchor){
   const legend=t('P1 · Apparent contradiction   /   P2 · Missing evidence or unclear scope   /   P3 · Routine validation',
     'P1 · 表述与观测可能冲突　/　P2 · 证据不足或范围待核实　/　P3 · 常规验证')
   const scope=scopeText(d)||(d.pages?t('Unique counts across visited pages. Tasks retain page context.','各项观测跨页去重，任务按页面分别核查。'):pdf?t('Text review only. No website visit or browser observations.','仅复核文档文字，未访问网站或观测浏览器行为。'):
-    t('One isolated visit. Request attempts do not establish delivery or data use.','仅记录一次独立访问。请求尝试无法证明数据已送达或实际使用。'))
-  const limit=t('Priorities indicate review order. No legal or compliance determination.','优先级仅表示核查顺序，不构成法律或合规结论。')
-  const coverageLabel=({extracted:d.supplement?.verified?t('Applicability confirmed','适用范围已核实'):t('Text extracted · verify scope','正文已提取 · 范围待核对'),
+    t('This report covers one visit. A connection attempt does not prove the recipient received or used data.','本报告仅涵盖一次访问。尝试连接不能证明对方已收到或使用数据。'))
+  const limit=t('Priorities guide follow-up. This report does not determine legal compliance.','优先级仅用于安排核查顺序，本报告不作法律合规认定。')
+  const coverageLabel=({extracted:d.supplement?.verified?t('Applicability confirmed','适用范围已核实'):t('Text extracted. Confirm which pages it covers.','已提取，请核对适用范围。'),
     partial:t('Incomplete text','正文不完整'),short:t('Short text · check source','正文较短 · 核对来源'),
     missing:t('No text available','无可用正文')})[d.comparison.coverage]||t('Check source manually','人工核对来源')
   const taskId=i=>'A'+String(i+1).padStart(2,'0')
@@ -4567,7 +4593,7 @@ function clientReport(d,locationOf,actions,anchor){
       const reviewed=verdictSummary(progress.reviews)
       if(reviewed)add(root,'p',t('Human review · ','人工复核 · ')+reviewed,'humanVerdict')
       add(root,'p',decision.extent,'reviewExtent')
-      add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
+      add(root,'p',d.pages?site.coverage:t('Source coverage · ','政策正文 · ')+coverageLabel,'coverageLabel')
       const lead=add(root,'div',null,'leadAction')
       lead.dataset.mode=decision.mode
       add(lead,'strong',decision.heading)
@@ -4582,65 +4608,83 @@ function clientReport(d,locationOf,actions,anchor){
           add(cell,'strong',String(decision.counts[i]))
           add(cell,'span','P'+(i+1)+' · '+name)
         })
-        add(distribution,'p',t('Open tasks by review priority','按核查顺序列出未解决事项'),'rankLegend')
+        add(distribution,'p',t('Open items by priority','待跟进事项按优先级统计'),'rankLegend')
       }
     }else{
       add(root,'h2',t('What to request and who to ask','向谁核实、索取什么材料'))
-      add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
+      add(root,'p',d.pages?site.coverage:t('Source coverage · ','政策正文 · ')+coverageLabel,'coverageLabel')
       add(root,'p',legend,'rankLegend')
     }
     if(!tasks.length&&!print)add(root,'p',t('No tasks generated. Check source coverage manually.','未生成任务，请人工核实原文覆盖范围。'))
     if(highlights.length){
       const groups=print?followupGroups(d,tasks):[]
-      if(print)add(root,'h3',t('First actions and suggested teams','优先事项与建议负责团队'))
+      if(print)add(root,'h3',t('Who should act next','建议分工'))
       for(const [i,x] of highlights){
         const line=add(root,'div',null,'firstTask')
         const promptRow=taskRow(d,x.key)
         let heading=x.title+' · '+x.reason
         if(promptRow?.status==='服务未识别') heading=plainTaskTitle(d,x)+' · '+t('Identify the operator','确认地址由谁运营')
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
-        add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading)+(print&&x.assessment?' · '+evidenceLabel(x.assessment.level):''))
         if(print){
-          const verdict=reviewLine(progress.reviews?.[x.key])
-          if(verdict)add(line,'div',verdict,'humanVerdict')
+          const review=progress.reviews?.[x.key]
+          const confirmed=review?.outcome==='confirmed'
+          const status=reviewLine(review)||(x.assessment&&evidenceLabel(x.assessment.level))
+          add(line,'strong',[taskId(i),plainTaskTitle(d,x),status].filter(Boolean).join(' · '))
           const [first]=taskChecks(groups,i)
           const owner=first?.owner||t('Policy owner','政策负责人')
-          const question=first?.question||x.action
           const reading=add(line,'p')
-          add(reading,'span',owner+'   /   ','taskRole')
-          reading.append(question)
-          if(i===highlights[0][0]){
-            if(first)add(line,'p',t('Suggested evidence · ','建议核对材料 · ')+first.proof,'firstEvidence')
-          }
-        }else if(promptRow){
+          add(reading,'span',owner+' · ','taskRole')
+          if(confirmed){
+            reading.append(first?.retest||x.action)
+          }else if(first&&i===highlights[0][0]){
+            add(reading,'span',t('Suggested evidence · ','建议核对材料 · ')+first.proof,'firstEvidence')
+          }else reading.append(first?.question||x.action)
+        }else{
+          add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+heading)
+        }
+        if(!print&&promptRow){
           if(promptRow.requests)add(line,'div',promptRow.observed,'promptHost')
           showPrompt(line,promptRow)
-        }else add(line,'p',x.action)
+        }else if(!print)add(line,'p',x.action)
         if(!print)add(line,'button',t('Evidence','查看依据'),'trace').onclick=()=>openTask(i)
       }
     }
-    add(root,'p',scope+' '+limit,'scopeNote')
+    add(root,'p',print&&(pdf||d.mode==='notice')?limit:scope+' '+limit,'scopeNote')
   }
-  function evidence(root,reviews={}){
+  function evidence(root,reviews={},records={}){
+    const client=root.classList.contains('appendix')
+    const groups=client?followupGroups(d,tasks):[]
     tasks.forEach((x,i)=>{
       const review=reviews[x.key]
       const item=add(root,'div',null,'caseItem')
-      add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+(client?plainTaskTitle(d,x):x.title+' · '+x.reason))
+      if(client){
+        const observation=clientObservation(d,x,taskRow(d,x.key))
+        if(observation)add(item,'p',observation,'caseRef')
+      }
       if(reviewLine(review))add(item,'p',reviewLine(review)+' · '+review.updated.slice(0,10)+' UTC','humanVerdict')
       if(x.assessment){
         const reading=add(item,'p')
-        if(reviewLine(review))add(reading,'span',t('Original assessment · ','原始判断 · '))
+        if(reviewLine(review)||records[x.key]?.state==='resolved')add(reading,'span',t('Original assessment · ','原始判断 · '))
         evidenceMark(reading,x.assessment.level)
         reading.append(x.assessment.reason)
       }
-      if(root.classList.contains('appendix')&&!dismissed(review)){
-        const row=taskRow(d,x.key)
-        const [owner,,proof]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),null,t('The applicable clause and the date it took effect.','适用条款及其生效日期。')]
-        add(item,'div',t('Suggested team · ','建议责任团队 · ')+owner+'   /   '+t('Request · ','索取材料 · ')+proof,'taskRole')
-      }
-      if(x.ref)add(item,'p',x.ref,'caseRef')
+      if(!client&&x.ref)add(item,'p',x.ref,'caseRef')
       for(const q of x.quotes)add(item,'blockquote',q)
-      if(!dismissed(review))add(item,'p',t('Next step · ','下一步 · ')+x.action)
+      if(client){
+        const record=records[x.key]
+        if(dismissed(review))add(item,'p',t('No corrective action recommended after review.','人工复核后，本项无需整改。'))
+        else if(record?.state==='resolved')add(item,'p',record.retest?
+          t('Marked resolved. A retest is linked. Check its result before closing the review.','已标记解决。已关联复测，请在结案前核对结果。'):
+          t('Marked resolved. No retest is linked. Check the supporting evidence before closure.','已标记解决，尚未关联复测。请在结案前核对处理依据。'))
+        else{
+          const [group]=taskChecks(groups,i)
+          const confirmed=review?.outcome==='confirmed'
+          const action=confirmed?group?.fix:group?.retest
+          const owner=group?.owner||t('Policy owner','政策负责人')
+          add(item,'p',owner+' · '+(action||x.action),'taskRole')
+        }
+      }else if(!dismissed(review))add(item,'p',t('Next step · ','下一步 · ')+x.action)
       if(x.topic)add(item,'span',t('Review if applicable · ','适用时复核 · ')+control(x.topic).refs,'caseRef')
     })
   }
@@ -4709,17 +4753,17 @@ function clientReport(d,locationOf,actions,anchor){
       }
     }
     executive(paper,true,data)
-    deliverySection(paper,rows,tasks,data.tasks,summaryOnly)
+    deliverySection(paper,rows,tasks,data.tasks,summaryOnly,data.reviews)
     if(!summaryOnly){
       const appendix=add(paper,'div',null,'appendix')
       add(appendix,'h2',t('Action plan & evidence','整改核查计划与证据'))
       add(appendix,'p',d.mode==='notice'?t('Line numbers refer to the extracted notice.','行号对应提取的政策正文。'):pdf?'PDF SHA-256 · '+d.policy.file_sha256:
-        t('R = request attempt · C = cookie · Line numbers refer to extracted text.','R 表示请求尝试，C 表示 Cookie，行号对应提取正文。'))
+        t('R marks a connection attempt, C a browser cookie and L a line in the policy text.','R 表示尝试连接的记录，C 表示浏览器保存的 Cookie，L 表示政策正文行号。'))
       const record=add(appendix,'div',null,'sourceRecord')
       add(record,'strong',t('Evidence record','证据记录'))
       let source=''
       try{source=new URL(d.policy.source).hostname}catch{}
-      if(source&&!pdf)add(record,'p',t('Notice host · ','政策主机 · ')+source)
+      if(source&&!pdf)add(record,'p',t('Policy website · ','政策来源网站 · ')+source)
       if(d.mode==='notice')add(record,'p',d.policy.source)
       else add(record,'p',t('Comparison rules · ','对照规则 · ')+d.comparison.version+'   /   '+t('Service catalog · ','服务目录 · ')+d.services.version)
       if(d.supplement){
@@ -4728,8 +4772,8 @@ function clientReport(d,locationOf,actions,anchor){
         if(d.policy.file_sha256)add(record,'p','PDF SHA-256 · '+d.policy.file_sha256)
       }
       if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
-      add(record,'p',t('Match the digest with the saved JSON. It checks text consistency only.','请与留存 JSON 核对摘要值，仅用于确认正文一致性。'))
-      evidence(appendix,data.reviews)
+      if(d.policy.sha256)add(record,'p',t('Compare this code with the saved record to check whether the extracted text has changed.','将此校验码与留存记录对照，可检查提取的正文是否变化。'))
+      evidence(appendix,data.reviews,data.tasks)
       followUpSheet(appendix,tasks.map(x=>({...x,...data.tasks[x.key],review:data.reviews?.[x.key]})),d)
       if(d.pages||include?.checked)pageAppendix(paper,site.pages,include?.checked)
     }
