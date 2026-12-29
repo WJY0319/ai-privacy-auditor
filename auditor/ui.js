@@ -3268,11 +3268,11 @@ function findingDesk(list,area,d,tasks,items,data,log,editors,update,baseline){
   const dirty=x=>log.drafts.has(x.key)||log.drafts.has('review/'+x.key)
   const index=()=>tasks.findIndex(x=>x.key===log.focusKey)
   function pending(i){
-    for(let offset=1;offset<tasks.length;offset++){
-      const j=(i+offset)%tasks.length
-      if(dirty(tasks[j])||(!reviewed(tasks[j])&&data.records[tasks[j].key]?.state!=='resolved'))return j
-    }
-    return -1
+    const ordered=workOrder(d,tasks,data.records,data.reviews)
+    const pos=ordered.findIndex(item=>item.i===i)
+    const candidates=pos<0?ordered:ordered.slice(pos+1).concat(ordered.slice(0,pos))
+    return (candidates.find(({x})=>dirty(x))||
+      candidates.find(({x})=>!reviewed(x)&&data.records[x.key]?.state!=='resolved'))?.i??-1
   }
   function sync(){
     const i=index()
@@ -3314,8 +3314,8 @@ function findingDesk(list,area,d,tasks,items,data,log,editors,update,baseline){
     }
   }
   start.onclick=()=>{
-    const first=tasks.findIndex(x=>dirty(x)||(!reviewed(x)&&data.records[x.key]?.state!=='resolved'))
-    show(Math.max(0,first))
+    const first=pending(-1)
+    show(first<0?decisionHighlights(d,tasks,data.records,data.reviews)[0]?.[0]??0:first)
   }
   back.onclick=()=>show(-1)
   select.onchange=()=>show(select.selectedIndex)
@@ -3769,10 +3769,20 @@ function reviewOrder(d,tasks){
 function plainTaskTitle(d,x){
   return taskRow(d,x.key)?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
 }
+// A deadline changes work order within a priority, never the evidence grade.
+function workOrder(d,tasks,records={},reviews={},now=new Date()){
+  const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  return reviewOrder(d,tasks).map(item=>{
+    const key=item.x.key, record=records[key], outcome=reviews[key]?.outcome
+    const due=record?.due||record?.due_date
+    return {...item,confirmed:outcome==='confirmed',waiting:outcome==='needs_evidence',
+      overdue:!!due&&due<today,due}
+  }).sort((a,b)=>Number(b.confirmed)-Number(a.confirmed)||a.x.rank-b.x.rank||
+    Number(b.overdue)-Number(a.overdue)||(a.overdue&&b.overdue?a.due.localeCompare(b.due):0)||
+    Number(b.waiting)-Number(a.waiting))
+}
 function decisionHighlights(d,tasks,records={},reviews={}){
-  const candidates=reviewOrder(d,tasks)
-  const confirmed=item=>reviews[item.x.key]?.outcome==='confirmed'
-  candidates.sort((a,b)=>Number(confirmed(b))-Number(confirmed(a)))
+  const candidates=workOrder(d,tasks,records,reviews)
   const seen=new Set(), selected=[]
   for(const {i,x,group} of candidates){
     if(!stillOpen(x,{tasks:records,reviews})||seen.has(group))continue
@@ -4113,6 +4123,7 @@ function auditSteps(container,phase,documentOnly=false){
 const reviewedExports=new WeakMap()
 function workChecklist(d,tasks,card,openTask){
   const key=storedId, link=d.supplement
+  const questions=card.questions
   const panel=add(card,'details',null,'workChecklist transient')
   panel.id='workChecklist'
   const title=add(panel,'summary')
@@ -4182,16 +4193,31 @@ function workChecklist(d,tasks,card,openTask){
       add(button,'strong',entry.state+'  ›')
       button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
     }
-    const lead=decisionHighlights(d,tasks,records?.tasks,records?.reviews)[0]
-    const firstOpen=lead&&{i:lead[0],x:lead[1]}
+    const firstOpen=workOrder(d,tasks,records?.tasks,records?.reviews).find(({x})=>stillOpen(x,records))
+    const label=card.querySelector('.nextHint strong')
+    label.textContent=t('Next step','下一步')
+    delete label.dataset.finding
+    function highlight(){
+      const {x,i,confirmed,waiting,overdue,due}=firstOpen
+      const reason=confirmed?t('Confirmed issue','已确认问题'):waiting?t('More evidence needed','待补充证据'):priorityName(x.rank)
+      const group=taskChecks(questions,i)[0]
+      label.dataset.finding=followupId(i)
+      label.textContent=[t('Start with ','优先处理 ')+followupId(i),plainTaskTitle(d,x),reason,overdue?t('Overdue · Due ','已逾期 · 截止 ')+due:''].filter(Boolean).join(' · ')
+      if(group)hint.textContent=t('Ask the '+group.owner+' for '+group.proof.charAt(0).toLowerCase()+group.proof.slice(1),'建议请'+group.owner+'提供'+group.proof)
+      else hint.textContent=x.action
+    }
     const total=card.querySelector('.reviewCount')
     total.textContent=unavailable?t('Saved progress unavailable','未能读取已保存的进度'):key&&!records?t('Loading progress…','正在读取进度…'):
       tasks.length?t(openCount+(openCount===1?' open task':' open tasks'),openCount+' 项待核实'):t('No tasks generated','未生成核查任务')
-    if(key&&!records&&!unavailable)return
+    if(key&&!records&&!unavailable){
+      originalPrimary.disabled=true
+      hint.textContent=t('Checking saved decisions…','正在核对已保存的结论…')
+      return
+    }
     if(unavailable){
       hint.textContent=t('Reload saved progress before deciding what remains.','先重新读取已保存的进度，再确认还有哪些任务。')
       guide(t('Reload progress','重新读取进度'),refresh)
-    }else if(pending&&full&&!missing&&(!link||link.verified)&&firstOpen?.x.rank!==1){
+    }else if(pending&&full&&!missing&&(!link||link.verified)&&firstOpen?.x.rank!==1&&!firstOpen?.confirmed&&!firstOpen?.overdue){
       hint.textContent=pending.counts.pending?t('Materials received. Check them before requesting more.','已收到材料，先核实内容，避免重复索取。'):t('Check which documents are still missing.','请核对哪些材料仍需客户补充。')
       guide(t('Review materials','核对材料'),()=>openCorrespondence(pending.topic))
     }else if(link&&!link.verified){
@@ -4211,11 +4237,21 @@ function workChecklist(d,tasks,card,openTask){
     }else if(!full||d.partial&&!link){
       hint.textContent=t('Some evidence is missing. Check what was covered before deciding.','部分证据未取得，请先确认哪些内容还没检查。')
       guide(t('Check coverage','查看检查范围'),()=>{panel.open=true;focus('workChecklist')})
+    }else if(firstOpen&&(firstOpen.confirmed||firstOpen.overdue||firstOpen.x.rank===1)){
+      highlight()
+      const task=records?.tasks[firstOpen.x.key]
+      if(task?.retest)hint.textContent=t('Compare the retest with the original evidence before closing.','请先比对复测结果与原始证据，再决定是否结案。')
+      else if(firstOpen.confirmed)hint.textContent=t('Check the owner, deadline and retest plan.','核对整改责任人、截止日期和复测安排。')
+      else if(firstOpen.overdue)hint.textContent=t('Check progress with the owner and agree on a new date.','请向责任人核实进度，并确认下一次跟进日期。')
+      else hint.textContent=t('Check the policy wording against the same feature and consent choice.','请在相同功能和同意选择下，对照政策原文核实。')
+      const action=firstOpen.confirmed?t('Follow up','跟进整改'):firstOpen.overdue?t('Check progress','核对进度'):t('Review evidence','复核证据')
+      guide(action,()=>openTask(firstOpen.i,true))
     }else if(reviewed){
       if(firstOpen){
+        highlight()
         hint.textContent=t('For your next follow-up, review '+followupId(firstOpen.i)+'.',
           '还有事项需要跟进，建议先核对 '+followupId(firstOpen.i)+'。')
-        guide(t('Review open task','查看待办事项'),()=>openTask(firstOpen.i))
+        guide(t('Review open task','查看待办事项'),()=>openTask(firstOpen.i,true))
       }else{
         hint.textContent=t('Return to the workspace to continue with another review.','可返回工作台，继续其他审计。')
         guide(t('Back to workspace','返回工作台'),()=>el('edit').click())
@@ -4225,15 +4261,19 @@ function workChecklist(d,tasks,card,openTask){
         t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
     }else if(firstOpen&&records?.tasks[firstOpen.x.key]?.state==='active'){
+      highlight()
       const ref=followupId(firstOpen.i)
       hint.textContent=records.tasks[firstOpen.x.key].retest?
         t('Compare the linked retest with the original evidence before closing '+ref+'.','关闭 '+ref+' 前，请对照复测报告与原始证据。'):
         t('Check progress on '+ref+'. If the change is ready, arrange a retest.','请确认 '+ref+' 的处理进度，完成修改后再安排复测。')
-      guide(t('Continue ','继续处理 ')+ref,()=>openTask(firstOpen.i))
-    }else if(firstOpen&&(resolved||firstOpen.x.rank===3)){
+      guide(t('Continue ','继续处理 ')+ref,()=>openTask(firstOpen.i,true))
+    }else if(firstOpen&&(resolved||firstOpen.x.rank===3||originalPrimary.id==='checkFirst')){
+      highlight()
       const ref=followupId(firstOpen.i)
       hint.textContent=t('Start with '+ref+'. Check the evidence before deciding on a fix.','请先核对 '+ref+' 的依据，再决定是否需要整改。')
-      guide(t('Review ','核实 ')+ref,()=>openTask(firstOpen.i))
+      guide(t('Review ','核实 ')+ref,()=>openTask(firstOpen.i,true))
+    }else if(firstOpen){
+      highlight()
     }else if(!tasks.length&&full){
       hint.textContent=t('No tasks surfaced. Confirm the scope before exporting.','未生成核查任务。请确认检查范围，再准备报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
@@ -4262,6 +4302,7 @@ function workChecklist(d,tasks,card,openTask){
     if(request!==sequence||!panel.isConnected)return
     card.querySelector('#workNext')?.remove()
     originalPrimary.hidden=false
+    originalPrimary.disabled=false
     originalPrimary.classList.add('nextPrimary')
     hint.textContent=originalHint
     draw(records,failed)
@@ -4350,6 +4391,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     })
   }
   const questions=followupGroups(d,tasks)
+  card.questions=questions
   if(questions.length){
     const rows=add(card,'ol')
     actionViews(card,d,tasks,questions,rows,chartPanel,openTask)
@@ -4358,7 +4400,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     let lastResolved
     card.refreshPriorities=records=>{
       const closed=new Set(tasks.filter(x=>!stillOpen(x,records)).map(x=>x.key))
-      const key=JSON.stringify([[...closed],records?.reviews])
+      const key=JSON.stringify([[...closed],records?.reviews,records?.tasks])
       if(key===lastResolved)return
       lastResolved=key
       const open=tasks.filter(x=>!closed.has(x.key))
@@ -4416,7 +4458,14 @@ function decisionCard(d,site,anchor,ranks,openTask){
     card.append(chartPanel)
   }else chartPanel.remove()
   const foot=add(card,'div',null,'decisionFoot')
-  takeaway.after(foot)
+  if(caution)takeaway.after(foot)
+  else{
+    advice.after(foot)
+    const context=add(card,'details',null,'briefContext')
+    add(context,'summary',t('Why this matters','判断依据与局限'))
+    context.append(takeaway)
+    foot.after(context)
+  }
   add(card,'small',t('Priority sets the order of review. Closing a task preserves the original evidence.','优先级只表示核查顺序。任务解决后仍保留原始证据。'))
   const hint=add(foot,'div',null,'nextHint')
   add(hint,'strong',t('Next step','下一步'))
@@ -4429,7 +4478,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     const first=add(foot,'button',t('Check first finding','核对首项发现'))
     first.id='checkFirst'
     first.className='nextPrimary'
-    first.onclick=()=>openTask(site.highlights[0][0])
+    first.onclick=()=>openTask(site.highlights[0][0],true)
   }
   const more=tasks.length?count:add(foot,'button',t('Review sources','核对来源'))
   more.onclick=()=>{

@@ -1436,3 +1436,12 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
  .deskHead button{flex:0 1 auto}
  .deskCurrent .reviewEditor{margin-top:12px}
 }
+
+#decision .nextHint{min-width:0;overflow-wrap:anywhere}
+#decision .nextHint strong[data-finding]{font-size:16px;line-height:1.45;color:#10483f}
+#decision .briefContext{margin:8px 0 12px;color:#345367;font-size:14px}
+#decision .briefContext summary{cursor:pointer;font-weight:600}
+#decision .priorityGroup[data-rank="0"]{border-color:#884511}
+@media(max-width:640px){
+ #decision .nextHint strong[data-finding]{font-size:15px}
+}

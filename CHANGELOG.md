@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Show a [recommended first action](docs/guide.md#where-to-start--先处理哪一项) with its finding number in the executive summary. Coordinate evidence review and follow-up using saved conclusions and local deadlines.
+
 - Review one finding at a time alongside its evidence, save the conclusion and remediation together, then continue or preview the client PDF. Delivery still requires explicit approval.
 
 - Record [human review conclusions](docs/guide.md#human-review--人工复核) per finding. Saved outcomes update the executive brief and client PDFs. Reviewer notes and prior decisions stay local.

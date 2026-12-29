@@ -119,6 +119,16 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 首页选择 **开始客户审计**。没有客户档案时，在同一页填写客户名称、获授权页面、凭据编号或简短说明和有效期。勾选授权确认，选择 **保存并核对范围**。保存时会检查域名并启用授权，不开启定期任务。核对网址与选填的地区清单后，点击 **检查并归档** 才会访问网页。尚未生效的授权请选 **分开登记**。交付复核时可选择仅在本次导出显示客户名称。
 
+## Where to start / 先处理哪一项
+
+Open the report and look for **Start with**. The finding number links the suggested action to the evidence below. If the policy or page coverage is incomplete, check the gap first. Expand **Why this matters** for background when available.
+
+**Priorities** puts unresolved confirmed issues first, then follows P1–P3. Within each group and priority, overdue tasks come first (earliest deadline first), followed by items awaiting evidence when dates tie. Deadlines use the local calendar. Resolved findings, false positives and reasonable explanations remain available for reference. **Review one at a time** returns to drafts first and skips findings already reviewed or resolved.
+
+打开报告，先看 **优先处理** 提示。可按事项编号找到下方的对应证据。若政策缺失或页面未查完，先按提示补齐。需要了解判断原因时，展开 **判断依据与局限**。
+
+**整改顺序** 先列出人工确认且未解决的问题，再按 P1 至 P3 排列其余待办。同组同级内，逾期事项按截止日期从早到晚处理。同一天逾期或都未逾期时，优先核对标为待补充证据的事项。逾期按本机日期计算，只影响跟进顺序。已解决、误报和合理解释的事项仍可查阅。**逐项复核** 优先返回未保存的草稿，随后跳过已复核或已解决的事项。
+
 ## Human review / 人工复核
 
 Select **Review evidence** on a finding. Save the audit locally if prompted. You can also choose **Review one at a time** from the full list. Check the page and evidence, choose a conclusion, then add an owner, deadline or retest if needed. **Save & continue** saves this finding’s changes together and opens the next pending item. If either record conflicts, neither change is saved. Copy your edits before refreshing records.

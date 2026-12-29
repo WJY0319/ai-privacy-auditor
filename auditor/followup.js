@@ -654,7 +654,10 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       t('Information is missing or the purpose is unclear. Ask for supporting records.','证据不足或用途不清，先请负责人提供记录。'),
       t('Check the wording against everyday practice.','对照日常操作，确认政策表述与实际做法一致。')]
     const buckets=[[],[],[],[]]
-    for(const {x,i} of ordered)(dismissed(data?.reviews?.[x.key])?excluded:resolved(i)?closed:buckets[x.rank]).push(i)
+    for(const {x,i,confirmed} of workOrder(d,tasks,data?.tasks,data?.reviews)){
+      const bucket=dismissed(data?.reviews?.[x.key])?excluded:resolved(i)?closed:buckets[confirmed?0:x.rank]
+      bucket.push(i)
+    }
     function task(parent,i){
       const x=tasks[i]
       const checks=taskChecks(groups,i)
@@ -686,13 +689,13 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
     }
     if(!tasks.length)add(plan,'p',t('Check unavailable pages before assigning tasks.','先确认未能访问的页面，再安排任务。'))
     else if(closed.length===tasks.length)add(plan,'p',t('All recorded tasks are resolved. Review remaining evidence separately.','已登记任务均已解决，请另行核对剩余证据。'))
-    for(const rank of [1,2,3]){
+    for(const rank of [0,1,2,3]){
       const indices=buckets[rank]
       if(!indices.length)continue
       const group=add(plan,'div',null,'priorityGroup')
       group.dataset.rank=rank
-      add(group,'h3',priorityName(rank)+' · '+indices.length)
-      add(group,'small',reasons[rank])
+      add(group,'h3',(rank?priorityName(rank):t('Confirmed issues','已确认问题'))+' · '+indices.length)
+      add(group,'small',reasons[rank]||t('Check ownership, deadlines and retest evidence.','核对责任人、截止日期和复测依据。'))
       for(const i of indices)task(group,i)
     }
     if(excluded.length){
