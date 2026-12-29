@@ -1392,6 +1392,7 @@ function homeView(){
       openProjects()
     }
   }
+  if(homeExpanded&&steps.some(x=>x.client&&x.task))remediationButton(panel,'')
 }
 
 let homeTarget=null
@@ -2099,6 +2100,7 @@ function clientDesk(){
   select.add(new Option(clients.length?t('All clients','全部客户'):t('All projects','全部项目'),''))
   for(const c of clients)select.add(new Option(c.name,c.id))
   select.value=activeClient
+  if(clients.length)remediationButton(row,activeClient)
   select.disabled=batchActive
   select.onchange=()=>{guidedReview.leave();selectClient(select.value);projectView()}
   const client=clients.find(c=>c.id===activeClient)
@@ -2330,7 +2332,7 @@ el('projects').ontoggle=()=>{
 el('projectRefresh').onclick=()=>projectsAction()
 // Refresh visible results only. The server owns scheduling, including when this tab is closed.
 setInterval(async()=>{
-  if(document.hidden || document.querySelector('.governForm[open]') || projectLoading || (!projectData.reminders?.length&&!projectData.sites.some(s=>s.days||s.grant)))return
+  if(document.hidden || el('remediationCenter') || document.querySelector('.governForm[open]') || projectLoading || (!projectData.reminders?.length&&!projectData.sites.some(s=>s.days||s.grant)))return
   const previous=projectData
   try{
     const next=await projectAPI()
@@ -2934,23 +2936,7 @@ function remediation(list,d,tasks){
           try{
             const result=await (await archiveRequest(path+'/'+x.key+'/compare/'+later.value)).json()
             if(serial!==id)return
-            proof.replaceChildren()
-            add(proof,'strong',result.rules_changed?
-              t('Rules changed · Repeat both checks with the same version','规则版本变化 · 请用同一版本重新建立基线并复测'):({same:t('Evidence unchanged','证据未变'),changed:t('Evidence changed','证据有变化'),
-              absent:t('No matching evidence this time','本次未发现对应证据'),inconclusive:t('Sources differ or coverage is incomplete','来源不同或证据不完整，暂不能判断')})[result.outcome])
-            add(proof,'p',t('Verify the scope and changes manually. A missing observation does not prove a fix.','请人工核对适用范围和整改结果。未再观测到不代表修复成功。'))
-            for(const [title,rows,time] of [[t('Baseline','基线'),result.before,d.started_utc],[t('Retest','复测'),result.after,result.started]]){
-              add(proof,'strong',title+' · '+new Date(time).toLocaleString())
-              if(!rows.length)add(proof,'p',t('No match','未匹配'))
-              for(const r of rows){
-                if('available' in r)add(proof,'p',[r.available?t('Text available','有正文'):t('Text unavailable','无正文'),r.truncated?t('Truncated','已截断'):'',r.empty.length?t('Empty pages ','空白页 ')+r.empty.join(', '):''].filter(Boolean).join(' · '))
-                if(r.status)add(proof,'p',label(r.topic)+' · '+label(r.status))
-                if(r.flags?.length)add(proof,'p',r.flags.map(f=>({duration:t('Duration','期限'),recipient:t('Recipient','接收方'),purpose:t('Purpose','目的')})[f]).join(' · '))
-                for(const [host,type,n] of r.requests||[])add(proof,'p',host+' · '+type+' × '+n)
-                for(const [name,domain,secure,http,same] of r.cookies||[])add(proof,'p',name+' @ '+domain+' · Secure='+secure+' · HttpOnly='+http+' · SameSite='+same)
-                for(const quote of r.quotes||[r.quote])if(quote)add(proof,'p',quote)
-              }
-            }
+            showRetestEvidence(proof,result,d.started_utc)
           }catch{if(serial===id)proof.textContent=x.key.startsWith('page:')?t('Repeat this page set successfully before comparing.','请先成功复测相同的页面组合。'):t('Retest unavailable. Refresh records.','复测不可用，请刷新记录。')}
         }
         const verify=add(controls,'button',t('Compare evidence','比对证据'))

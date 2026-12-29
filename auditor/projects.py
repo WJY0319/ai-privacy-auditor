@@ -425,3 +425,25 @@ def client_delivery_status():
                 continue
             result[client] = "confirmed" if state["current"] else "changed"
         return result
+
+
+@router.get("/clients/remediation")
+def client_remediation():
+    """List saved client tasks, including closed tasks and removed projects, without notes."""
+    today = date.today().isoformat()
+    with database() as db:
+        setup(db)
+        db.execute("BEGIN")
+        groups = {}
+        for sid, task, owner, due, state, linked, client, name, site, project, started in db.execute("""
+                SELECT r.baseline,r.task,r.owner,r.due_date,r.state,r.retest IS NOT NULL,
+                       c.id,c.name,e.name,e.project,s.started
+                FROM remediation r JOIN evidence_scope e ON e.snapshot=r.baseline
+                JOIN clients c ON c.id=e.client JOIN snapshots s ON s.id=r.baseline
+                ORDER BY r.state='resolved',r.due_date IS NULL,r.due_date,c.name,e.name,s.started DESC,r.task"""):
+            groups.setdefault(sid, []).append(dict(id=sid, task=task, owner=owner, due=due,
+                state=state, linked=bool(linked), client=client, name=name, site=site,
+                project=project, started=started))
+        for sid, tasks in groups.items():
+            governance.task_topics(db, sid, tasks)
+        return dict(today=today, tasks=[task for group in groups.values() for task in group])

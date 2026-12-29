@@ -90,6 +90,11 @@ def followup_script():
     return FileResponse(Path(__file__).with_name("followup.js"), media_type="text/javascript")
 
 
+@app.get("/remediation.js", include_in_schema=False)
+def remediation_script():
+    return FileResponse(Path(__file__).with_name("remediation.js"), media_type="text/javascript")
+
+
 @app.get("/guided.js", include_in_schema=False)
 def guided_script():
     return FileResponse(Path(__file__).with_name("guided.js"), media_type="text/javascript")

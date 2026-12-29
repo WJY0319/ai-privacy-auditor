@@ -19,7 +19,7 @@ async def draft(report, lang, short):
     # Resolve only packaged UI assets. No local server, history, model or remote scripts.
     origin = "https://auditor.invalid/"
     assets = {origin + name: name for name in (
-        "ui.js", "guided.js", "delivery.js", "ai_setup.js", "followup.js", "workspace.css")}
+        "ui.js", "remediation.js", "guided.js", "delivery.js", "ai_setup.js", "followup.js", "workspace.css")}
     assets[origin] = "index.html"
 
     async def serve(route):

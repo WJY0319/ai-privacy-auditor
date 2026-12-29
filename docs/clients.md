@@ -12,6 +12,18 @@ Open **Clients & projects** to see the local client list. Choose **Overdue tasks
 
 「交付待确认」表示已有可汇总的资料，尚未人工登记交付，分享前仍需复核。「交付后有变化」表示最新记录与上次确认时不同，请核对后决定是否需要再次交付。打开列表不会发送邮件或访问客户网站。
 
+## Remediation center / 整改管理中心
+
+1. In **Clients & projects**, choose **Remediation**. From a client profile the list starts with that client selected. Switch to **All clients** to see saved tasks across clients, including archived sites. Independent reviews stay in their own reports.
+2. The list starts with open tasks, earliest deadline first. Combine owner, deadline, status and retest filters. Date ranges include both endpoints. Overdue and due-today counts exclude resolved work. **Clear filters** also shows resolved tasks.
+3. Choose **Update** to inspect the original finding and edit the owner, deadline, status and internal notes. Save each task separately. If another window changed the task, copy your draft before reloading.
+4. Select an existing retest or explicitly confirm a new visit to the authorized address. Compare the evidence and save the task to keep the link. For page-specific tasks repeat the same set of pages. A retest link does not establish resolution. Mark the task resolved only after verification.
+
+1. 在「客户与项目」点击「整改管理中心」。从客户详情进入时默认选中该客户，可改选「全部客户」。这里汇总已登记的客户任务，包括已归档项目。独立审计仍在原报告中跟进。
+2. 默认按截止日期从早到晚显示未完成任务。可组合筛选负责人、截止日期、处理状态和复测情况。自选日期包含首尾两天，逾期和今天到期只统计未完成任务。清除筛选后可查看已解决记录。
+3. 点击「跟进」，核对原始发现，填写负责人、截止日期、处理状态和内部备注，逐项保存。遇到其他页面修改同一任务的提示时，请先复制自己的草稿再重新读取。
+4. 选择已有复测报告，或确认访问授权网址开展复测。核对前后证据后，点击「保存整改」保留关联。涉及子页面的任务需要按相同页面范围复测。请人工核实后再标记为已解决。
+
 ## Guided review
 
 Choose **Client workspace** on first use or **Clients & projects** in the sidebar. The highlighted step goes to one outstanding action for the selected client. Overdue saved tasks take priority. The next available action may open an eligible site, an authorization form, a saved task or the archive. You can always choose another site directly. Adding a client site opens its paused authorization form. Saving an active approval focuses **Check now & save**. Only pressing the check button starts the manual visit. On success, **Latest report** receives focus.

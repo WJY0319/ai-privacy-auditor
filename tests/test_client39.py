@@ -165,3 +165,31 @@ class ClientReport(unittest.TestCase):
         self.visit("2026-02-01", "潜在差异，需核实")
         self.assertEqual(self.c.get(path).json(), {client:"changed", other:"empty"})
         self.assertEqual(self.scan.await_count, 2)
+
+    def test_remediation_list_includes_archived_and_closed_without_notes(self):
+        first = self.visit("2026-01-01", "潜在差异，需核实")
+        second = self.visit("2026-02-01", "有相关表述")
+        self.c.put("/history/"+first+"/tasks/row:0", json=dict(state="resolved", note="private note",
+                   owner="Team", revision=0, retest=second, due_date="2000-01-01"))
+        self.c.delete(self.url)
+        response = self.c.get("/projects/clients/remediation")
+        self.assertEqual(response.status_code, 200)
+        tasks = response.json()["tasks"]
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0]["state"], "resolved")
+        self.assertTrue(tasks[0]["linked"])
+        self.assertEqual(tasks[0]["topic"], "Cookie")
+        self.assertEqual(tasks[0]["owner"], "Team")
+        for secret in ["private note", "Secret ref", "private contact", "notice"]:
+            self.assertNotIn(secret, response.text)
+        self.assertEqual(self.scan.await_count, 2)
+
+    def test_center_editor_reads_only_the_selected_task(self):
+        first = self.visit("2026-01-01", "潜在差异，需核实", "")
+        path = "/history/"+first+"/tasks"
+        for task, note in [("row:0","one private note"),("coverage","another private note")]:
+            self.assertEqual(self.c.put(path+"/"+task, json=dict(state="pending", revision=0, note=note)).status_code, 200)
+        result = self.c.get(path, params={"only":"coverage"})
+        self.assertEqual(list(result.json()["records"]), ["coverage"])
+        self.assertNotIn("one private note", result.text)
+        self.assertEqual(len(self.c.get(path).json()["records"]), 2)

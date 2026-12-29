@@ -231,13 +231,14 @@ def candidates(db, key):
 
 
 @router.get("/{key}/tasks")
-def tasks(key: str):
+def tasks(key: str, only: str | None = None):
     with database() as db:
         read(db, key)
         task_table(db)
         records = {task: dict(owner=owner, due_date=due, state=state, note=note, retest=retest, revision=rev, updated=updated)
                    for task, state, note, retest, rev, updated, owner, due in db.execute(
-                       "SELECT task,state,note,retest,revision,updated,owner,due_date FROM remediation WHERE baseline=?", (key,))}
+                       """SELECT task,state,note,retest,revision,updated,owner,due_date FROM remediation
+                           WHERE baseline=? AND (? IS NULL OR task=?)""", (key, only, only))}
         return dict(records=records, candidates=candidates(db, key))
 
 

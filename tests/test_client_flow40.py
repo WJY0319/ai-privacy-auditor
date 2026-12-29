@@ -26,6 +26,7 @@ class ClientFlow(unittest.TestCase):
         self.enterContext(patch.object(history, "DB", Path(tmp) / "history.sqlite3"))
         self.enterContext(patch.object(projects, "public", AsyncMock(return_value=True)))
         client = self.enterContext(TestClient(app))
+        self.api = client
         pw = self.enterContext(sync_playwright())
         browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True)
         self.addCleanup(browser.close)
@@ -1573,4 +1574,120 @@ class ClientFlow(unittest.TestCase):
         p.click(".clientBoard > button")
         p.wait_for_selector(".clientLine[data-status=pending]")
         self.assertEqual(p.inner_text(".clientFilters [data-filter=pending] strong"), "1")
+        self.assertFalse(self.errors)
+
+    def seed_remediation(self):
+        c = self.api
+        c.headers.update({"X-History":"1"})
+        scan = self.enterContext(patch.object(projects, "scan", AsyncMock()))
+        self.enterContext(patch("auditor.app.finish", lambda d, regions: d))
+        paths = []
+        for i, (client, site, owner, due, state) in enumerate([
+            ("Harbour Capital", "Client portal", "Alex", "2000-01-01", "active"),
+            ("Pine Retail", "Online store", "", None, "pending"),
+            ("Cloud Studio", "Careers", "Sam", "2000-01-01", "resolved")]):
+            key = c.post("/projects/clients", json=dict(name=client)).json()["id"]
+            project = c.post("/projects", json=dict(client=key, name=site, url=f"https://example.org/{i}")).json()["id"]
+            root = "/projects/"+project
+            c.put(root+"/grant", json=dict(client=key, reference="local", start="2000-01-01", end="2099-01-01"))
+            scan.return_value = sample("", "2026-01-01")
+            first = c.post(root+"/run").json()["id"]
+            path = "/history/"+first+"/tasks/coverage"
+            paths.append(path)
+            self.assertEqual(c.put(path, json=dict(owner=owner, state=state, due_date=due,
+                note="Internal notes only", revision=0)).status_code, 200)
+        self.page.click("#tryProject")
+        self.page.wait_for_selector(".clientLine")
+        self.page.click("#clientDesk .remediationOpen")
+        self.page.wait_for_selector(".centerTask")
+        return scan, paths
+
+    def test_remediation_center_filters_retest_and_close(self):
+        p = self.page
+        scan, paths = self.seed_remediation()
+        rows = p.locator(".centerTask")
+        self.assertEqual(rows.count(), 2)
+        self.assertNotIn("Internal notes only", p.inner_text("#remediationCenter"))
+        p.select_option("#center-owner", "none")
+        self.assertIn("Pine Retail", rows.first.inner_text())
+        p.select_option("#center-owner", ":Alex")
+        p.select_option("#center-state", "active")
+        p.select_option("#center-due", "range")
+        p.fill("#center-from", "2000-01-01")
+        p.fill("#center-to", "2000-01-01")
+        p.select_option("#center-linked", "no")
+        self.assertEqual(rows.count(), 1)
+        p.select_option("#center-due", "late")
+        rows.first.click()
+        p.wait_for_selector(".centerRun")
+        self.assertIn("official policy", p.inner_text(".centerContext"))
+        p.fill("#remediationCenter textarea", "Updated internally")
+        p.once("dialog", lambda d: d.dismiss())
+        p.keyboard.press("Escape")
+        self.assertEqual(p.input_value("#remediationCenter textarea"), "Updated internally")
+        self.assertEqual(scan.await_count, 3)
+        scan.return_value = sample("Updated policy", "2026-02-01")
+        p.once("dialog", lambda d: d.accept())
+        p.click(".centerRun")
+        p.wait_for_selector("#remediationCenter .retestProof strong")
+        self.assertEqual(p.input_value("#center-status"), "active")
+        p.select_option("#center-status", "resolved")
+        p.click(".centerSave")
+        p.wait_for_selector(".centerNotice:has-text('Saved')")
+        self.assertEqual(rows.count(), 0)
+        p.click(".centerTools button")
+        p.select_option("#center-linked", "yes")
+        p.select_option("#center-state", "resolved")
+        self.assertEqual(rows.count(), 1)
+        self.assertIn("Harbour Capital", rows.first.inner_text())
+        self.assertNotIn("Overdue", rows.first.inner_text())
+        saved = self.api.get(paths[0].rsplit("/", 1)[0]).json()["records"]["coverage"]
+        self.assertEqual(saved["note"], "Updated internally")
+        self.assertTrue(saved["retest"])
+        self.assertEqual(scan.await_count, 4)
+        p.click(".centerHead button")
+        p.wait_for_selector(".clientFilters [data-filter=late] strong:has-text('0')")
+        self.assertFalse(self.errors)
+
+    def test_remediation_center_conflict_and_mobile(self):
+        p = self.page
+        p.click("#lang button[aria-pressed=false]")
+        scan, paths = self.seed_remediation()
+        p.set_viewport_size(dict(width=320,height=680))
+        p.select_option("#center-client", label="Harbour Capital")
+        self.assertEqual(p.locator(".centerTask").count(), 1)
+        self.assertTrue(p.evaluate("document.querySelector('.centerBody').scrollWidth<=document.querySelector('.centerBody').clientWidth"))
+        p.click(".centerTask")
+        p.fill("#remediationCenter textarea", "keep this draft")
+        self.api.put(paths[0], json=dict(revision=1, state="active", note="newer edit"))
+        p.click(".centerSave")
+        p.wait_for_selector(".centerNotice:has-text('其他页面')")
+        self.assertEqual(p.input_value("#remediationCenter textarea"), "keep this draft")
+        self.assertTrue(p.is_disabled(".centerSave"))
+        self.assertTrue(p.evaluate("document.querySelector('.centerBody').scrollWidth<=document.querySelector('.centerBody').clientWidth"))
+        self.assertEqual(scan.await_count, 3)
+        self.assertFalse(self.errors)
+
+    def test_remediation_reassignment_and_inactive_grant(self):
+        p = self.page
+        scan, paths = self.seed_remediation()
+        p.select_option("#center-owner", "none")
+        p.click(".centerTask")
+        p.fill(".taskControls input[type=text], .taskControls input:not([type])", "Data team")
+        p.fill("#remediationCenter input[type=date]", "2027-04-10")
+        p.select_option("#center-status", "active")
+        p.click(".centerSave")
+        p.wait_for_selector(".centerNotice:has-text('Saved')")
+        self.assertEqual(p.locator(".centerTask").count(), 0)
+        p.select_option("#center-owner", label="Data team")
+        self.assertIn("2027-04-10", p.inner_text(".centerTask"))
+        site = next(s for s in self.api.get("/projects").json()["sites"] if s["name"]=="Online store")
+        response = self.api.put("/projects/"+site["id"]+"/grant", json=dict(client=site["grant"]["client"],
+            reference="local", start="2000-01-01", end="2099-01-01", enabled=False))
+        self.assertEqual(response.status_code, 200)
+        p.click(".centerTask")
+        p.once("dialog", lambda d: d.accept())
+        p.click(".centerRun")
+        p.wait_for_selector(".centerNotice:has-text('authorization')")
+        self.assertEqual(scan.await_count, 3)
         self.assertFalse(self.errors)

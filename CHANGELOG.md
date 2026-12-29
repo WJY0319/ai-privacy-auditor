@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Filter saved remediation across clients by owner, due dates, status and retest links. Update assignments, compare evidence and record verified outcomes in the local remediation center.
+
 - Search and filter clients by urgent work, overdue remediation, unconfirmed delivery and changes since confirmation. Return from client details without losing the current filter.
 
 - Bring client coverage, priority items, evidence, remediation and PDF delivery together. Record delivery manually on this device and flag changes to previously confirmed report records.
