@@ -151,7 +151,11 @@ def validate(data, restore=False):
                     def schema(conn):
                         return [(name, stmt) for name, stmt in conn.execute(sql)]
                     # Only migrate complete known historical schemas.
-                    before_delivery = [pair for pair in schema(clean) if pair[0] != "client_delivery"]
+                    # Older backups may predate per-finding review records.
+                    expected = schema(clean)
+                    if not any(name == "finding_reviews" for name, _ in schema(db)):
+                        expected = [pair for pair in expected if pair[0] != "finding_reviews"]
+                    before_delivery = [pair for pair in expected if pair[0] != "client_delivery"]
                     previous = [pair for pair in before_delivery if pair[0] not in ("correspondence", "supporting_files")]
                     if schema(db) == previous:
                         from .correspondence import tables
@@ -159,6 +163,8 @@ def validate(data, restore=False):
                     if schema(db) == before_delivery:
                         from .governance import delivery_table
                         delivery_table(db)
+                    if schema(db) == expected:
+                        history.review_table(db)
                     if schema(clean) != schema(db):
                         raise ValueError
                 for (key,) in db.execute("SELECT id FROM snapshots"):

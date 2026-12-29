@@ -47,6 +47,15 @@ def evidence(report):
         if topic not in seen and topic in {"跨境传输", "删除请求", "撤回同意", "共享", "第三方", "数据保留"}:
             rows[f"notice:{i}"] = dict(topic=topic, refs=[], citations=[item])
             seen.add(topic)
+    for i, item in enumerate(report.get("pages", [])):
+        if "report" not in item:
+            continue
+        for task, row in evidence(item["report"]).items():
+            if not task.startswith("notice:"):
+                rows[f"page:{i}:{task}"] = dict(row, page=item["path"], source=item["report"]["policy"].get("source"))
+        if item["consistency"]["wording"] == "different":
+            rows[f"page:{i}:wording"] = dict(topic="政策覆盖", page=item["path"], refs=[], citations=[],
+                                                   source=item["report"]["policy"].get("source"))
     return rows
 
 
@@ -69,7 +78,8 @@ def portfolio(db, client):
         saved = list(db.execute("""SELECT task,state,due_date,retest FROM remediation WHERE baseline=?
             ORDER BY task""", (sid,)))
         related = correspondence.delivery_topics(db, sid)
-        if not related and not saved and (not site or len(site["points"]) >= 8):
+        reviews = history.latest_reviews(db, sid)
+        if not related and not saved and not reviews and (not site or len(site["points"]) >= 8):
             continue
         report = history.read(db, sid)
         scope = report["engagement"]
@@ -83,18 +93,19 @@ def portfolio(db, client):
             if latest_rules.setdefault(project, rules) != rules:
                 observation["different_rules"] = True
             site["points"].append(observation)
-        if not latest and not saved:
+        if not latest and not saved and not reviews:
             continue
         rows = evidence(report)
         def entry(task):
             return dict(name=title, url=url, id=sid, started=report["started_utc"], key=task,
-                        source=report["policy"].get("source"), **rows[task])
+                        **{"source": report["policy"].get("source"), **rows[task]},
+                        **({"review": reviews[task]} if task in reviews else {}))
         for task, state, due, retest in saved:
             tasks.append(dict(entry(task), state=state, due=due, retest=retest,
                               overdue=bool(due and state != "resolved" and due < date.today().isoformat())))
-        if latest:
+        if latest or reviews:
             tracked = {r[0] for r in saved}
-            findings.extend(entry(k) for k in rows if k not in tracked)
+            findings.extend(entry(k) for k in rows if k not in tracked and (latest or k in reviews))
     paired = [s["points"] for s in sites if s["status"] != "failed" and len(s["points"]) >= 2 and
               all(not x["gap"] and not x.get("different_rules") for x in s["points"][:2]) and
               s["points"][0]["version"] and s["points"][0]["version"] == s["points"][1]["version"]]

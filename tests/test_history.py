@@ -78,6 +78,26 @@ class Remediation(unittest.TestCase):
                                                 citations=[dict(quote=quote)])]))
         return report
 
+    def test_review_scoped_to_page_snapshot_and_deletion(self):
+        from auditor.portfolio import evidence
+        from auditor.history import database
+        report = self.baseline()
+        child = self.baseline(quote="60 days")
+        child["policy"]["source"] = "https://example.org/second-policy"
+        report["pages"] = [dict(path="/about", report=child, consistency=dict(wording="different"))]
+        key = self.store(report)
+        path = "/history/"+key
+        reviews = path+"/reviews/"
+        for task in ("page:0:row:0", "page:0:wording"):
+            self.assertEqual(self.client.put(reviews+task, json=dict(revision=0, outcome="explained")).status_code, 200)
+        self.assertEqual(evidence(report)["page:0:row:0"]["source"],child["policy"]["source"])
+        self.assertFalse(self.client.get(reviews+"row:0").json())
+        other = self.store(self.baseline("2026-04-01"))
+        self.assertFalse(self.client.get("/history/"+other+"/delivery").json()["reviews"])
+        self.assertEqual(self.client.delete(path).status_code, 200)
+        with database() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM finding_reviews").fetchone(),(0,))
+
     def test_independent_work_exposes_only_resumption_metadata(self):
         c = self.client
         first = self.store(self.baseline(quote="Private quotation"))

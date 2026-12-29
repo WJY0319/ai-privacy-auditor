@@ -67,7 +67,7 @@ Builds are unsigned. Check [security prompts and compatibility](docs/portable.md
 
 1. Select **Run demo** → **Save locally**. The simulated visit shows three cross-site hosts and one cookie.
 2. Choose **New review** → **Advanced options** → **Run changed demo** → **Save locally**.
-3. In **Local history & changes**, reopen the **earlier** report. Expand **Remediation & retests** and select the later record on the **Retention** task.
+3. In **Local history & changes**, reopen the **earlier** report. Expand **Review findings, remediation & retests** and select the later record on the **Retention** task.
 
 The notice now says **90 days** instead of **180 days**. Check deletion logs and backup schedules before closing the task. The browser cannot verify server-side deletion.
 

@@ -586,7 +586,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
   let data=null,failed=false
   function show(which){
     briefViews.set(d,which)
-    const remaining=ordered.filter(({i})=>!resolved(i))
+    const remaining=ordered.filter(({x})=>stillOpen(x,data))
     const focusTitle=card.focusTitle||original
     heading.textContent=which==='materials'?t('Check what you have before asking for more','先核对已有材料，再请客户补充'):
       which==='plan'&&remaining.length?t('Review open tasks in priority order','按优先顺序核对未解决的任务'):focusTitle
@@ -627,6 +627,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       return {g,counts,outstanding,done,rank,order}
     }).sort((a,b)=>a.order-b.order||a.rank-b.rank)
     for(const {g,counts,outstanding,done} of items){
+      if(!counts&&g.indices.length&&g.indices.every(i=>dismissed(data?.reviews?.[tasks[i].key])))continue
       const row=add(materials,'article',null,'requestSummary')
       row.dataset.topic=g.key
       const top=add(row,'div',null,'actionTitle')
@@ -648,12 +649,12 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
     note(plan)
     add(plan,'p',t('Check the facts before changing the site. Priority indicates what to review first, not a legal finding.',
       '按以下顺序核实情况，确认有问题再安排整改。优先级不代表违法程度。'))
-    const closed=[]
+    const closed=[],excluded=[]
     const reasons=[null,t('The policy and the observation may conflict. Compare the same conditions first.','政策与观测可能不一致，先核对是否处于相同条件。'),
       t('Information is missing or the purpose is unclear. Ask for supporting records.','证据不足或用途不清，先请负责人提供记录。'),
       t('Check the wording against everyday practice.','对照日常操作，确认政策表述与实际做法一致。')]
     const buckets=[[],[],[],[]]
-    for(const {x,i} of ordered)(resolved(i)?closed:buckets[x.rank]).push(i)
+    for(const {x,i} of ordered)(dismissed(data?.reviews?.[x.key])?excluded:resolved(i)?closed:buckets[x.rank]).push(i)
     function task(parent,i){
       const x=tasks[i]
       const checks=taskChecks(groups,i)
@@ -663,9 +664,13 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       add(head,'strong',followupId(i)+' · '+plainTaskTitle(d,x))
       const state=data?.tasks[x.key]
       if(state)add(head,'small',resolved(i)?t('Resolved','已解决'):state.state==='active'?t('In progress','处理中'):t('Pending','待处理'),'actionState')
+      const review=data?.reviews?.[x.key]
+      if(reviewLine(review))add(row,'p',reviewLine(review),'humanVerdict')
       const source=taskRow(d,x.key)
       add(row,'p',source?findingSummary(source)[0]:x.reason)
-      if(resolved(i)){
+      if(dismissed(review)){
+        add(row,'small',t('No corrective action suggested for this finding.','本项无需安排整改。'))
+      }else if(resolved(i)){
         add(row,'small',state.retest?t('Retest linked. Check the result in the task.','已关联复测记录，请在任务中核对结果。'):
           t('Marked resolved without a linked retest. Check the supporting records.','已标记解决，未关联复测记录。请核对处理依据。'),'resolutionNote')
       }else{
@@ -689,6 +694,11 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
       add(group,'h3',priorityName(rank)+' · '+indices.length)
       add(group,'small',reasons[rank])
       for(const i of indices)task(group,i)
+    }
+    if(excluded.length){
+      const group=add(plan,'details',null,'excludedTasks')
+      add(group,'summary',t('No action after review','复核后无需整改')+' · '+excluded.length)
+      for(const i of excluded)task(group,i)
     }
     if(closed.length){
       const done=add(plan,'details',null,'doneTasks')

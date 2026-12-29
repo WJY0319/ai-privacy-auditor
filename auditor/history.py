@@ -163,7 +163,66 @@ def compare_saved(first: str, second: str):
 
 # Annotations live outside the signed snapshot. Deleting a later observation
 # invalidates the link only, while deleting the baseline removes its work log.
+def review_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS finding_reviews (
+        snapshot TEXT NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
+        task TEXT NOT NULL, revision INTEGER NOT NULL, outcome TEXT NOT NULL,
+        reviewer TEXT NOT NULL, rationale TEXT NOT NULL, updated TEXT NOT NULL,
+        PRIMARY KEY(snapshot, task, revision))""")
+
+
+class FindingReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    outcome: Literal["confirmed", "explained", "false_positive", "needs_evidence", "unreviewed"]
+    revision: int = Field(ge=0, strict=True)
+    reviewer: str = Field(default="", max_length=100)
+    rationale: str = Field(default="", max_length=500)
+
+
+def latest_reviews(db, key, *, private=False):
+    fields = ",r.reviewer,r.rationale" if private else ""
+    rows = db.execute(f"""SELECT r.task,r.outcome,r.revision,r.updated{fields}
+        FROM finding_reviews r JOIN (
+            SELECT task,MAX(revision) AS revision FROM finding_reviews WHERE snapshot=? GROUP BY task
+        ) latest ON latest.task=r.task AND latest.revision=r.revision
+        WHERE r.snapshot=? ORDER BY r.task""", (key, key))
+    return {task: dict(outcome=outcome, revision=rev, updated=updated,
+                       **(dict(reviewer=extra[0], rationale=extra[1]) if private else {}))
+            for task, outcome, rev, updated, *extra in rows}
+
+
+@router.get("/{key}/reviews/{task}")
+def review_log(key: str, task: str):
+    with database() as db:
+        if task not in valid_tasks(read(db, key)):
+            raise HTTPException(422, "Unknown finding")
+        review_table(db)
+        return [dict(outcome=outcome, revision=rev, updated=updated, reviewer=name, rationale=note)
+                for outcome, rev, updated, name, note in db.execute(
+                    """SELECT outcome,revision,updated,reviewer,rationale FROM finding_reviews
+                       WHERE snapshot=? AND task=? ORDER BY revision DESC""", (key, task))]
+
+
+@router.put("/{key}/reviews/{task}")
+def record_review(key: str, task: str, edit: FindingReview):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if task not in valid_tasks(read(db, key)):
+            raise HTTPException(422, "Unknown finding")
+        review_table(db)
+        rev = db.execute("SELECT MAX(revision) FROM finding_reviews WHERE snapshot=? AND task=?",
+                         (key, task)).fetchone()[0] or 0
+        if rev != edit.revision:
+            raise HTTPException(409, "Review changed")
+        updated = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT INTO finding_reviews VALUES (?,?,?,?,?,?,?)",
+                   (key, task, rev+1, edit.outcome, edit.reviewer, edit.rationale, updated))
+        return dict(outcome=edit.outcome, revision=rev+1, updated=updated,
+                    reviewer=edit.reviewer, rationale=edit.rationale)
+
+
 def task_table(db):
+    review_table(db)
     db.execute("""CREATE TABLE IF NOT EXISTS remediation (
         baseline TEXT REFERENCES snapshots(id) ON DELETE CASCADE,
         task TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL,
@@ -239,7 +298,7 @@ def tasks(key: str, only: str | None = None):
                    for task, state, note, retest, rev, updated, owner, due in db.execute(
                        """SELECT task,state,note,retest,revision,updated,owner,due_date FROM remediation
                            WHERE baseline=? AND (? IS NULL OR task=?)""", (key, only, only))}
-        return dict(records=records, candidates=candidates(db, key))
+        return dict(records=records, candidates=candidates(db, key), reviews=latest_reviews(db, key, private=True))
 
 
 class TaskEdit(BaseModel):

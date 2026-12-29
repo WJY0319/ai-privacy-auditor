@@ -87,6 +87,10 @@ class FollowUp(unittest.TestCase):
         with closing(sqlite3.connect(":memory:")) as db:
             vault.configure(db)
             projects.setup(db)
+            db.execute("DROP TABLE finding_reviews")
+            with closing(sqlite3.connect(":memory:")) as previous:
+                previous.deserialize(vault.validate(db.serialize(), restore=True))
+                self.assertEqual(previous.execute("SELECT count(*) FROM finding_reviews").fetchone(), (0,))
             db.execute("DROP TABLE client_delivery")
             migrated = vault.validate(db.serialize(), restore=True)
             with closing(sqlite3.connect(":memory:")) as restored_db:

@@ -55,6 +55,41 @@ class ClientReport(unittest.TestCase):
         self.assertIsNone(record(changed, False).json()["confirmed"])
         self.assertEqual(self.scan.await_count, 2)
 
+    def test_private_review_log_and_client_projection(self):
+        key = self.visit("2026-01-01", "潜在差异，需核实")
+        base = "/history/" + key
+        path = base + "/reviews/row:0"
+        original = self.c.get(base).content
+        client = self.c.get(self.report).json()
+        version = client["delivery"]["version"]
+        for value in ("invalid", None):
+            self.assertEqual(self.c.put(path, json=dict(outcome=value, revision=0)).status_code, 422)
+        self.assertEqual(self.c.put(base+"/reviews/row:99", json=dict(outcome="confirmed", revision=0)).status_code, 422)
+        for rev, outcome in enumerate(("confirmed", "explained", "false_positive", "needs_evidence", "unreviewed")):
+            change = dict(outcome=outcome, revision=rev, reviewer="Private reviewer", rationale="Private reason")
+            self.assertEqual(self.c.put(path, json=change).status_code, 200)
+            self.assertEqual(self.c.put(path, json=change).status_code, 409)
+            public = self.c.get(base+"/delivery").json()
+            self.assertEqual(public["reviews"]["row:0"]["outcome"], outcome)
+            self.assertNotIn("Private", str(public))
+            self.assertFalse(public["tasks"])
+            report = self.c.get(self.report).json()
+            self.assertEqual(report["findings"][0]["review"]["outcome"], outcome)
+            self.assertNotIn("Private reviewer", str(report))
+            self.assertNotIn("Private reason", str(report))
+            self.assertNotEqual(report["delivery"]["version"], version)
+            version = report["delivery"]["version"]
+        self.assertEqual(self.c.get(base).content, original)
+        self.assertEqual([r["revision"] for r in self.c.get(path).json()], [5,4,3,2,1])
+        self.assertEqual(self.c.get(path,headers={"X-History":"0"}).status_code,403)
+        self.assertEqual(self.c.put(base+"/tasks/row:0",json=dict(revision=0,state="active",note="")).status_code,200)
+        self.assertEqual(self.c.get(self.report).json()["tasks"][0]["review"]["revision"],5)
+        backup = self.c.post("/vault/backup", content=self.pw).content
+        self.assertNotIn(b"Private reason",backup)
+        with patch.object(history, "DB", self.path.with_name("restore.db")):
+            self.assertEqual(self.c.post("/vault/restore", content=self.pw+b"\n"+backup).status_code,200)
+            self.assertEqual(self.c.get(path).json()[0]["rationale"],"Private reason")
+
     def test_trend_and_saved_work(self):
         first = self.visit("2026-01-01", "潜在差异，需核实")
         second = self.visit("2026-02-01", "有相关表述")

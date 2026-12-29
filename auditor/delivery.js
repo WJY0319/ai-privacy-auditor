@@ -357,6 +357,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
         return
       }
       await Promise.all([...paper.querySelectorAll('img')].map(img=>img.decode()))
+      await checkRecords()
       paper.classList.remove('draftPaper')
       for(const link of paper.querySelectorAll('a'))link.inert=false
       dialog.close()

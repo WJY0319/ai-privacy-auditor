@@ -119,15 +119,40 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 首页选择 **开始客户审计**。没有客户档案时，在同一页填写客户名称、获授权页面、凭据编号或简短说明和有效期。勾选授权确认，选择 **保存并核对范围**。保存时会检查域名并启用授权，不开启定期任务。核对网址与选填的地区清单后，点击 **检查并归档** 才会访问网页。尚未生效的授权请选 **分开登记**。交付复核时可选择仅在本次导出显示客户名称。
 
+## Human review / 人工复核
+
+Open **Review evidence** from a finding or select the open task count in the executive summary. Save locally if prompted. Check the evidence for the A-number and page, choose **Human review**, then **Save conclusion**. Open **Private notes and review history** to add an optional reviewer and rationale or read earlier decisions.
+
+从重点问题点击 **复核证据**，或点击管理层摘要中的待核实数量。按提示保存到本机，核对事项编号和页面，在 **人工复核** 中选择结论，点击 **保存结论**。可展开 **内部备注与复核历史**，填写复核人、依据或查看以往结论。
+
+| Outcome / 结论 | Effect on the client report / 客户报告如何呈现 |
+| --- | --- |
+| Confirmed issue / 已确认问题 | Prioritize open issues for corrective action and retesting. / 优先安排仍未解决的问题及复测。 |
+| Reasonable explanation / 合理解释 | Keep the evidence and conclusion. Omit the item from the follow-up checklist. / 保留证据及结论，从待跟进清单移除。 |
+| False positive / 误报 | Preserve the observation and identify the interpretation as a false positive. No further action is suggested. / 保留原始观测，标注误报，不再建议整改。 |
+| More evidence needed / 待补充证据 | Flag missing evidence and keep open work visible. / 标明需补证，保留未完成的跟进事项。 |
+
+Select **Not reviewed** and save to withdraw a conclusion. Every save records a local revision for this snapshot and task. New visits start separately. Review decisions do not modify the signed observations, close remediation records, change automated trend counts or establish legal liability. Close existing work separately if appropriate.
+
+选择 **未复核** 并保存可撤回当前结论。每次保存都为本次报告中的该项证据新增一条本地记录。新的审计需独立复核。人工结论不会修改原始证据、自动关闭整改任务、改写历史检测趋势或判定违法。已有整改任务如需关闭，请单独更新状态。
+
+The next client PDF uses saved conclusions. The full version keeps the evidence and review date alongside the original assessment. Private review names and notes stay out of the client copy. The separately entered export reviewer still appears. Review the preview and approve each new export. A changed record invalidates an older preview. Previously downloaded files remain unchanged.
+
+下次生成客户 PDF 时会自动采用已保存的结论。完整版同时保留原始判断、证据和复核日期。内部复核人及备注不会进入客户报告，交付时单独填写的报告复核人仍会显示。每次导出都要预览并确认，记录变更会使旧预览失效。已下载的文件不会被改写。
+
+Local review history is included in workspace backups. Storage is unencrypted by default. Avoid secrets and personal data. Deleting the original report deletes its local review history.
+
+本地复核历史随工作区一起备份。默认存储未加密，请避免填写敏感信息。删除原报告也会删除对应的本地复核历史。
+
 ## Remediation & retests / 整改任务与复测
 
-1. Open **Remediation & retests** under the executive summary. If prompted, choose **Save report to track tasks** to continue in place. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
+1. Open **Review findings, remediation & retests** under the executive summary. If prompted, choose **Save locally and review findings** to continue in place. Select Pending, In progress or Resolved, add a note of up to 1,000 characters and choose **Save task**. Filter by saved status. History shows the number of explicitly tracked and resolved tasks.
 2. For an archived client visit, choose **Retest & compare** on the task. The app checks authorization again, visits the approved URL and saves a new report. Check the comparison before saving the task. For other reviews, repeat the review and save it. For a website project, use **Check now & save** or a scheduled visit. Reopen the original report, refresh its records and choose the later review on the task. Confirm the same page or PDF version family. Only later reports of the same type and host are offered. Project baselines are restricted to the same project while it exists.
 3. Compare the two observations, then save the linked retest and your decision. Reopen a saved link with **Compare evidence**. The app compares the matching host, cookie metadata, policy wording or source coverage. Changes or missing evidence alone cannot prove a fix. Missing text, different policy sources or incomplete extraction can prevent comparison. Only a person marks a task resolved or reopens it.
 
 Each task retains its current state, note and one retest link. Edits require an explicit save. Local SQLite storage is unencrypted by default. Avoid secrets. Deleting the original report removes its task records. Deleting a retest detaches the link. Notes stay out of the evidence JSON, client PDF and model prompts. No cloud service or AI model is required.
 
-1. 在管理层摘要下展开 **整改任务与复测**。首次记录时，按提示选择 **保存报告并跟踪整改**，即可在原处继续。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
+1. 在管理层摘要下展开 **人工复核、整改与复测**。首次记录时，按提示选择 **保存到本机并复核发现**，即可在原处继续。选择待处理、处理中或已解决，填写最多 1,000 字符的备注，点击 **保存整改**。可按已保存的状态筛选，历史列表显示已跟踪和已解决的任务数。
 2. 客户归档报告可在任务内点击 **复测并比对**。系统重新检查授权，访问获授权的网址并保存新报告。核对证据后，点击 **保存整改** 才会关联复测。其他报告可重新审计并保存。网站项目可使用 **立即检查并保存** 或定期检查。重新打开原始报告，刷新记录，选择对应任务的后续报告。仅提供同类型、同主机且时间更晚的记录。项目仍存在时，项目基线只匹配该项目的后续观测。请确认是同一页面或同一份 PDF 的不同版本。
 3. 对照两次证据，保存复测关联与人工判断。之后可点 **比对证据** 重新查看。按任务对照主机请求、Cookie 元数据、政策措辞或正文覆盖范围。证据变化或本次未观测到均不能证明已修复。来源变化、文本缺失或提取不完整时可能无法判断。任务由人工关闭，也可重新打开。
 

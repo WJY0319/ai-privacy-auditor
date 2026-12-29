@@ -89,7 +89,7 @@ def delivery(key: str):
         tasks = {task: dict(state=state, due=due, retest=bool(retest), revision=rev)
                  for task, state, due, retest, rev in db.execute(
                      "SELECT task,state,due_date,retest,revision FROM remediation WHERE baseline=? ORDER BY task", (key,))}
-        return dict(tasks=tasks, topics=delivery_topics(db, key))
+        return dict(tasks=tasks, topics=delivery_topics(db, key), reviews=history.latest_reviews(db, key))
 
 
 @router.get("/{key}/followups")

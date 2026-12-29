@@ -1397,3 +1397,10 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
 .evidenceMark{font-weight:650;color:#285477}
 .evidenceMark.investigate{color:#8b480d}
 .evidenceMark.gap{color:#505967}
+.reviewEditor{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;padding:14px;background:#f0f6f5;border-radius:10px;margin-top:12px}
+.reviewEditor label{display:grid;gap:4px;flex:1 1 180px;font-size:14px;font-weight:600;min-width:0}
+.reviewEditor :is(select,input,textarea){width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit;border:1px solid #abc5be;border-radius:7px;padding:8px;color:var(--ink);background:white}
+.reviewEditor details,.reviewEditor small{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+.reviewEditor details label{margin-top:8px}
+.reviewEditor summary{font-size:14px;cursor:pointer}
+.humanVerdict{font-weight:600;color:#225770}

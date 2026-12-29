@@ -1914,7 +1914,7 @@ function printBar(root,values,total){
 }
 function followUpSheet(root,items,reportData){
   const ordered=reportData?reviewOrder(reportData,items):items.map((x,i)=>({x,i}))
-  const open=ordered.filter(({x})=>x.state!=='resolved')
+  const open=ordered.filter(({x})=>x.state!=='resolved'&&!dismissed(x.review))
   if(!open.length)return
   const sheet=add(root,'div',null,'followUp')
   if(open.length<=14)sheet.style.breakInside='avoid'
@@ -2189,6 +2189,8 @@ function portfolioView(root,client){
       coverBand(body,'5.0',t('CLIENT REVIEW','客户复核'),d.name,
         t('Privacy evidence & remediation','隐私审计证据与整改')+'   /   '+new Date(d.generated).toISOString().slice(0,16).replace('T',' ')+' UTC')
       add(body,'h2',t('01   Executive summary','01   管理层摘要'))
+      const reviewed=verdictSummary([...d.tasks,...d.findings].map(x=>x.review).filter(Boolean))
+      if(reviewed)add(body,'p',t('Human review · ','人工复核 · ')+reviewed,'humanVerdict')
       const stats=add(body,'div',null,'stats')
       const gaps=d.sites.filter(s=>s.status==='failed'||!s.points.length||s.points[0].gap).length
       for(const [title,n] of [[t('Current sites','当前网站'),d.sites.length],[t('Evidence gaps','证据缺口网站'),gaps],[t('Resolved','完成率'),completion],[t('Linked retests','已关联复测'),d.tasks.filter(x=>x.retest).length]]){
@@ -2197,12 +2199,13 @@ function portfolioView(root,client){
       const overdue=d.tasks.filter(x=>x.overdue).length
       const usable=d.sites.filter(s=>s.status!=='failed'&&s.points.length)
       const alerts=usable.reduce((sum,s)=>sum+s.points[0].alerts,0)
+      const openConflicts=[...d.tasks,...d.findings].some(x=>!dismissed(x.review)&&x.state!=='resolved'&&x.status?.startsWith('潜在'))
       const focus=overdue?t('Confirm an owner and a new review date for overdue work.','请先为逾期事项确认负责人和复核日期。'):
         gaps?t('Complete the missing evidence before drawing conclusions.','请先补齐缺失证据，再作判断。'):
-        alerts?t('Check each apparent conflict against the applicable wording.','逐项核对潜在差异与适用的政策条款。'):
+        alerts&&openConflicts?t('Check each apparent conflict against the applicable wording.','逐项核对潜在差异与适用的政策条款。'):
         t('Check the coverage and confirm which actions still need evidence.','核对审计范围，确认哪些事项仍需补充证据。')
       const observed=usable.length>0
-      add(body,'p',t('Potential discrepancies excluding failed checks · ','潜在差异（不含失败检查） · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
+      add(body,'p',t('Automated flags before human review · ','人工复核前的自动提示 · ')+(observed?alerts:'—')+'   /   '+t('Overdue tasks · ','逾期任务 · ')+overdue+'     '+focus,'officeNote')
       clientCharts(body,d,trend)
       add(body,'p',t('Each site contributes its latest two saved reviews only when both have adequate policy text and matching app and detection rule versions. Visits may have different dates. Failed attempts leave earlier evidence visible.','各站取最近两份应用和检测规则版本相同且政策正文覆盖充分的归档，检查日期可能不同。访问失败后仍显示此前证据。'))
       add(body,'small',t('Completion counts manually resolved tasks among all saved tasks, including removed projects. A linked retest does not prove resolution.','完成率为所有已保存任务中人工标记解决的比例，含已移除项目。关联复测不能证明整改完成。'))
@@ -2236,10 +2239,12 @@ function portfolioView(root,client){
         add(heading,'strong','A'+String(i+1).padStart(2,'0')+'   /   '+x.name+'   /   '+(x.topic==='政策覆盖'?t('Notice coverage','政策覆盖'):label(x.topic)))
         add(heading,'span',x.overdue?state+t(' · Overdue',' · 逾期'):state,'pill'+(x.overdue?' late':x.state==='resolved'?' done':''))
         add(a,'small',[x.url,x.started.slice(0,10),'#'+x.id.slice(0,16),x.key,x.due&&t('Due ','截止 ')+x.due,x.overdue&&t('Overdue','逾期'),x.retest&&t('Retest #','复测 #')+x.retest.slice(0,16)].filter(Boolean).join(' · '))
-        add(a,'p',[x.status&&label(x.status),x.host,x.refs.join(', '),x.status&&evidenceBasis(x),x.blocked?.length&&t('Blocked by this audit ','本次审计已阻止发送 ')+x.blocked.join(', ')].filter(Boolean).join(' · '))
+        if(reviewLine(x.review))add(a,'strong',reviewLine(x.review),'humanVerdict')
+        add(a,'p',[x.page,x.status&&label(x.status),x.host,x.refs.join(', '),x.status&&evidenceBasis(x),x.blocked?.length&&t('Blocked by this audit ','本次审计已阻止发送 ')+x.blocked.join(', ')].filter(Boolean).join(' · '))
         if(x.source)add(a,'small',x.source)
         for(const c of x.citations.flatMap(c=>[c,c.exception].filter(Boolean)))add(a,'blockquote','L'+c.line+'  '+c.quote+(c.partial||c.truncated?' …':''))
         add(a,'b',rule.refs)
+        if(dismissed(x.review))continue
         const specific=x.status?reviewAction(x):''
         const owner=x.status?reviewPrompt({...x,cookies:x.topic==='Cookie'})[0]:t('Policy owner','政策负责人')
         add(a,'div',t('Suggested team · ','建议责任团队 · ')+owner,'taskRole')
@@ -3148,6 +3153,98 @@ fetch('/setup').then(r=>r.json()).then(data=>{
 // These fields are deliberately separate from signed evidence and history.
 const clientFields=new WeakMap()
 // Keep drafts in the current report only. Never mutate the signed report.
+function reviewNames(){
+  return {unreviewed:t('Not reviewed','未复核'),confirmed:t('Confirmed issue','已确认问题'),
+    explained:t('Reasonable explanation','合理解释'),false_positive:t('False positive','误报'),
+    needs_evidence:t('More evidence needed','待补充证据')}
+}
+function dismissed(review){
+  return ['explained','false_positive'].includes(review?.outcome)
+}
+function stillOpen(x,progress){
+  return progress?.tasks?.[x.key]?.state!=='resolved'&&!dismissed(progress?.reviews?.[x.key])
+}
+function reviewLine(review){
+  return review&&review.outcome!=='unreviewed'?t('Human review · ','人工复核 · ')+reviewNames()[review.outcome]:''
+}
+function verdictSummary(reviews){
+  const outcomes=Object.values(reviews||{}).map(r=>r.outcome)
+  return Object.entries(reviewNames()).filter(([k])=>k!=='unreviewed'&&outcomes.includes(k))
+    .map(([k,name])=>name+' '+outcomes.filter(x=>x===k).length).join(' · ')
+}
+function reviewEditor(item,baseline,x,log,initial){
+  const url='/'+baseline+'/reviews/'+x.key
+  const draftKey='review/'+x.key
+  let saved=initial||{revision:0,outcome:'unreviewed',reviewer:'',rationale:''}
+  const draft=log.drafts.get(draftKey)||saved
+  const box=add(item,'div',null,'reviewEditor transient')
+  const field=add(box,'label',t('Human review','人工复核'))
+  const outcome=add(field,'select')
+  for(const [k,name] of Object.entries(reviewNames()))outcome.add(new Option(name,k))
+  outcome.value=draft.outcome
+  const save=add(box,'button',t('Save conclusion','保存结论'),'saveReview')
+  const details=add(box,'details')
+  add(details,'summary',t('Private notes and review history','内部备注与复核历史'))
+  const who=add(add(details,'label',t('Reviewer (optional)','复核人（选填）')),'input')
+  who.maxLength=100
+  who.value=draft.reviewer
+  const note=add(add(details,'label',t('Evidence or explanation (optional, local only)','依据或说明（选填，仅本机可见）')),'textarea')
+  note.maxLength=500
+  note.rows=2
+  note.value=draft.rationale
+  const history=add(details,'div')
+  const status=add(box,'small')
+  status.setAttribute('role','status')
+  function stamp(){
+    save.disabled=true
+    status.textContent=(saved.updated?t('Saved · ','已保存 · ')+new Date(saved.updated).toLocaleString()+' · ':'')+
+      t('Only the conclusion appears in the client PDF. Task status stays separate.','仅结论进入客户 PDF，整改状态单独管理。')
+  }
+  async function refreshLog(){
+    if(!details.open)return
+    try{
+      const rows=await (await archiveRequest(url)).json()
+      history.replaceChildren()
+      for(const r of rows)add(history,'p',[new Date(r.updated).toLocaleString(),reviewNames()[r.outcome],r.reviewer,r.rationale].filter(Boolean).join(' · '))
+    }catch{history.textContent=t('Reopen to retry history.','请重新展开以读取历史。')}
+  }
+  details.ontoggle=refreshLog
+  function dirty(){
+    if(outcome.value===saved.outcome&&who.value===saved.reviewer&&note.value===saved.rationale){
+      log.drafts.delete(draftKey)
+      stamp()
+      return
+    }
+    log.drafts.set(draftKey,{outcome:outcome.value,reviewer:who.value,rationale:note.value,revision:draft.revision})
+    status.textContent=t('Unsaved · Save before exporting.','尚未保存，请先保存再导出。')
+    save.disabled=false
+  }
+  outcome.onchange=who.oninput=note.oninput=dirty
+  if(log.drafts.has(draftKey))dirty()
+  else stamp()
+  save.onclick=async()=>{
+    const change=log.drafts.get(draftKey)
+    if(!change)return
+    save.disabled=outcome.disabled=who.disabled=note.disabled=true
+    try{
+      const response=await archiveRequest(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)})
+      saved=await response.json()
+      who.value=saved.reviewer
+      note.value=saved.rationale
+      Object.assign(draft,saved)
+      log.drafts.delete(draftKey)
+      stamp()
+      refreshLog()
+      if(storedId===baseline){
+        el('workChecklist')?.refresh()
+        refreshWorkspace()
+      }
+    }catch(e){
+      status.textContent=e.message==='409'?t('Changed elsewhere. Copy your notes and refresh records.','其他窗口已更新，请复制备注后刷新记录。'):t('Could not save. Try again.','保存失败，请重试。')
+      save.disabled=false
+    }finally{outcome.disabled=who.disabled=note.disabled=false}
+  }
+}
 const workLogs=new WeakMap()
 function remediation(list,d,tasks){
   if(!tasks.length)return
@@ -3155,8 +3252,8 @@ function remediation(list,d,tasks){
   const area=add(list,'div',null,'taskBar')
   list.insertBefore(area,list.children[1])
   if(!baseline){
-    const hint=add(area,'p',t('Save the report locally to edit task status and notes here.','将报告保存到本机后，就能在这里记录整改状态和备注。'))
-    const track=add(area,'button',t('Save report to track tasks','保存报告并跟踪整改'))
+    const hint=add(area,'p',t('Save locally to confirm findings and track tasks.','保存到本机后，可逐项复核证据、确认结论并跟踪整改。'))
+    const track=add(area,'button',t('Save locally and review findings','保存到本机并复核发现'))
     track.onclick=async()=>{
       if(loadingHistory||busy)return
       track.disabled=true
@@ -3238,6 +3335,7 @@ function remediation(list,d,tasks){
       tasks.forEach((x,i)=>{
         const item=rootItems[i]
         item.dataset.task=x.key
+        reviewEditor(item,baseline,x,log,data.reviews?.[x.key])
         const controls=add(item,'div',null,'taskControls')
         if(list.dataset.focusTask===x.key){
           delete list.dataset.focusTask
@@ -3520,11 +3618,13 @@ function reviewOrder(d,tasks){
 function plainTaskTitle(d,x){
   return taskRow(d,x.key)?.status==='服务未识别'?x.title.replace(/未识别$|Unknown$/,t('Unknown provider','服务商待确认')):x.title
 }
-function decisionHighlights(d,tasks,records={}){
+function decisionHighlights(d,tasks,records={},reviews={}){
   const candidates=reviewOrder(d,tasks)
+  const confirmed=item=>reviews[item.x.key]?.outcome==='confirmed'
+  candidates.sort((a,b)=>Number(confirmed(b))-Number(confirmed(a)))
   const seen=new Set(), selected=[]
   for(const {i,x,group} of candidates){
-    if(records[x.key]?.state==='resolved'||seen.has(group))continue
+    if(!stillOpen(x,{tasks:records,reviews})||seen.has(group))continue
     selected.push([i,x])
     seen.add(group)
     if(selected.length===3)break
@@ -3600,8 +3700,8 @@ function decisionPlan(d,site){
 // material counts. Never copy internal notes or assigned names into the brief.
 function managementBrief(d,site,progress={}){
   const records=progress.tasks||{}
-  const remaining=site.tasks.filter(x=>records[x.key]?.state!=='resolved')
-  const highlights=decisionHighlights(d,site.tasks,records)
+  const remaining=site.tasks.filter(x=>stillOpen(x,progress))
+  const highlights=decisionHighlights(d,site.tasks,records,progress.reviews)
   const decision=decisionPlan(d,{...site,tasks:remaining,highlights})
   const [urgent,unclear,routine]=decision.counts
   const pending=progress.topics?.some(({counts:c})=>c.pending||c.missing||c.more)
@@ -3631,7 +3731,21 @@ function managementBrief(d,site,progress={}){
   }else{
     advice=t('No specific issue flagged. Confirm the scope before ruling out further investigation.','未发现明确的调查线索，请先确认检查范围。')
   }
-  const meaning=finished&&!decision.caution?
+  const confirmed=remaining.filter(x=>progress.reviews?.[x.key]?.outcome==='confirmed').length
+  const waiting=remaining.filter(x=>progress.reviews?.[x.key]?.outcome==='needs_evidence').length
+  if(confirmed){
+    heading=t('Plan corrective action','安排整改')
+    advice=t(confirmed+' confirmed issue(s) still need action.',confirmed+' 项已确认问题仍需跟进。')
+  }else if(waiting&&!urgent){
+    heading=t('Collect supporting evidence','补充核查证据')
+    advice=t(waiting+' finding(s) need more evidence.',waiting+' 项复核结论待补充证据。')
+  }else if(finished&&!decision.caution&&!pending&&site.tasks.some(x=>dismissed(progress.reviews?.[x.key]))){
+    heading=t('No findings awaiting action','暂无需要跟进的发现')
+    advice=t('Review the recorded explanations and evidence before closing.','结案前请核对人工结论和相关证据。')
+  }
+  const meaning=confirmed&&!decision.caution?
+    t('Confirm an owner, a due date and a retest for each confirmed issue.','请为已确认问题安排责任人、截止日期和复测。'):
+    finished&&!decision.caution?
     t('Task status alone does not confirm that fixes worked.','任务状态本身不能证明整改有效。'):
     reviewTakeaway(d,decision,lead)
   return {...decision,mode,heading,advice,meaning,highlights,remaining}
@@ -3862,6 +3976,10 @@ function workChecklist(d,tasks,card,openTask){
   function draw(records,unavailable=false){
     if(!panel.isConnected||current!==d||storedId!==key)return
     body.replaceChildren()
+    for(const badge of report.querySelectorAll('[data-review-key]')){
+      badge.textContent=reviewLine(records?.reviews?.[badge.dataset.reviewKey])
+      badge.hidden=!badge.textContent
+    }
     card.updateMeaning(records,unavailable||!!key&&!records)
     card.updateActions?.(records,unavailable)
     const rows=[]
@@ -3892,11 +4010,13 @@ function workChecklist(d,tasks,card,openTask){
     const materials=topics.reduce((n,x)=>n+Object.values(x.counts).reduce((a,b)=>a+b,0),0)
     const verified=topics.reduce((n,x)=>n+x.counts.verified,0)
     const resolved=tasks.filter(x=>records?.tasks[x.key]?.state==='resolved').length
+    const openCount=tasks.filter(x=>stillOpen(x,records)).length
+    const hasDismissals=tasks.some(x=>dismissed(records?.reviews?.[x.key]))
     const unknown=unavailable?t('Refresh to retry','刷新重试'):!key?t('Save to track','保存后跟进'):!records?t('Loading…','正在读取…'):''
     if(el('clientQuestions'))row(t('Client materials','客户材料'),unknown||(materials?t(verified+' of '+materials+' verified','已核实 '+verified+' / '+materials):t('None recorded','暂无登记')),
       !!materials&&verified===materials,()=>openCorrespondence(pending?.topic||topics[0]?.topic||''))
-    if(tasks.length)row(t('Review tasks','核查任务'),unknown||t(resolved+' of '+tasks.length+' resolved','已解决 '+resolved+' / '+tasks.length),
-      resolved===tasks.length,()=>{const list=el('taskList');list.open=true;resetTaskFilters(list,d);focus('taskList')})
+    if(tasks.length)row(t('Review tasks','核查任务'),unknown||(hasDismissals?t(openCount+' open','待跟进 '+openCount):t(resolved+' of '+tasks.length+' resolved','已解决 '+resolved+' / '+tasks.length)),
+      !openCount,()=>{const list=el('taskList');list.open=true;resetTaskFilters(list,d);focus('taskList')})
     const reviewed=reviewedExports.has(d)&&!unavailable&&(!key||records)&&
       reviewedExports.get(d)===JSON.stringify(records||{topics:[],tasks:{}})
     row(t('Client report','客户报告'),reviewed?t('Last export reviewed here','本次已复核导出稿'):t('Review before export','导出前复核'),reviewed,()=>el('clientPrint').click())
@@ -3910,10 +4030,11 @@ function workChecklist(d,tasks,card,openTask){
       add(button,'strong',entry.state+'  ›')
       button.onclick=unavailable&&entry.state===unknown?refresh:entry.action
     }
-    const firstOpen=reviewOrder(d,tasks).find(({x})=>records?.tasks[x.key]?.state!=='resolved')
+    const lead=decisionHighlights(d,tasks,records?.tasks,records?.reviews)[0]
+    const firstOpen=lead&&{i:lead[0],x:lead[1]}
     const total=card.querySelector('.reviewCount')
     total.textContent=unavailable?t('Saved progress unavailable','未能读取已保存的进度'):key&&!records?t('Loading progress…','正在读取进度…'):
-      tasks.length?t((tasks.length-resolved)+(tasks.length-resolved===1?' open task':' open tasks'),(tasks.length-resolved)+' 项待核实'):t('No tasks generated','未生成核查任务')
+      tasks.length?t(openCount+(openCount===1?' open task':' open tasks'),openCount+' 项待核实'):t('No tasks generated','未生成核查任务')
     if(key&&!records&&!unavailable)return
     if(unavailable){
       hint.textContent=t('Reload saved progress before deciding what remains.','先重新读取已保存的进度，再确认还有哪些任务。')
@@ -3947,8 +4068,9 @@ function workChecklist(d,tasks,card,openTask){
         hint.textContent=t('Return to the workspace to continue with another review.','可返回工作台，继续其他审计。')
         guide(t('Back to workspace','返回工作台'),()=>el('edit').click())
       }
-    }else if(records&&!pending&&tasks.length&&resolved===tasks.length&&full&&!missing){
-      hint.textContent=t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
+    }else if(records&&!pending&&tasks.length&&!openCount&&full&&!missing){
+      hint.textContent=hasDismissals?t('No open findings. Review the conclusions before sharing.','暂无待跟进事项，请在交付前复核结论。'):
+        t('All recorded tasks are resolved. Check the report before sharing.','已记录的任务均已解决，请在交付前复核报告。')
       guide(t('Prepare report','准备报告'),()=>el('clientPrint').click())
     }else if(firstOpen&&records?.tasks[firstOpen.x.key]?.state==='active'){
       const ref=followupId(firstOpen.i)
@@ -4018,9 +4140,12 @@ function decisionCard(d,site,anchor,ranks,openTask){
   }
   add(extentLine,'span',extent)
   const advice=add(card,'p',null,'investigationAdvice')
+  const verdicts=add(card,'p',null,'humanVerdict')
   const takeaway=add(card,'p',null,caution?'decisionCaution':'decisionMeaning')
   card.updateMeaning=(records,waiting)=>{
     const brief=managementBrief(d,site,records||{})
+    verdicts.textContent=verdictSummary(records?.reviews)
+    verdicts.hidden=!verdicts.textContent
     card.dataset.mode=brief.mode
     card.focusTitle=brief.heading
     const launch=el('clientQuestions')
@@ -4080,18 +4205,18 @@ function decisionCard(d,site,anchor,ranks,openTask){
     if(!tasks.length)add(rows,'li',t('Some pages were unavailable. Confirm the approved entry points with the client.','部分页面未能访问，请向客户确认获授权的入口。'))
     let lastResolved
     card.refreshPriorities=records=>{
-      const closed=new Set(tasks.filter(x=>records?.tasks[x.key]?.state==='resolved').map(x=>x.key))
-      const key=JSON.stringify([...closed])
+      const closed=new Set(tasks.filter(x=>!stillOpen(x,records)).map(x=>x.key))
+      const key=JSON.stringify([[...closed],records?.reviews])
       if(key===lastResolved)return
       lastResolved=key
       const open=tasks.filter(x=>!closed.has(x.key))
       drawChart([1,2,3].map(rank=>open.filter(x=>x.rank===rank).length))
       if(!tasks.length)return
       rows.replaceChildren()
-      if(!open.length)add(rows,'li',t('See Priorities for completed tasks and their evidence.','可在“整改顺序”中查看已解决的任务和相关证据。'))
-      for(const [i,x] of decisionHighlights(d,tasks,records?.tasks))drawHighlight(i,x)
+      if(!open.length)add(rows,'li',t('See Priorities for reviewed tasks and evidence.','可在“整改顺序”中查看已复核的任务和证据。'))
+      for(const [i,x] of decisionHighlights(d,tasks,records?.tasks,records?.reviews))drawHighlight(i,x,records?.reviews?.[x.key])
     }
-    function drawHighlight(i,x){
+    function drawHighlight(i,x,review){
       const row=taskRow(d,x.key)
       const checks=taskChecks(questions,i)
       const item=add(rows,'li')
@@ -4100,6 +4225,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
       const first=rows.children.length===1
       add(desc,'strong',title+(!first&&row?.requests?' · '+row.observed:''))
       add(desc,'small','A'+String(i+1).padStart(2,'0')+' · P'+x.rank,'decisionID')
+      if(reviewLine(review))add(desc,'p',reviewLine(review),'humanVerdict')
       const rank=add(desc,'span',priorityName(x.rank),'plainRank')
       rank.dataset.rank=x.rank
       const explanation=first?desc:add(desc,'details',null,'findingDetails')
@@ -4131,7 +4257,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
         const ask=add(section,'button',t('View client question','查看客户问题'),'askFinding')
         ask.onclick=()=>focusQuestion(group.key)
       }
-      const jump=add(item,'button',t('Evidence ↗','查看依据 ↗'))
+      const jump=add(item,'button',t('Review evidence ↗','复核证据 ↗'))
       jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
       jump.onclick=()=>openTask(i)
     }
@@ -4237,6 +4363,8 @@ function clientReport(d,locationOf,actions,anchor){
     if(print){
       add(root,'h2',d.pages?t('Site review priorities','所选页面核查优先级'):t('Executive summary','管理层摘要'))
       const {remaining}=decision
+      const reviewed=verdictSummary(progress.reviews)
+      if(reviewed)add(root,'p',t('Human review · ','人工复核 · ')+reviewed,'humanVerdict')
       add(root,'p',decision.extent,'reviewExtent')
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','原文覆盖 · ')+coverageLabel,'coverageLabel')
       const lead=add(root,'div',null,'leadAction')
@@ -4272,6 +4400,8 @@ function clientReport(d,locationOf,actions,anchor){
         if(promptRow?.status==='所分析文本未匹配') heading=x.title+' · '+t('Find the relevant clause','查找对应的政策条款')
         add(line,'strong',taskId(i)+'   /   '+priorityName(x.rank)+'   /   '+(print?plainTaskTitle(d,x):heading)+(print&&x.assessment?' · '+evidenceLabel(x.assessment.level):''))
         if(print){
+          const verdict=reviewLine(progress.reviews?.[x.key])
+          if(verdict)add(line,'div',verdict,'humanVerdict')
           const [first]=taskChecks(groups,i)
           const owner=first?.owner||t('Policy owner','政策负责人')
           const question=first?.question||x.action
@@ -4290,23 +4420,26 @@ function clientReport(d,locationOf,actions,anchor){
     }
     add(root,'p',scope+' '+limit,'scopeNote')
   }
-  function evidence(root){
+  function evidence(root,reviews={}){
     tasks.forEach((x,i)=>{
+      const review=reviews[x.key]
       const item=add(root,'div',null,'caseItem')
       add(item,'strong',taskId(i)+'   /   P'+x.rank+'   '+x.title+' · '+x.reason)
+      if(reviewLine(review))add(item,'p',reviewLine(review)+' · '+review.updated.slice(0,10)+' UTC','humanVerdict')
       if(x.assessment){
         const reading=add(item,'p')
+        if(reviewLine(review))add(reading,'span',t('Original assessment · ','原始判断 · '))
         evidenceMark(reading,x.assessment.level)
         reading.append(x.assessment.reason)
       }
-      if(root.classList.contains('appendix')){
+      if(root.classList.contains('appendix')&&!dismissed(review)){
         const row=taskRow(d,x.key)
         const [owner,,proof]=row?reviewPrompt(row):[t('Policy owner','政策负责人'),null,t('The applicable clause and the date it took effect.','适用条款及其生效日期。')]
         add(item,'div',t('Suggested team · ','建议责任团队 · ')+owner+'   /   '+t('Request · ','索取材料 · ')+proof,'taskRole')
       }
       if(x.ref)add(item,'p',x.ref,'caseRef')
       for(const q of x.quotes)add(item,'blockquote',q)
-      add(item,'p',t('Next step · ','下一步 · ')+x.action)
+      if(!dismissed(review))add(item,'p',t('Next step · ','下一步 · ')+x.action)
       if(x.topic)add(item,'span',t('Review if applicable · ','适用时复核 · ')+control(x.topic).refs,'caseRef')
     })
   }
@@ -4314,7 +4447,7 @@ function clientReport(d,locationOf,actions,anchor){
   executive(summary,false)
   const list=add(summary,'details')
   list.hidden=!tasks.length
-  add(list,'summary',t('Remediation & retests','整改任务与复测')+' ('+tasks.length+')')
+  add(list,'summary',t('Review findings, remediation & retests','人工复核、整改与复测')+' ('+tasks.length+')')
   evidence(list)
   remediation(list,d,tasks)
   function openTask(i){
@@ -4390,8 +4523,8 @@ function clientReport(d,locationOf,actions,anchor){
       }
       if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
       add(record,'p',t('Match the digest with the saved JSON. It checks text consistency only.','请与留存 JSON 核对摘要值，仅用于确认正文一致性。'))
-      evidence(appendix)
-      followUpSheet(appendix,tasks.map(x=>({...x,...data.tasks[x.key]})),d)
+      evidence(appendix,data.reviews)
+      followUpSheet(appendix,tasks.map(x=>({...x,...data.tasks[x.key],review:data.reviews?.[x.key]})),d)
       if(d.pages||include?.checked)pageAppendix(paper,site.pages,include?.checked)
     }
     return paper
@@ -4399,6 +4532,16 @@ function clientReport(d,locationOf,actions,anchor){
   function printClient(){
     el('printReturn')?.remove()
     const id=storedId
+    if([...workLogs.get(d)?.drafts.keys()||[]].some(k=>k.startsWith('review/'))){
+      const item=el('taskList')
+      item.open=true
+      resetTaskFilters(item,d)
+      const button=item.querySelector('.saveReview:not(:disabled)')
+      const hint=button?.closest('.reviewEditor')?.querySelector('small')||el('notice')
+      hint.textContent=t('Save your review before preparing the client PDF.','请先保存复核结论，再准备客户 PDF。')
+      button?.focus()
+      return
+    }
     reviewDelivery({
       groups:followupGroups(d,tasks),tasks,short:!!fields.short,reviewer:fields.author||'',
       drafts:!!workLogs.get(d)?.drafts.size,
@@ -4475,6 +4618,9 @@ function clientReport(d,locationOf,actions,anchor){
   function linkTask(box,key){
     const i=indices.get(key)
     if(i===undefined)return
+    const badge=add(box,'p',null,'humanVerdict')
+    badge.dataset.reviewKey=key
+    badge.hidden=true
     const button=add(box,'button',t('Open task ','查看任务 ')+taskId(i)+' ↗','taskJump')
     button.onclick=()=>openTask(i)
   }

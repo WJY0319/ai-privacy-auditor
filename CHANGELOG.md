@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Record [human review conclusions](docs/guide.md#human-review--人工复核) per finding. Saved outcomes update the executive brief and client PDFs. Reviewer notes and prior decisions stay local.
+
 - Separate observed facts, questions worth investigating and evidence gaps in bilingual findings, client PDFs and rejection reviews. [Read the evidence labels](docs/guide.md#reading-evidence-labels--如何阅读证据分级) independently of P1–P3 priorities.
 
 - Prioritize rejection follow-up using saved settings, event attempts, audit blocks and Cookie history. Link main-page evidence to a recent matching local notice in the [comparison report](docs/guide.md#rejection-follow-up--拒绝后持续观测).
