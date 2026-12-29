@@ -20,6 +20,7 @@ from .multipage import targets, consistency, scope, DEMO_PATHS
 from .pdf import MAX_BYTES, document_report
 from . import report_pdf
 from .compare import compare
+from . import rejection
 from .local_ai import MODEL, Passage, interpret, inventory
 from .history import router, signed
 from .brief import overview, caution
@@ -223,6 +224,7 @@ async def audit(data: Input, request: Request):
             if any("report" not in i or i["report"].get("partial") for i in report.get("pages", [])):
                 report["partial"] = True
             response = signed(report)
+            rejection.remember(token, url, report)
             if images is None:
                 return response
             return JSONResponse({"report": response.body.decode(), "images": images},
@@ -307,6 +309,7 @@ sessions = {}
 
 
 class ConsentCommand(BaseModel):
+    audit_token: str = Field(default="", pattern=r"^(?:[a-f0-9]{32})?$")
     follow_path: str = Field(default="", max_length=256)
     token: str = Field(pattern=r"^[a-f0-9]{32}$")
     action: Literal["start", "poll", "accept", "reject", "cancel"]
@@ -317,6 +320,8 @@ async def observe_choice(url, job):
     try:
         async with slot:
             job["report"] = await asyncio.wait_for(consent_run(url, job), 315)
+            if job["report"].get("technical_checks") is not None and job["report"].get("manual_choice") == "reject":
+                rejection.correlate(job["report"], url, job["audit_token"])
             job["stamp"] = projects.stamp(url, job["report"])
             job["state"] = "done"
     except (Error, TimeoutError, ValueError, OSError):
@@ -337,7 +342,7 @@ async def consent(data: ConsentCommand, request: Request):
             raise HTTPException(422, "follow_path")
         sessions.clear()
         job = sessions[data.token] = dict(state="loading", event=asyncio.Event(),
-                                          follow_path=data.follow_path, extended=True)
+                                          follow_path=data.follow_path, extended=True, audit_token=data.audit_token)
         job["task"] = asyncio.create_task(observe_choice(data.url.strip(), job))
         asyncio.get_running_loop().call_later(360, sessions.pop, data.token, None)
     elif not job:

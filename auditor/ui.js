@@ -307,6 +307,7 @@ function goTop() {
   const top=stops.find(y=>y>=overflow)??stops.at(-1)
   window.scrollTo(0,Math.max(0,top))
 }
+let noticeToken=''
 let showingExample=false
 let choicePhase='', choiceToken='', choiceState='', choiceUrl='', choiceReports={}, choiceTimer
 function consentExample(){
@@ -328,7 +329,10 @@ function consentExample(){
     choice_signal:'consistent',blocked_methods:{POST:1}})
   const reject=run('reject','00','01')
   reject.after.signal='consistent'
-  reject.delayed={signal:'consistent',window_ms:8000,attempts:[{host:'metrics.example.net',type:'image',role:'events',count:1}]}
+  reject.notice_review={started_utc:reject.before.utc,coverage:'extracted',
+    links:[{provider:'Example Analytics',evidence:['D1'],lines:[{line:8,scope:'named',wording:'conditional'}]},
+      {provider:'Cookie',evidence:['DK1'],lines:[{line:9,scope:'category',wording:'mention'}]}]}
+  reject.delayed={signal:'consistent',window_ms:8000,cookies:[{name:'_ga',domain:host,purpose_hint:'analytics'}],attempts:[{host:'metrics.example.net',type:'image',role:'events',count:1}]}
   reject.other={path:'/about',signal:'review',cookiebot:{preferences:false,statistics:true,marketing:false},attempts:[]}
   reject.revisit={signal:'consistent',attempts:[]}
   reject.technical_checks=[{phase:'confirmed',code:'guard',evidence:['R1']},
@@ -374,6 +378,82 @@ function rejectionReview(run){
   }
   return {choice:run.choice_signal,confirmed:run.confirmed?summarize(run.confirmed):null,reload:summarize(run.after)}
 }
+function rejectionBrief(run,stages){
+  const key=c=>JSON.stringify([c.name,c.domain])
+  const known=new Set((run.before.cookies||[]).map(key))
+  const findings=[]
+  for(const s of stages){
+    const attempts=s.attempts.filter(r=>r.role==='events')
+    const open=attempts.filter(r=>!r.blocked_by_guard).map(r=>r.id)
+    const blocked=attempts.filter(r=>r.blocked_by_guard).map(r=>r.id)
+    const fresh=[],existing=[]
+    for(const c of s.cookies){
+      if(!['analytics','marketing'].includes(c.purpose_hint))continue
+      if(!known.has(key(c)))fresh.push(c.id)
+      else if(s.id==='L')existing.push(c.id)
+      known.add(key(c))
+    }
+    const issue=s.signal==='review', gap=['unknown','unavailable'].includes(s.signal)
+    if(!open.length&&!blocked.length&&!fresh.length&&!existing.length&&!issue&&!gap)continue
+    const code=issue?'settings':open.length?(s.signal==='consistent'?'unexpected':'receipt'):
+      fresh.length?'storage':gap?'gap':blocked.length?'guard':'existing'
+    findings.push({stage:s.id,signal:s.signal||'not_sampled',code,open,blocked,fresh,existing})
+  }
+  const priority=['settings','unexpected','receipt','storage','gap','guard','existing']
+  findings.sort((a,b)=>priority.indexOf(a.code)-priority.indexOf(b.code))
+  return {findings,notice:run.notice_review||null}
+}
+function showBrief(box,follow){
+  const {findings,notice}=follow.brief
+  const top=findings[0]
+  const actions={
+    settings:t('Ask the site owner to reopen preferences and provide the saved settings and consent change log.','请网站负责人重新打开偏好设置，提供保存结果和选择变更记录。'),
+    unexpected:t('Settings matched rejection, yet an event was attempted in the same window. Ask engineering for tag rules and redacted receipt logs.','同一阶段内，设置与拒绝一致，但仍有事件请求尝试。请技术团队提供标签触发规则和脱敏接收日志。'),
+    receipt:t('Check when the rejection took effect. Ask engineering to match event times against redacted receipt logs.','请技术团队核对拒绝生效时间，并用脱敏接收日志核实事件是否送达。'),
+    storage:t('Ask the site owner who set the newly observed Cookie, why and for how long. A name alone cannot establish its purpose.','请网站负责人核对首次观察到的 Cookie 由谁设置、用途和有效期。名称仅是线索。'),
+    gap:t('Confirm that the site saved the choice and repeat the incomplete observations.','请确认网站已保存选择，再补测证据不足的阶段。'),
+    guard:t('The audit blocked the event attempts. Ask engineering to check the site’s own controls.','审计工具拦截了事件请求。请技术团队核对网站自身的阻止规则。'),
+    existing:t('This Cookie was already present. Verify its expiry and whether it was used again.','首次访问时已存在此 Cookie。请核对有效期及拒绝后是否继续使用。'),
+    quiet:t('No priority signal in the observed windows. Check untested pages and longer delays before closing the review.','已观测时段未出现优先核查信号。结束核查前，请确认未测页面和更长延迟的影响。')
+  }
+  add(box,'h3',t('What to check first','优先核查'))
+  const stage=follow.stages.find(s=>s.id===top?.stage)
+  add(box,'p',(stage?stage.title+' · ':'')+actions[top?.code||'quiet'])
+  const refs=new Set()
+  for(const f of findings){
+    const parts=[]
+    if(f.signal==='consistent'&&f.open.length)parts.push(t('Settings match rejection, event attempted','设置与拒绝一致，仍有事件尝试'))
+    if(f.signal==='review')parts.push(t('Settings differ from rejection','设置与拒绝不一致'))
+    for(const [k,label] of [['open',t('Receipt unknown','送达未知')],['blocked',t('Audit blocked','审计拦截')],
+        ['fresh',t('First observed','首次观察到')],['existing',t('Present before choice','选择前已有')]]){
+      if(!f[k].length)continue
+      f[k].forEach(id=>refs.add(id))
+      parts.push(label+' '+f[k].join(', '))
+    }
+    if(parts.length)add(box,'p',f.stage+' · '+parts.join(' / '))
+  }
+  add(box,'strong',t('Policy cross-check','政策核对'))
+  if(!notice){
+    add(box,'p',t('No matching notice linked. Run a website audit for this exact URL in this tab, then repeat rejection within 30 minutes.','未关联到政策。请在本标签页对相同网址完成网站审计，取得正文后在 30 分钟内重新核查拒绝选择。'))
+    return refs
+  }
+  add(box,'p',t('Main page only · compare the original clauses and exceptions. Same-stage observations do not establish cause.','仅关联主页面。请对照原文及例外条件，同一阶段出现的现象不能证明因果关系。'))
+  if(notice.sha256)add(box,'small',notice.started_utc+' · SHA-256 '+notice.sha256.slice(0,12)+'…')
+  if(notice.coverage!=='extracted')add(box,'p',t('Limited policy text. Request the full version.','正文覆盖有限，请索取完整版本。'))
+  if(!notice.links.length)add(box,'p',t('No eligible main-page evidence to link.','没有可供关联的主页面证据。'))
+  for(const link of notice.links){
+    const lines=link.lines.map(c=>{
+      const scope=c.scope==='named'?t('named','点名服务'):t('topic only','仅同类主题')
+      const limit=c.partial||['conditional','mixed','scoped','possible'].includes(c.wording)
+      return t('line ','第 ')+c.line+t(' ',' 行 ')+scope+
+        (limit?t(' · check context',' · 核对上下文'):c.wording==='denial'?t(' · check negative wording',' · 核对否定表述'):'')+
+        (c.exception_line?t(' · exception line ',' · 例外见第 ')+c.exception_line+t('',' 行'):'')
+    })
+    add(box,'p',link.provider+' · '+link.evidence.join(', ')+' · '+(lines.join(' / ')||
+      t('No wording matched. Check alternative names before drawing conclusions.','未匹配到相关表述，请核对别名，不能据此认定未披露。')))
+  }
+  return refs
+}
 function followEvidence(run){
   if(!run.technical_checks)return null
   const stages=[]
@@ -403,10 +483,11 @@ function followEvidence(run){
     cookie:t('Check the issuer and purpose of the newly observed cookie. Its name is only a clue.','核对新观察到的 Cookie 设置方和用途，名称仅供参考。'),
     incomplete:t('Observation incomplete. Confirm the final authorized page and repeat.','观测未完成。请确认获授权的最终页面并复测。')
   }
-  return {stages,checks:run.technical_checks.map(c=>({...c,action:actions[c.code]}))}
+  return {stages,brief:rejectionBrief(run,stages),checks:run.technical_checks.map(c=>({...c,action:actions[c.code]}))}
 }
 function showFollow(box,follow){
   if(!follow)return
+  const cited=showBrief(box,follow)
   const signals={consistent:t('Matches rejection','与拒绝一致'),review:t('Check settings','核对设置'),
     unknown:t('Unknown','未知'),unavailable:t('Incomplete','未完成')}
   const table=add(box,'table')
@@ -432,7 +513,7 @@ function showFollow(box,follow){
   add(box,'h3',t('Technical review checklist','技术复核清单'))
   if(!follow.checks.length)add(box,'p',t('No additional checks flagged in the observed windows.','本次窗口未触发额外核查项，仍需确认覆盖范围。'))
   for(const c of follow.checks)add(box,'p',c.evidence.join(' / ')+' · '+c.action)
-  const refs=new Set(follow.checks.flatMap(c=>c.evidence))
+  const refs=new Set([...cited,...follow.checks.flatMap(c=>c.evidence)])
   for(const s of follow.stages){
     for(const r of s.attempts)if(refs.has(r.id))add(box,'small',r.id+' · '+r.host+' · '+attemptLabel(r)).style.display='block'
     for(const c of s.cookies)if(refs.has(c.id))add(box,'small',c.id+' · '+c.name+' @ '+c.domain).style.display='block'
@@ -441,7 +522,7 @@ function showFollow(box,follow){
 function showRejection(box,review,follow){
   if(!review)return
   add(box,'h3',t('After manual rejection','手动拒绝后'))
-  if(review.choice!=='consistent')add(box,'p',review.choice==='review'?
+  if(!follow&&review.choice!=='consistent')add(box,'p',review.choice==='review'?
     t('Check the choice first. The site reported different settings.','请先核对选择。网站返回的设置与手动选择不一致。'):
     t('First confirm the site saved the rejection.','请先确认网站已保存拒绝选择。'),'alert')
   if(follow){
@@ -698,7 +779,7 @@ async function choiceCommand(action){
   if(action!=='poll')drawChoice()
   try{
     const response=await fetch('/consent',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,token:choiceToken,url:action==='start'?choiceUrl:'',follow_path:action==='start'?el('followPath').value.trim():''})})
+      body:JSON.stringify({action,token:choiceToken,audit_token:action==='start'?noticeToken:'',url:action==='start'?choiceUrl:'',follow_path:action==='start'?el('followPath').value.trim():''})})
     const data=await response.json()
     if(seq!==choiceSeq)return
     const old=choiceState,previousPhase=choicePhase
@@ -2645,6 +2726,7 @@ function installReport(raw,token,id='',images={}){
   openGuides.clear()
   evidenceOpen=false
   current=data
+  noticeToken=''
   rawReport=raw
   signature=token
   storedId=id
@@ -4533,7 +4615,7 @@ function render() {
     captureLabel:t('Capture viewports for this run only','仅本次截取各页首屏'),
     captureHint:t('Images may show personal data despite form masking. Download separately before replacing this report. Only hashes enter history and JSON.','即使遮挡表单，图片仍可能含个人信息。请在切换报告前单独下载。历史和 JSON 仅保留图片摘要。'),
     consentTitle:t('Compare Cookie choices','Cookie 同意前后对比'),
-    consentHint:t('Requires a graphical desktop. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. Repeat for the other choice.','需要本机桌面环境。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。再次运行可测试另一选项。'),
+    consentHint:t('Requires a graphical desktop. Each run opens a fresh window. Wait for the prompt here, then choose on the site. Do not sign in. For policy references, first audit this URL in this tab and finish rejection within 30 minutes.','需要本机桌面环境。每轮打开独立窗口，请等待此处提示后再操作网站，不要登录。如需关联政策，请先在本标签页审计同一网址，并在 30 分钟内完成拒绝核查。'),
     followLabel:t('Another authorized page after rejection (optional)','拒绝后检查另一获授权页面（选填）'),
     followHint:t('Use a public path such as /about, without private details. After rejection the app watches for 10 seconds after reload and revisits the start page in a new tab. Leave the browser open.','只填同源公开路径，例如 /about，勿含私人信息。拒绝后会观测至重载就绪后 10 秒，再用新标签页回访原页。请保持浏览器开启。'),
     beginChoice:t('Open fresh window','打开独立窗口'),cancelChoice:t('Cancel comparison','取消对比'),
@@ -5111,6 +5193,7 @@ async function run(demo,revised=false,notice=false,guide=null) {
         const payload=await r.json()
         installReport(payload.report,r.headers.get('X-Review'),'',payload.images)
       }else installReport(await r.text(),r.headers.get('X-Review'))
+      if(!pdfMode&&!demo&&!notice&&current.policy?.text)noticeToken=token
     }
   } catch { error = 500 }
   finally {

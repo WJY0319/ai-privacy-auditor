@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Prioritize rejection follow-up using saved settings, event attempts, audit blocks and Cookie history. Link main-page evidence to a recent matching local notice in the [comparison report](docs/guide.md#rejection-follow-up--拒绝后持续观测).
+
 - Check manual Cookie choices against OneTrust, Didomi and Usercentrics alongside Cookiebot. See platform counts, incomplete responses and changes in coverage in the local report and technical checklist.
 
 - Follow manual rejection through delayed requests, an optional approved page and a same-session return visit. Export a [technical checklist](docs/guide.md#rejection-follow-up--拒绝后持续观测) before running acceptance.

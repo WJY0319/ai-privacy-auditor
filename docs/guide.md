@@ -550,6 +550,18 @@ These are local SDK summaries. They exclude raw consent strings, user IDs and ch
 
 Open **Advanced options → Compare Cookie choices**. Use the final authorized public URL. Optionally enter one other approved path such as `/about` on the same origin. Leave the field empty to skip the second page. Both addresses must be free of parameters and fragments for this option. Avoid private paths, identifiers and actions. The selected path is printed and exported. Never sign in.
 
+**For policy references**, run a website audit first. Keep that report open in this tab, return to the form and use exactly the same URL. Finish rejection within 30 minutes. The local process temporarily keeps up to eight extracted notices for this comparison. Replacing the current report, restarting the app or opening history cannot attach a new policy retroactively. No extra policy request is sent.
+
+**如需关联政策**，请先完成网站审计，在同一标签页返回表单，保持网址完全一致，30 分钟内完成拒绝核查。本地进程会在内存中暂存最多八份政策正文，不会为此再次访问网站。切换报告、重启应用或打开历史记录后，无法给旧的拒绝报告补关联政策。
+
+Start with **What to check first**. A mismatch calls for saved settings and the consent change log. If settings matched rejection but an event was attempted, request trigger rules and redacted receipt logs. Audit blocks are separate. Cookie names and domains distinguish first observations from cookies seen before the choice. They cannot identify rewrites or prove use.
+
+先看**优先核查**。设置与拒绝不一致时，向网站负责人索取保存结果和选择变更记录。设置一致但同一阶段有事件尝试时，向技术团队索取触发规则和脱敏接收日志。审计工具拦截的请求单独列出。Cookie 按名称和域名比较，首次观察到不代表刚写入，同名记录也可能被更新。
+
+**Policy cross-check** links event IDs and Cookie hints to line numbers in the extracted main-page notice. Check named services, generic topics, conditions and exceptions against the original audit. No match cannot establish omission. The optional second page is excluded. The signed comparison retains references, coverage, audit time and a text digest without copying notice text. Save the website audit separately to retain the original.
+
+**政策核对**将事件及 Cookie 线索关联至主页面政策提取正文的行号。请在原审计中核对服务名称、同类主题、适用条件及例外。未匹配不能证明未披露。第二页单独观测，不套用主页政策。综合报告保存证据编号、行号、正文覆盖情况、审计时间及正文摘要值。若需留存原文，请另行保存网站审计。
+
 After manually rejecting and confirming, leave the desktop browser open. The app observes the first second after confirmation (R), reload through two seconds after DOM readiness (L), the next eight seconds (D), the optional page (P) and a new-tab return to the start page (V). P and V each observe through two seconds after DOM readiness. They share cookies and local storage in the temporary context. A fresh tab does not inherit the earlier tab's session storage. No browser restart, long-term persistence test or recurring visit takes place.
 
 Use the technical checklist as soon as the rejection run finishes. D1 means the first request row in the delayed window. DK1 is the first cookie in that snapshot. D / P means compare preference signals between those stages. Check the cookie issuer, tag triggers and redacted receipt logs. A blocked attempt describes the audit tool's action. A missing preference signal is unknown. If a follow-up redirects, use its approved final path and repeat. Print the rejection report alone or complete the acceptance run to export a combined report. Only the original equal-length loads enter the four-column comparison.

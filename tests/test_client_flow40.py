@@ -1747,6 +1747,25 @@ class ClientFlow(unittest.TestCase):
         }""")
         page.click("#sampleChoice")
         paper = page.locator(".consentPaper")
+        self.assertIn("What to check first", paper.inner_text())
+        self.assertIn("line 8 named", paper.inner_text())
+        self.assertIn("First observed DK1", paper.inner_text())
+        self.assertTrue(page.evaluate("""() => {
+          const r=consentExample().reject
+          delete r.notice_review
+          delete r.other
+          const cookie=r.delayed.cookies[0]
+          r.before.cookies.push(cookie)
+          r.after.cookies.push(cookie)
+          const follow=followEvidence(r)
+          const root=document.createElement('div')
+          showFollow(root,follow)
+          return follow.brief.findings[0].code==='unexpected' &&
+            follow.brief.findings.some(f=>f.existing.includes('LK2')) &&
+            follow.brief.findings.every(f=>!f.fresh.length) &&
+            follow.brief.findings.some(f=>f.blocked.includes('R1')&&!f.open.length) &&
+            root.textContent.includes('No matching notice linked')
+        }"""))
         self.assertIn("1 s after confirmation", paper.inner_text())
         self.assertIn("Technical review checklist", paper.inner_text())
         self.assertIn("D1 · metrics.example.net", paper.inner_text())
@@ -1790,12 +1809,16 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("metrics.example.net", text)
         self.assertIn("After manual rejection", text)
         self.assertIn("Technical review checklist", text)
+        self.assertIn("Policy cross-check", text)
+        self.assertIn("DK1", text)
         self.assertIn("OneTrust", text)
         self.assertIn("D1", text)
         page.evaluate("window.dispatchEvent(new Event('afterprint'))")
         page.click("#lang button[aria-pressed=false]")
         self.assertIn("Didomi · 用途已开启 1/3", cmp_text())
         self.assertIn("平台或可核查范围有变化", cmp_text())
+        self.assertIn("优先核查", paper.inner_text())
+        self.assertIn("第 8 行 点名服务", paper.inner_text())
         self.assertIn("手动拒绝后", paper.inner_text())
         self.assertIn("审计已阻止 1 次", paper.inner_text())
         self.assertFalse(self.errors)
