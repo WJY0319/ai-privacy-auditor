@@ -3172,11 +3172,11 @@ function verdictSummary(reviews){
   return Object.entries(reviewNames()).filter(([k])=>k!=='unreviewed'&&outcomes.includes(k))
     .map(([k,name])=>name+' '+outcomes.filter(x=>x===k).length).join(' · ')
 }
-function reviewEditor(item,baseline,x,log,initial){
+function reviewEditor(item,baseline,x,log,initial,onSave){
   const url='/'+baseline+'/reviews/'+x.key
   const draftKey='review/'+x.key
   let saved=initial||{revision:0,outcome:'unreviewed',reviewer:'',rationale:''}
-  const draft=log.drafts.get(draftKey)||saved
+  const draft=log.drafts.get(draftKey)||{...saved}
   const box=add(item,'div',null,'reviewEditor transient')
   const field=add(box,'label',t('Human review','人工复核'))
   const outcome=add(field,'select')
@@ -3222,19 +3222,23 @@ function reviewEditor(item,baseline,x,log,initial){
   outcome.onchange=who.oninput=note.oninput=dirty
   if(log.drafts.has(draftKey))dirty()
   else stamp()
+  function apply(record){
+    saved=record
+    who.value=saved.reviewer
+    note.value=saved.rationale
+    Object.assign(draft,saved)
+    log.drafts.delete(draftKey)
+    onSave(saved)
+    stamp()
+    refreshLog()
+  }
   save.onclick=async()=>{
     const change=log.drafts.get(draftKey)
     if(!change)return
     save.disabled=outcome.disabled=who.disabled=note.disabled=true
     try{
       const response=await archiveRequest(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)})
-      saved=await response.json()
-      who.value=saved.reviewer
-      note.value=saved.rationale
-      Object.assign(draft,saved)
-      log.drafts.delete(draftKey)
-      stamp()
-      refreshLog()
+      apply(await response.json())
       if(storedId===baseline){
         el('workChecklist')?.refresh()
         refreshWorkspace()
@@ -3244,6 +3248,131 @@ function reviewEditor(item,baseline,x,log,initial){
       save.disabled=false
     }finally{outcome.disabled=who.disabled=note.disabled=false}
   }
+  return apply
+}
+// Reuse the same evidence, draft objects and retest controls in both views.
+function findingDesk(list,area,d,tasks,items,data,log,editors,update,baseline){
+  const start=add(area,'button',t('Review one at a time','逐项复核'),'startDesk')
+  const head=add(list,'div',null,'deskHead transient')
+  area.after(head)
+  const back=add(head,'button',t('All findings','全部发现'),'deskBack')
+  const select=add(head,'select')
+  select.setAttribute('aria-label',t('Current finding','当前发现'))
+  const progress=add(head,'small')
+  const bar=add(list,'div',null,'deskFoot transient')
+  const message=add(bar,'small')
+  message.setAttribute('role','status')
+  const preview=add(bar,'button',t('Client PDF','客户 PDF'),'deskPDF')
+  const next=add(bar,'button',null,'deskNext')
+  const reviewed=x=>data.reviews[x.key]&&data.reviews[x.key].outcome!=='unreviewed'
+  const dirty=x=>log.drafts.has(x.key)||log.drafts.has('review/'+x.key)
+  const index=()=>tasks.findIndex(x=>x.key===log.focusKey)
+  function pending(i){
+    for(let offset=1;offset<tasks.length;offset++){
+      const j=(i+offset)%tasks.length
+      if(dirty(tasks[j])||(!reviewed(tasks[j])&&data.records[tasks[j].key]?.state!=='resolved'))return j
+    }
+    return -1
+  }
+  function sync(){
+    const i=index()
+    head.hidden=bar.hidden=i<0
+    list.classList.toggle('oneFinding',i>=0)
+    if(i<0)return
+    const done=tasks.filter(reviewed).length
+    progress.textContent=t(done+' of '+tasks.length+' reviewed','已复核 '+done+' / '+tasks.length)
+    tasks.forEach((x,j)=>{
+      const label=(dirty(x)?'• ':reviewed(x)?'✓ ':'')+followupId(j)+' · '+x.title
+      if(!select.options[j])select.add(new Option(label,x.key))
+      else if(select.options[j].textContent!==label)select.options[j].textContent=label
+    })
+    select.value=log.focusKey
+    const changed=dirty(tasks[i]),last=pending(i)<0
+    next.textContent=last?(changed?t('Save & preview PDF','保存并预览 PDF'):t('Preview client PDF','预览客户 PDF')):
+      changed?t('Save & continue','保存并继续'):t('Next finding','下一项')
+    preview.hidden=last
+    preview.textContent=changed?t('Save & preview PDF','保存并预览 PDF'):t('Preview PDF','预览 PDF')
+    preview.disabled=next.disabled=!!log.running||!!log.saving
+    select.disabled=back.disabled=!!log.running||!!log.saving
+    message.textContent=changed?t('Unsaved edits on this finding','本项有未保存的修改'):
+      reviewLine(data.reviews[log.focusKey])||t('Choose a conclusion or skip this item.','请选择复核结论，也可跳过本项。')
+  }
+  function show(i,scroll=true){
+    if(log.saving)return
+    log.focusKey=tasks[i]?.key
+    update()
+    items.forEach((node,j)=>{
+      node.classList.toggle('deskCurrent',i===j)
+      if(i>=0)node.hidden=i!==j
+    })
+    sync()
+    if(scroll){
+      const target=i<0?start:items[i]
+      target.tabIndex=i<0?0:-1
+      target.focus({preventScroll:true})
+      ;(i<0?area:head).scrollIntoView({block:'start'})
+    }
+  }
+  start.onclick=()=>{
+    const first=tasks.findIndex(x=>dirty(x)||(!reviewed(x)&&data.records[x.key]?.state!=='resolved'))
+    show(Math.max(0,first))
+  }
+  back.onclick=()=>show(-1)
+  select.onchange=()=>show(select.selectedIndex)
+  list.showFinding=show
+  list.syncDesk=sync
+  list.addEventListener('input',e=>{if(e.target.closest('.deskCurrent'))sync()})
+  list.addEventListener('change',e=>{if(e.target.closest('.deskCurrent'))sync()})
+  async function advance(pdf){
+    const i=index(),x=tasks[i],item=items[i]
+    if(!x||log.running||log.saving)return
+    if(dirty(x)){
+      const invalid=item.querySelector(':invalid')
+      if(invalid){invalid.reportValidity();return}
+      const review=log.drafts.get('review/'+x.key)
+      const task=log.drafts.get(x.key)
+      const remediation=task&&editors[i].payload()
+      log.saving=true
+      select.disabled=back.disabled=next.disabled=preview.disabled=true
+      item.inert=true
+      message.textContent=t('Saving locally…','正在保存到本机…')
+      try{
+        const response=await archiveRequest('/'+baseline+'/findings/'+x.key,{method:'PUT',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({review,remediation})})
+        const changes=await response.json()
+        if(changes.review)editors[i].review(changes.review)
+        if(changes.remediation)editors[i].task(changes.remediation)
+        if(current!==d||storedId!==baseline)return
+        if(!list.isConnected){log.saving=false;render();return}
+        el('workChecklist')?.refresh()
+        refreshWorkspace()
+      }catch(e){
+        message.textContent=e.message==='409'?t('Records changed elsewhere. Keep your notes and refresh from All findings.','记录已在其他窗口变更，请保留草稿内容，返回全部发现刷新。'):
+          t('Save failed. Your edits are still here. Check the fields and retry.','保存失败，修改已保留。请检查填写内容后重试。')
+        return
+      }finally{
+        log.saving=false
+        select.disabled=back.disabled=next.disabled=preview.disabled=false
+        item.inert=false
+      }
+    }
+    const j=pending(i)
+    if(pdf||j<0){
+      const other=tasks.findIndex(dirty)
+      if(other>=0){
+        show(other)
+        message.textContent=t('Save this draft before previewing.','预览前请先保存这项草稿。')
+        return
+      }
+      sync()
+      el('clientPrint').click()
+    }else show(j)
+  }
+  preview.onclick=()=>advance(true)
+  next.onclick=()=>advance(false)
+  const initial=list.dataset.deskKey||log.focusKey
+  delete list.dataset.deskKey
+  show(tasks.findIndex(x=>x.key===initial),Boolean(initial))
 }
 const workLogs=new WeakMap()
 function remediation(list,d,tasks){
@@ -3266,7 +3395,8 @@ function remediation(list,d,tasks){
         return
       }
       const reopened=el('taskList')
-      reopened.dataset.focusTask=list.dataset.focusTask||tasks[0].key
+      if(list.dataset.deskKey)reopened.dataset.deskKey=list.dataset.deskKey
+      else reopened.dataset.focusTask=list.dataset.focusTask||tasks[0].key
       reopened.open=true
       reopened.scrollIntoView({block:'start'})
     }
@@ -3291,7 +3421,8 @@ function remediation(list,d,tasks){
       const clientVisit=grant&&projectData.clients?.find(c=>c.id===grant.client)?.archive
         .some(a=>a.id===baseline&&a.project===grant.project&&a.url===grant.url)
       const canRetest=clientVisit&&/^[a-f0-9]{32}$/.test(grant.project)
-      const selectors=[]
+      const selectors=[],editors=[]
+      data.reviews??={}
       message.textContent=canRetest?t('Retest the approved URL and compare the new report here. Save the task to keep the link. You decide when to close it.','可在任务下直接复测授权网址并比对。保存任务后才会关联新报告，是否关闭由你决定。'):t('Stored locally. Save edits per task. To retest, run and save a later review, reopen this baseline and select it below. Confirm the same page or document. Only you can close a task.','请核对本机存储保护状态，请逐项保存。复测时，重新审计并保存，再打开这份基线报告，选择下方的后续记录。请核对页面或文档一致性，任务需手动关闭。')
       const filter=add(area,'select')
       filter.setAttribute('aria-label',t('Filter tasks','筛选整改任务'))
@@ -3335,7 +3466,11 @@ function remediation(list,d,tasks){
       tasks.forEach((x,i)=>{
         const item=rootItems[i]
         item.dataset.task=x.key
-        reviewEditor(item,baseline,x,log,data.reviews?.[x.key])
+        const evidence=document.createElement('div')
+        evidence.className='deskEvidence'
+        evidence.append(...item.childNodes)
+        item.append(evidence)
+        const review=reviewEditor(item,baseline,x,log,data.reviews[x.key],record=>{data.reviews[x.key]=record})
         const controls=add(item,'div',null,'taskControls')
         if(list.dataset.focusTask===x.key){
           delete list.dataset.focusTask
@@ -3376,6 +3511,12 @@ function remediation(list,d,tasks){
         function dirty(){
           Object.assign(edit,{state:state.value,owner:owner.value,due_date:due.value||null,note:note.value,retest:later.value||null})
           back.hidden=true
+          const original=data.records[x.key]||saved
+          if(edit.revision===original.revision&&['state','owner','due_date','note','retest'].every(k=>(edit[k]||'')===(original[k]||''))){
+            log.drafts.delete(x.key)
+            stamp()
+            return
+          }
           log.drafts.set(x.key,edit)
           status.textContent=t('Unsaved','尚未保存')
         }
@@ -3405,6 +3546,7 @@ function remediation(list,d,tasks){
           run.onclick=async()=>{
             if(log.running||save.disabled)return
             log.running=true
+            list.syncDesk?.()
             list.querySelectorAll('.retestNow').forEach(b=>b.disabled=true)
             save.disabled=later.disabled=verify.disabled=true
             ++serial
@@ -3428,12 +3570,13 @@ function remediation(list,d,tasks){
               }
               later.value=id
               dirty()
-              result.textContent=t('New report saved. Review the evidence below, then save this task to link it.','新报告已保存。请核对下方证据，再点击「保存整改」关联复测。')
+              result.textContent=t('New report saved. Review the evidence below, then save this task to link it.','新报告已保存。请核对下方证据，保存本项修改后即可关联复测。')
               await compare()
             }catch(e){
               result.textContent=savedVisit?t('Report saved. Refresh the task list to load it.','报告已保存，请刷新任务列表载入。'):projectError(e)
             }finally{
               log.running=false
+              list.syncDesk?.()
               if(current===d)report.querySelectorAll('.retestNow').forEach(b=>b.disabled=false)
               save.disabled=later.disabled=false
               verify.disabled=!later.value
@@ -3442,23 +3585,30 @@ function remediation(list,d,tasks){
           run.disabled=!!log.running
         }
         controls.append(status)
+        function payload(){
+          const {state,note,revision,retest,owner,due_date}=edit
+          return {state,note,revision,retest,owner,due_date}
+        }
+        function apply(record){
+          data.records[x.key]=record
+          Object.assign(edit,record)
+          owner.value=record.owner
+          log.drafts.delete(x.key)
+          back.hidden=false
+          const result=controls.querySelector('.runResult')
+          if(result)result.textContent=''
+          stamp()
+        }
+        editors.push({review,task:apply,payload})
         save.onclick=async()=>{
           dirty()
-          const {state:stage,note:text,revision,retest}=edit
           save.disabled=owner.disabled=due.disabled=state.disabled=note.disabled=later.disabled=true
           try{
             const r=await archiveRequest(path+'/'+x.key,{method:'PUT',headers:{'Content-Type':'application/json'},
-              body:JSON.stringify({state:stage,note:text,revision,retest,owner:edit.owner,due_date:edit.due_date})})
-            const record=await r.json()
-            data.records[x.key]=record
+              body:JSON.stringify(payload())})
+            apply(await r.json())
             el('workChecklist')?.refresh()
-            Object.assign(edit,record)
-            log.drafts.delete(x.key)
-            back.hidden=false
             refreshWorkspace()
-            const result=controls.querySelector('.runResult')
-            if(result)result.textContent=''
-            stamp()
             update()
             // Changing state may remove the saved row from the current filter.
             filteredBack.hidden=!item.hidden
@@ -3470,6 +3620,7 @@ function remediation(list,d,tasks){
           }finally{save.disabled=owner.disabled=due.disabled=state.disabled=note.disabled=later.disabled=false}
         }
       })
+      findingDesk(list,area,d,tasks,rootItems,data,log,editors,update,baseline)
     }catch{
       delete area.dataset.loaded
       message.textContent=t('Could not load tasks. Reopen this section to retry.','无法载入整改任务，请收起后重新打开。')
@@ -3752,6 +3903,7 @@ function managementBrief(d,site,progress={}){
 }
 
 function resetTaskFilters(list,d){
+  if(list.classList.contains('oneFinding'))list.showFinding(-1,false)
   const log=workLogs.get(d)
   if(log)log.filter=log.rank=log.page=''
   for(const select of list.querySelectorAll('.taskBar select')){
@@ -4259,7 +4411,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
       }
       const jump=add(item,'button',t('Review evidence ↗','复核证据 ↗'))
       jump.setAttribute('aria-label',t('Open evidence for ','查看依据 · ')+title+' · A'+String(i+1).padStart(2,'0'))
-      jump.onclick=()=>openTask(i)
+      jump.onclick=()=>openTask(i,true)
     }
     card.append(chartPanel)
   }else chartPanel.remove()
@@ -4450,8 +4602,13 @@ function clientReport(d,locationOf,actions,anchor){
   add(list,'summary',t('Review findings, remediation & retests','人工复核、整改与复测')+' ('+tasks.length+')')
   evidence(list)
   remediation(list,d,tasks)
-  function openTask(i){
+  function openTask(i,focus=false){
     const target=list.querySelectorAll('.caseItem')[i]
+    if(focus||list.classList.contains('oneFinding')){
+      list.open=true
+      if(list.showFinding){list.showFinding(i);return}
+      list.dataset.deskKey=tasks[i].key
+    }else delete list.dataset.deskKey
     if(!storedId)list.dataset.focusTask=tasks[i].key
     if(target.hidden||!list.querySelector('#taskRank'))resetTaskFilters(list,d)
     list.open=true
@@ -4532,7 +4689,14 @@ function clientReport(d,locationOf,actions,anchor){
   function printClient(){
     el('printReturn')?.remove()
     const id=storedId
-    if([...workLogs.get(d)?.drafts.keys()||[]].some(k=>k.startsWith('review/'))){
+    const log=workLogs.get(d)
+    if(log?.saving||log?.running)return
+    if(log?.focusKey&&log.drafts.size){
+      const index=tasks.findIndex(x=>log.drafts.has(x.key)||log.drafts.has('review/'+x.key))
+      openTask(index,true)
+      return
+    }
+    if([...(log?.drafts.keys()||[])].some(k=>k.startsWith('review/'))){
       const item=el('taskList')
       item.open=true
       resetTaskFilters(item,d)
@@ -4622,7 +4786,7 @@ function clientReport(d,locationOf,actions,anchor){
     badge.dataset.reviewKey=key
     badge.hidden=true
     const button=add(box,'button',t('Open task ','查看任务 ')+taskId(i)+' ↗','taskJump')
-    button.onclick=()=>openTask(i)
+    button.onclick=()=>openTask(i,true)
   }
   return {plan:summary,linkTask,buildPaper}
 }

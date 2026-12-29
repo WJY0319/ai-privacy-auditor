@@ -121,9 +121,13 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 ## Human review / 人工复核
 
-Open **Review evidence** from a finding or select the open task count in the executive summary. Save locally if prompted. Check the evidence for the A-number and page, choose **Human review**, then **Save conclusion**. Open **Private notes and review history** to add an optional reviewer and rationale or read earlier decisions.
+Select **Review evidence** on a finding. Save the audit locally if prompted. You can also choose **Review one at a time** from the full list. Check the page and evidence, choose a conclusion, then add an owner, deadline or retest if needed. **Save & continue** saves this finding’s changes together and opens the next pending item. If either record conflicts, neither change is saved. Copy your edits before refreshing records.
 
-从重点问题点击 **复核证据**，或点击管理层摘要中的待核实数量。按提示保存到本机，核对事项编号和页面，在 **人工复核** 中选择结论，点击 **保存结论**。可展开 **内部备注与复核历史**，填写复核人、依据或查看以往结论。
+Use the selector to revisit a finding or **All findings** to return to your filters and separate save buttons. A dot marks edits held in this tab only. **Save & preview PDF** takes you to any remaining drafts before preview. Check the report and approve it separately. **Private notes and review history** stays local.
+
+从重点问题点击 **复核证据**，按提示将审计保存到本机。也可从列表选择 **逐项复核**。核对页面和证据，选择人工结论，按需填写整改责任人、截止日期或关联复测。点击 **保存并继续**，本项修改会一起保存，随后打开下一项。若记录冲突，两部分都不会写入，请先复制修改内容再刷新记录。
+
+用下拉菜单切换事项，或点击 **全部发现** 返回原有筛选和单独保存按钮。圆点表示修改仅暂存在当前标签页。点击 **保存并预览 PDF** 时，系统会先带你处理其他未保存的草稿。预览后仍需人工确认交付。**内部备注与复核历史** 仅保存在本机。
 
 | Outcome / 结论 | Effect on the client report / 客户报告如何呈现 |
 | --- | --- |

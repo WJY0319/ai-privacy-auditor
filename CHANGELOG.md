@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Review one finding at a time alongside its evidence, save the conclusion and remediation together, then continue or preview the client PDF. Delivery still requires explicit approval.
+
 - Record [human review conclusions](docs/guide.md#human-review--人工复核) per finding. Saved outcomes update the executive brief and client PDFs. Reviewer notes and prior decisions stay local.
 
 - Separate observed facts, questions worth investigating and evidence gaps in bilingual findings, client PDFs and rejection reviews. [Read the evidence labels](docs/guide.md#reading-evidence-labels--如何阅读证据分级) independently of P1–P3 priorities.

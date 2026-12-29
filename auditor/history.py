@@ -205,20 +205,19 @@ def review_log(key: str, task: str):
 
 @router.put("/{key}/reviews/{task}")
 def record_review(key: str, task: str, edit: FindingReview):
-    with database() as db:
-        db.execute("BEGIN IMMEDIATE")
-        if task not in valid_tasks(read(db, key)):
-            raise HTTPException(422, "Unknown finding")
-        review_table(db)
-        rev = db.execute("SELECT MAX(revision) FROM finding_reviews WHERE snapshot=? AND task=?",
-                         (key, task)).fetchone()[0] or 0
-        if rev != edit.revision:
-            raise HTTPException(409, "Review changed")
-        updated = datetime.now(timezone.utc).isoformat()
-        db.execute("INSERT INTO finding_reviews VALUES (?,?,?,?,?,?,?)",
-                   (key, task, rev+1, edit.outcome, edit.reviewer, edit.rationale, updated))
-        return dict(outcome=edit.outcome, revision=rev+1, updated=updated,
-                    reviewer=edit.reviewer, rationale=edit.rationale)
+    return save_finding(key, task, review=edit)["review"]
+
+
+def write_review(db, key, task, edit):
+    rev = db.execute("SELECT MAX(revision) FROM finding_reviews WHERE snapshot=? AND task=?",
+                     (key, task)).fetchone()[0] or 0
+    if rev != edit.revision:
+        raise HTTPException(409, "Review changed")
+    updated = datetime.now(timezone.utc).isoformat()
+    db.execute("INSERT INTO finding_reviews VALUES (?,?,?,?,?,?,?)",
+               (key, task, rev+1, edit.outcome, edit.reviewer, edit.rationale, updated))
+    return dict(outcome=edit.outcome, revision=rev+1, updated=updated,
+                reviewer=edit.reviewer, rationale=edit.rationale)
 
 
 def task_table(db):
@@ -313,25 +312,52 @@ class TaskEdit(BaseModel):
 
 @router.put("/{key}/tasks/{task}")
 def update_task(key: str, task: str, edit: TaskEdit):
+    return save_finding(key, task, remediation=edit)["remediation"]
+
+
+class FindingEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    review: FindingReview | None = None
+    remediation: TaskEdit | None = None
+
+
+@router.put("/{key}/findings/{task}")
+def update_finding(key: str, task: str, edit: FindingEdit):
+    return save_finding(key, task, review=edit.review, remediation=edit.remediation)
+
+
+def save_finding(key, task, *, review=None, remediation=None):
+    """A conflict in either record rolls back the whole finding, including review history."""
+    if review is None and remediation is None:
+        raise HTTPException(422, "Empty edit")
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         task_table(db)
         baseline = read(db, key)
         if task not in valid_tasks(baseline):
             raise HTTPException(422, "Unknown task")
-        if edit.retest:
-            if not any(row["id"] == edit.retest for row in candidates(db, key)):
-                raise HTTPException(422, "Choose a later compatible review")
-            matching_page(baseline, read(db, edit.retest), task)
-        row = db.execute("SELECT revision FROM remediation WHERE baseline=? AND task=?",
-                         (key, task)).fetchone()
-        if (row[0] if row else 0) != edit.revision:
-            raise HTTPException(409, "Task changed")
-        updated = datetime.now(timezone.utc).isoformat()
-        db.execute("INSERT OR REPLACE INTO remediation (baseline,task,state,note,retest,revision,updated,owner,due_date) VALUES (?,?,?,?,?,?,?,?,?)",
-                   (key, task, edit.state, edit.note, edit.retest, edit.revision+1, updated, edit.owner.strip(), edit.due_date.isoformat() if edit.due_date else None))
-        return dict(owner=edit.owner.strip(), due_date=edit.due_date, state=edit.state, note=edit.note, retest=edit.retest,
-                    revision=edit.revision+1, updated=updated)
+        result = {}
+        if review is not None:
+            result["review"] = write_review(db, key, task, review)
+        if remediation is not None:
+            result["remediation"] = write_remediation(db, key, task, remediation, baseline)
+        return result
+
+
+def write_remediation(db, key, task, edit, baseline):
+    if edit.retest:
+        if not any(row["id"] == edit.retest for row in candidates(db, key)):
+            raise HTTPException(422, "Choose a later compatible review")
+        matching_page(baseline, read(db, edit.retest), task)
+    row = db.execute("SELECT revision FROM remediation WHERE baseline=? AND task=?",
+                     (key, task)).fetchone()
+    if (row[0] if row else 0) != edit.revision:
+        raise HTTPException(409, "Task changed")
+    updated = datetime.now(timezone.utc).isoformat()
+    db.execute("INSERT OR REPLACE INTO remediation (baseline,task,state,note,retest,revision,updated,owner,due_date) VALUES (?,?,?,?,?,?,?,?,?)",
+               (key, task, edit.state, edit.note, edit.retest, edit.revision+1, updated, edit.owner.strip(), edit.due_date.isoformat() if edit.due_date else None))
+    return dict(owner=edit.owner.strip(), due_date=edit.due_date, state=edit.state, note=edit.note, retest=edit.retest,
+                revision=edit.revision+1, updated=updated)
 
 
 def task_evidence(report, task, baseline):

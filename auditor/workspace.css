@@ -1404,3 +1404,35 @@ aside{background:linear-gradient(175deg,#112f44,#0d2537 70%);border-right:1px so
 .reviewEditor details label{margin-top:8px}
 .reviewEditor summary{font-size:14px;cursor:pointer}
 .humanVerdict{font-weight:600;color:#225770}
+
+/* Single-finding workspace. Keep the same controls and draft state as list view. */
+.deskHead,.deskFoot{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 0;background:white}
+.deskHead{scroll-margin-top:24px;border-bottom:1px solid var(--line)}
+.deskHead select{min-width:0;max-width:100%;flex:1 1 240px;font:inherit;color:var(--ink);padding:9px;border:1px solid #b7d0c9;border-radius:8px;background:white}
+.deskFoot{position:sticky;bottom:0;z-index:2;border-top:1px solid var(--line);box-shadow:0 -6px 12px #15384506}
+.deskFoot small{flex:1 1 160px;overflow-wrap:anywhere}
+#taskList .deskHead button,#taskList .deskPDF{background:white;color:var(--accent);border:1px solid #b7d0c9}
+#taskList .deskNext,#taskList .startDesk{background:#075744;color:white;border-color:#075744}
+#taskList.oneFinding :is(.taskBar,.saveReview,.taskControls button:first-of-type,.taskBack){display:none}
+#taskList.oneFinding .deskCurrent{border:0;padding:12px 0}
+.deskEvidence,.deskCurrent>*{min-width:0;overflow-wrap:anywhere}
+.deskEvidence blockquote{margin:12px 0;padding:10px 14px;background:#f3f7f9;border-left:3px solid #6597a6}
+.deskCurrent .reviewEditor{margin-top:0}
+.deskCurrent .taskControls{align-items:end}
+.deskCurrent .reviewEditor>small,.deskCurrent .taskControls>small[role=status]:not(.runResult){display:none}
+.deskCurrent .taskControls>label:first-child{flex-basis:100%}
+.deskCurrent .taskControls>button:disabled:not(.retestNow){display:none}
+@media(min-width:1080px){
+ #taskList.oneFinding .deskCurrent{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,1fr);column-gap:26px;align-content:start}
+ .deskCurrent .deskEvidence{grid-column:1;grid-row:1/4}
+ .deskCurrent :is(.reviewEditor,.taskControls,.retestProof){grid-column:2;align-self:start}
+}
+@media(max-width:640px){
+ .deskHead select{flex-basis:100%;order:3}
+ .deskHead small{margin-left:auto}
+ .deskFoot{gap:6px;padding:9px 0}
+ .deskFoot small{flex-basis:100%;font-size:12px}
+ .deskFoot button,.deskHead button{font-size:13px;padding:9px 10px;flex:1 1 auto}
+ .deskHead button{flex:0 1 auto}
+ .deskCurrent .reviewEditor{margin-top:12px}
+}

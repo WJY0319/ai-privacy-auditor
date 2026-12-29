@@ -78,6 +78,26 @@ class Remediation(unittest.TestCase):
                                                 citations=[dict(quote=quote)])]))
         return report
 
+    def test_finding_save_is_atomic(self):
+        path = "/history/" + self.store(self.baseline())
+        url = path + "/findings/row:0"
+        review = dict(revision=0, outcome="confirmed", rationale="private basis")
+        task = dict(revision=0, state="active", note="private plan", owner="Team")
+        self.assertEqual(self.client.put(url, json={}).status_code, 422)
+        self.assertEqual(self.client.put(url, json=dict(review=review, remediation=task)).status_code, 200)
+        review.update(revision=1, outcome="explained")
+        self.assertEqual(self.client.put(url, json=dict(review=review, remediation=task)).status_code, 409)
+        task.update(revision=1, retest="a"*64)
+        self.assertEqual(self.client.put(url, json=dict(review=review, remediation=task)).status_code, 422)
+        self.assertEqual(len(self.client.get(path+"/reviews/row:0").json()), 1)
+        task.pop("retest")
+        self.assertEqual(self.client.put(url, json=dict(remediation=task)).status_code, 200)
+        self.assertEqual(self.client.put(url, json=dict(review=review)).status_code, 200)
+        saved = self.client.get(path+"/delivery").json()
+        self.assertEqual(saved["reviews"]["row:0"]["outcome"], "explained")
+        self.assertEqual(saved["tasks"]["row:0"]["revision"], 2)
+        self.assertNotIn("private", str(saved))
+
     def test_review_scoped_to_page_snapshot_and_deletion(self):
         from auditor.portfolio import evidence
         from auditor.history import database
