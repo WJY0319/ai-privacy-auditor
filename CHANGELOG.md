@@ -1,5 +1,9 @@
 # Community release notes
 
+## 5.0.1
+
+- Keep English words searchable in exported PDFs across Linux fonts. Install Chinese fonts in Docker and Linux test environments. The first packaged 5.0 release includes the changes below.
+
 ## 5.0.0
 
 - Tailor bilingual website PDFs to an optional [follow-up scenario](docs/guide.md#tailor-a-client-pdf--按场景准备客户-pdf). Link checks to page evidence and distinguish suggested tests from recorded behavior.

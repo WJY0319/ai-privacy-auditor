@@ -1,4 +1,4 @@
-# AI Privacy Auditor v5.0.0 · Portable / 便携版
+# AI Privacy Auditor v5.0.1 · Portable / 便携版
 
 ## What changed since 4.0 / 本次更新
 
@@ -7,7 +7,7 @@ Start with **Run demo** to inspect simulated evidence without visiting a website
 - Follow one finding from a policy quote or browser attempt to a human decision, owner, deadline and retest.
 - Compare cookie choices and check for delayed requests after rejection. The user makes the choices. A request attempt alone cannot establish delivery or a violation.
 - Preview an English or Chinese client report, tailor suggested checks to a workflow and confirm the final copy locally. Private review notes are excluded.
-- Use the optional [Agent Skill](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/docs/agent-skill.md) from a source checkout for local drafts.
+- Use the optional [Agent Skill](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/docs/agent-skill.md) from a source checkout for local drafts.
 
 首次体验可运行内置示例，无需访问真实网站。仅检查已获授权的页面。升级前请备份历史记录，并将新版解压到独立文件夹。
 
@@ -15,21 +15,21 @@ Start with **Run demo** to inspect simulated evidence without visiting a website
 - 手动选择同意或拒绝，检查拒绝后的延迟连接。连接尝试本身不能证明数据送达或违法。
 - 按业务场景调整核查建议，在本机预览并确认中英文客户报告。内部复核备注不进入客户 PDF。
 
-[Sample PDF](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/docs/examples/review-en.pdf) · [中文样例](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/docs/examples/review-zh.pdf) · [Guide / 指南](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/docs/guide.md) · [Backup / 备份](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/docs/protection.md)
+[Sample PDF](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/docs/examples/review-en.pdf) · [中文样例](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/docs/examples/review-zh.pdf) · [Guide / 指南](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/docs/guide.md) · [Backup / 备份](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/docs/protection.md)
 
 ## Get started / 安装与启动
 
-Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v5.0.0). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
+Download the archive for your computer from [Releases](https://github.com/WJY0319/ai-privacy-auditor/releases/tag/v5.0.1). Use the package for your system below. The automatic source archives omit the runtime. Extract everything to a new folder. Keep the runtime folder beside the launcher.
 
 | System / 系统 | Archive / 压缩包 | Open / 启动 |
 |---|---|---|
-| Apple silicon Mac | `AI-Privacy-Auditor-5.0.0-Darwin-arm64.tar.gz` | Open.command |
-| Windows x64 | `AI-Privacy-Auditor-5.0.0-Windows-x86_64.zip` | Open.bat |
-| Ubuntu x64 | `AI-Privacy-Auditor-5.0.0-Linux-x86_64.tar.gz` | bash Open.sh |
+| Apple silicon Mac | `AI-Privacy-Auditor-5.0.1-Darwin-arm64.tar.gz` | Open.command |
+| Windows x64 | `AI-Privacy-Auditor-5.0.1-Windows-x86_64.zip` | Open.bat |
+| Ubuntu x64 | `AI-Privacy-Auditor-5.0.1-Linux-x86_64.tar.gz` | bash Open.sh |
 
 Keep the console open. Use the printed local link if your browser does not open. Stop with Ctrl+C. Python and Chromium are included. Keep runtime/browser intact. Browser sandbox support is required. Update the full package for browser security fixes. Chromium notices are available at chrome://credits. PDF review needs neither Chrome nor AI. Ollama and models are optional and separate.
 
-These builds have no publisher certificate or Apple notarization. A security policy may block them. Verify the SHA-256 checksum against the release, follow your device policy and use the source or Docker option if blocked. Linux dialogs require Zenity. Startup errors before the launcher runs can only be reported by the OS.
+These builds have no publisher certificate or Apple notarization. A security policy may block them. Verify the SHA-256 checksum against the release, follow your device policy and use the source or Docker option if blocked. Linux dialogs require Zenity. Install fonts-noto-cjk for Chinese PDF output on Ubuntu if no Chinese fonts are available. Startup errors before the launcher runs can only be reported by the OS.
 
 Saved reviews use `~/.ai-privacy-auditor/history.sqlite3` in your home directory. This is separate from source and Docker history. Keep the database private. Removing the program does not erase it.
 
@@ -41,7 +41,7 @@ Saved reviews use `~/.ai-privacy-auditor/history.sqlite3` in your home directory
 
 已包含 Python 和 Chromium，无需单独安装 Chrome。保留 runtime/browser 目录并确保系统允许浏览器沙箱。请更新整个便携包以获取浏览器安全修复，PDF 不需要 Chrome。Ollama 和模型均可选，便携包不包含这两项。
 
-便携包没有发行者证书或 Apple 公证。请核对发布页的 SHA-256 校验值，遵守设备安全策略。如系统拦截，请使用源码或 Docker 版。Linux 弹窗需要 Zenity，脚本运行前的拦截由系统提示。
+便携包没有发行者证书或 Apple 公证。请核对发布页的 SHA-256 校验值，遵守设备安全策略。如系统拦截，请使用源码或 Docker 版。Ubuntu 缺少中文字体时，请安装 fonts-noto-cjk 再导出中文 PDF。Linux 弹窗需要 Zenity，脚本运行前的拦截由系统提示。
 
 历史记录保存在个人主目录的 `.ai-privacy-auditor/history.sqlite3`，与源码和 Docker 版分开存储。删除程序不会清除这些记录。
 
@@ -88,4 +88,4 @@ Try **Compare Cookie choices → Preview sample report** offline. To compare a l
 
 展开 **Cookie 同意前后对比 → 预览示例报告** 可离线体验。实际观测时，在有图形界面的桌面上对同一获授权网址分别打开独立窗口。等待工作台提示，在网站手动选择，再于三分钟内返回工作台确认。没有弹窗请取消，不要登录。完成拒绝和同意两轮后，可选 **保存 Cookie 历史** 或导出综合报告。Cookie 名称和弹窗信号无法证明实际数据处理行为或合规性。
 
-[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.0/CHANGELOG.md)
+[All release notes / 历史版本](https://github.com/WJY0319/ai-privacy-auditor/blob/v5.0.1/CHANGELOG.md)

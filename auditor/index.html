@@ -105,6 +105,7 @@ body{overflow-wrap:anywhere}.finding{border-top:1px solid #d6e1de;padding:16px 0
 .delivery .progressNote{font-weight:650;color:#116952}
 
 /* Used by the in-app print view and the separate client portfolio window. */
+@media print{*{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"clig" 0!important}}
 .delivery{font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact;overflow-wrap:anywhere}
 .delivery .coverBand{position:relative;isolation:isolate;overflow:hidden;background:#112f45;color:white;border-radius:3mm;padding:6mm 7mm;border-bottom:1.4mm solid #1b9b88;break-inside:avoid}
 .delivery .coverBand:after{content:"";position:absolute;z-index:-1;width:44mm;height:44mm;right:-11mm;top:-23mm;border-radius:50%;border:6mm solid #205267;box-shadow:0 0 0 6mm #194459,0 0 0 12mm #15394f}
