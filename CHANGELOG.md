@@ -2,6 +2,8 @@
 
 ## 5.0.0 (unreleased)
 
+- Tailor bilingual website PDFs to an optional [follow-up scenario](docs/guide.md#tailor-a-client-pdf--按场景准备客户-pdf). Link checks to page evidence and distinguish suggested tests from recorded behavior.
+
 - Simplify bilingual [client reports](docs/guide.md#reading-the-client-report--如何阅读客户报告). Keep evidence references, distinguish resolved tasks from verified fixes, and remove dismissed findings from remediation updates.
 
 - Show a [recommended first action](docs/guide.md#where-to-start--先处理哪一项) with its finding number in the executive summary. Coordinate evidence review and follow-up using saved conclusions and local deadlines.

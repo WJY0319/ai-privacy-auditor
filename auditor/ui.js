@@ -184,11 +184,13 @@ function showPrompt(parent,item){
   add(prompt,'p',question)
   add(prompt,'small',t('Evidence to request · ','建议索取 · ')+proof)
 }
+function taskPage(d,key){
+  const match=/^page:(\d+):/.exec(key)
+  return match?d.pages?.[Number(match[1])]?.report:d
+}
 function taskRow(d,key){
-  const match=/^(?:page:(\d+):)?row:(\d+)$/.exec(key)
-  if(!match)return null
-  const page=match[1]===undefined?d:d.pages?.[Number(match[1])]?.report
-  return page?.comparison.rows[Number(match[2])]
+  const match=/^(?:page:\d+:)?row:(\d+)$/.exec(key)
+  return match?taskPage(d,key)?.comparison.rows[Number(match[1])]:null
 }
 
 function comparisonSummary(d) {
@@ -4498,8 +4500,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
 // Keep source references and observed attempts separate from the reviewer’s decision.
 function clientObservation(d,x,row){
   if(!row)return [x.reason,x.ref].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
-  const pageIndex=/^page:(\d+):/.exec(x.key)
-  const page=pageIndex?d.pages?.[Number(pageIndex[1])]?.report:d
+  const page=taskPage(d,x.key)
   if(row.cookies){
     const names=row.cookies.map(i=>['C'+(i+1),page?.cookies?.[i]?.name].filter(Boolean).join(' '))
     return t('Cookies saved in the browser · ','浏览器保存的 Cookie · ')+names.join(', ')
@@ -4518,6 +4519,80 @@ function clientObservation(d,x,row){
   const provider=row.provider?t('Possible service · ','可能关联的服务 · ')+row.provider:''
   const source=!row.citations.length&&(row.coverage||page?.comparison?.coverage)==='extracted'?t('No matching clause found in the text reviewed.','在已读正文中未找到对应条款。'):''
   return [t('Connection attempted · ','尝试连接 · ')+row.observed,attempts.join(' / '),provider,basis,source].filter(Boolean).join(' · ')
+}
+
+// A reviewer selects a workflow to test. It is never inferred from a URL or treated as a visit.
+function reportScenarios(){
+  return {
+    checkout:{name:t('Checkout','购物结账'),steps:t('cart review and order confirmation','查看购物车和确认订单'),data:t('order references and delivery details','订单编号和配送信息'),feature:t('cart or payment','购物车或支付')},
+    account:{name:t('Account access','注册与登录'),steps:t('opening the sign-in form and completing sign-in','打开登录页和登录成功'),data:t('account identifiers and sign-in status','账号标识和登录状态'),feature:t('sign-in or account security','登录或账号安全')},
+    enquiry:{name:t('Contact form','咨询表单'),steps:t('opening and submitting the contact form','打开和提交咨询表单'),data:t('contact details and message text','联系方式和留言内容'),feature:t('form validation or message delivery','表单校验或留言发送')},
+    booking:{name:t('Appointment booking','预约服务'),steps:t('choosing a time and confirming a booking','选择时段和确认预约'),data:t('booking references and appointment times','预约编号和预约时间'),feature:t('availability or booking confirmation','时段查询或预约确认')},
+    content:{name:t('Content browsing','内容浏览'),steps:t('opening an article and playing embedded media','打开文章和播放嵌入媒体'),data:t('article URLs and viewing history','文章网址和浏览记录'),feature:t('content delivery or media playback','内容加载或媒体播放')}
+  }
+}
+
+// Use only this page’s evidence IDs. The executive summary never receives raw URLs or cookie values.
+function reportAdvice(d,x,group,scenario){
+  const row=taskRow(d,x.key)
+  if(!group||!row||['source','conflict','versions'].includes(group.key))return group
+  const page=taskPage(d,x.key)
+  if(page?.comparison?.coverage!=='extracted'||(row.coverage&&row.coverage!=='extracted')||page.policy?.truncated||page.policy?.empty_pages?.length||
+    ((page.policy?.selection==='manual'||page.supplement)&&!page.supplement?.verified))return group
+  const advice={...group}
+  const ids=(x.evidenceIds||[]).filter(id=>/^[RCL]\d+$/.test(id))
+  const refs=[...new Set(ids)].slice(0,3).join(', ')
+  const step=scenario?.steps
+  const data=scenario?.data
+  if(row.requests?.length){
+    const requests=row.requests.map(i=>page.third_party_attempts?.[i])
+    const blocked=requests.every(r=>r?.blocked_by_guard)
+    const events=requests.some(r=>r?.role==='events'&&!r.blocked_by_guard)
+    const resources=requests.every(r=>['init','asset'].includes(r?.role))
+    if(blocked){
+      advice.proof=t('A test record showing what the site itself blocks under the same consent choice.','相同同意选择下，网站自身拦截行为的测试记录。')
+      advice.question=t('Which control on the site would stop this attempt without the audit tool?','没有审计工具介入时，网站依靠什么措施阻止这类尝试？')
+      advice.retest=t('The audit tool blocked the attempt. Check the site’s own controls in an authorized test environment and record the result separately.','本次由审计工具拦截。请在获授权的测试环境中单独验证网站自身的控制措施，记录结果。')
+      advice.fix=t('Check the site’s own controls and correct any confirmed gaps. The audit tool’s block cannot verify the fix.','检查网站自身的控制措施并修正已确认的缺口。审计工具的拦截记录不能用来验收整改。')
+    }else if(group.key==='provider'){
+      advice.proof=step?t('A supplier list showing whether this address supports '+scenario.feature+'.','供应商清单，注明该地址是否用于'+scenario.feature+'。'):
+        t('The supplier record for this address and the feature that triggers the connection.','该地址对应的供应商记录及触发连接的网站功能。')
+      if(step)advice.fix=t('Document who operates the address and whether it supports '+scenario.feature+'. Disable unnecessary connections in testing and verify the feature still works.','补全地址运营方及其是否用于'+scenario.feature+'的记录。在测试环境中停用不必要的连接，确认相关功能仍可使用。')
+      advice.question=t('Which feature initiates this connection, and who operates the destination?','哪个功能触发了这次连接？目标地址由谁运营？')
+      advice.retest=step?t('Compare '+step+'. Record when the address first appears and confirm its operator against the supplier list.','对比'+step+'两个环节，记录该地址首次出现的时点，并对照供应商清单确认运营方。'):
+        t('Match the address to the supplier register. Repeat the visit with the suspected feature disabled in a test environment and compare connections.','对照供应商清单确认地址归属。在测试环境中暂时关闭相关功能，复测该连接是否仍出现。')
+    }else if(resources){
+      advice.fix=t('Correct when the tool loads under the agreed settings. Check loading and data transmission separately.','按确认的设置调整工具加载时机，分别检查工具加载和数据发送。')
+      advice.proof=t('Separate records for loading the tool and sending activity data.','工具加载记录和行为数据发送记录，分开列示。')
+      advice.question=t('After loading the tool, did the page try to send any activity records?','加载工具后，页面是否尝试发送行为记录？')
+      advice.retest=t('Check for a later attempt to send activity data. Loading files or settings alone does not show that activity was sent.','检查后续是否尝试发送行为数据。仅加载文件或读取设置，无法证明已发送行为数据。')
+    }else if(events||group.key==='tracking'){
+      advice.proof=t('A redacted list of fields and consent settings for the recorded attempts.','相关请求的字段清单和同意设置，请移除个人信息。')
+      advice.question=step?t('Could these requests include '+data+'?','这些请求是否可能包含'+data+'？'):group.question
+      advice.retest=step?t('Compare '+step+' with test data. Check whether requests include '+data+' and whether consent settings permit those fields.','使用测试数据对比'+step+'两个环节。核对请求是否包含'+data+'，并检查同意设置是否允许发送这些字段。'):
+        events?t('Compare the attempted activity fields before a choice and after rejection. Verify receipt separately using a redacted service record.','对比选择前和拒绝后尝试发送的行为字段，另用脱敏的服务端记录核实是否送达。'):group.retest
+      if(step)advice.fix=t('Remove any unapproved '+data+' from analytics and verify the revised field list using test data.','若分析请求中包含未经批准的'+data+'，请移除相关字段，并用测试数据复核。')
+    }else if(step){
+      advice.fix=t('Correct the documented purpose or settings for '+scenario.feature+' and verify the change with test data.','修正'+scenario.feature+'相关的用途说明或设置，并用测试数据验收。')
+      advice.question=t('Is this service needed for '+scenario.feature+'?','这项服务是否用于'+scenario.feature+'？')
+      advice.retest=t('Compare connections during '+step+'. Match each use to a documented purpose and the applicable policy clause.','对比'+step+'时的连接记录，逐项核对登记用途和适用条款。')
+    }
+  }else if(row.cookies?.length&&step){
+    advice.fix=t('Adjust the timing and lifetime of optional cookies used for '+scenario.feature+'. Verify the feature still works after refusal.','调整'+scenario.feature+'涉及的可选 Cookie 的写入时间和有效期，复测拒绝后相关功能能否使用。')
+    advice.proof=t('Cookie names and lifetimes at each step, without values.','各环节的 Cookie 名称和有效期，无需提供值。')
+    advice.question=t('Which cookies are needed for '+scenario.feature+'?','哪些 Cookie 是'+scenario.feature+'所必需的？')
+    advice.retest=t('Compare cookie names and lifetimes during '+step+' before and after refusing optional cookies. Confirm necessity with the feature owner.','分别在拒绝可选 Cookie 前后，对比'+step+'时的 Cookie 名称和有效期，请功能负责人确认必要性。')
+  }else if(row.topic==='数据保留'&&step){
+    advice.fix=t('Align deletion and backup expiry for '+data+' with the approved schedule. Verify one completed cycle.','按批准的期限表调整'+data+'的删除计划和备份到期设置，并核实一次完整删除记录。')
+    advice.question=t('Does the retention clause cover '+data+'? When does the period start?','这项保存期限是否适用于'+data+'？从何时起算？')
+    advice.proof=t('A retention schedule covering '+data+' and a redacted deletion record.','涉及'+data+'的保存期限表及脱敏删除记录。')
+    advice.retest=t('Check whether the quoted period applies to '+data+'. If so, verify the start date and deletion of a sample record and its backups.','先确认引文中的期限是否适用于'+data+'。如适用，抽查一条记录的起算日期及其在主系统和备份中的删除情况。')
+  }
+  if(refs){
+    advice.retest=refs+' · '+advice.retest
+    advice.fix=refs+' · '+advice.fix
+  }
+  return advice
 }
 
 function clientReport(d,locationOf,actions,anchor){
@@ -4584,7 +4659,7 @@ function clientReport(d,locationOf,actions,anchor){
     partial:t('Incomplete text','正文不完整'),short:t('Short text · check source','正文较短 · 核对来源'),
     missing:t('No text available','无可用正文')})[d.comparison.coverage]||t('Check source manually','人工核对来源')
   const taskId=i=>'A'+String(i+1).padStart(2,'0')
-  function executive(root,print,progress={}){
+  function executive(root,print,progress={},scenario){
     const decision=print?managementBrief(d,site,progress):null
     const highlights=print?decision.highlights:site.highlights
     if(print){
@@ -4593,6 +4668,7 @@ function clientReport(d,locationOf,actions,anchor){
       const reviewed=verdictSummary(progress.reviews)
       if(reviewed)add(root,'p',t('Human review · ','人工复核 · ')+reviewed,'humanVerdict')
       add(root,'p',decision.extent,'reviewExtent')
+      if(scenario)add(root,'p',t('Reviewer-selected scenario for follow-up · '+scenario.name+'. Suggested checks do not establish that these steps occurred.','复核人指定的后续核查场景 · '+scenario.name+'。以下建议不代表本次访问已执行这些操作。'),'coverageLabel')
       add(root,'p',d.pages?site.coverage:t('Source coverage · ','政策正文 · ')+coverageLabel,'coverageLabel')
       const lead=add(root,'div',null,'leadAction')
       lead.dataset.mode=decision.mode
@@ -4630,7 +4706,7 @@ function clientReport(d,locationOf,actions,anchor){
           const confirmed=review?.outcome==='confirmed'
           const status=reviewLine(review)||(x.assessment&&evidenceLabel(x.assessment.level))
           add(line,'strong',[taskId(i),plainTaskTitle(d,x),status].filter(Boolean).join(' · '))
-          const [first]=taskChecks(groups,i)
+          const first=reportAdvice(d,x,taskChecks(groups,i)[0],scenario)
           const owner=first?.owner||t('Policy owner','政策负责人')
           const reading=add(line,'p')
           add(reading,'span',owner+' · ','taskRole')
@@ -4651,7 +4727,7 @@ function clientReport(d,locationOf,actions,anchor){
     }
     add(root,'p',print&&(pdf||d.mode==='notice')?limit:scope+' '+limit,'scopeNote')
   }
-  function evidence(root,reviews={},records={}){
+  function evidence(root,reviews={},records={},scenario){
     const client=root.classList.contains('appendix')
     const groups=client?followupGroups(d,tasks):[]
     tasks.forEach((x,i)=>{
@@ -4678,7 +4754,7 @@ function clientReport(d,locationOf,actions,anchor){
           t('Marked resolved. A retest is linked. Check its result before closing the review.','已标记解决。已关联复测，请在结案前核对结果。'):
           t('Marked resolved. No retest is linked. Check the supporting evidence before closure.','已标记解决，尚未关联复测。请在结案前核对处理依据。'))
         else{
-          const [group]=taskChecks(groups,i)
+          const group=reportAdvice(d,x,taskChecks(groups,i)[0],scenario)
           const confirmed=review?.outcome==='confirmed'
           const action=confirmed?group?.fix:group?.retest
           const owner=group?.owner||t('Policy owner','政策负责人')
@@ -4730,7 +4806,7 @@ function clientReport(d,locationOf,actions,anchor){
     }
     cell.lastElementChild.textContent=value
   }
-  function buildPaper(data,rows,includeProfile=false,summaryOnly=false,exportClient){
+  function buildPaper(data,rows,includeProfile=false,summaryOnly=false,exportClient,scenario){
     const paper=document.createElement('div')
     paper.className='delivery'
     const kind=d.mode==='notice'?t('POLICY ONLY','仅复核政策'):d.assisted?t('ASSISTED','人工辅助'):d.partial?t('PARTIAL','部分报告'):d.demo?t('SIMULATED EXAMPLE','模拟示例'):pdf?t('DOCUMENT REVIEW','文档复核'):t('WEBSITE REVIEW','网站观测')
@@ -4752,7 +4828,7 @@ function clientReport(d,locationOf,actions,anchor){
         add(cell,'div',value)
       }
     }
-    executive(paper,true,data)
+    executive(paper,true,data,scenario)
     deliverySection(paper,rows,tasks,data.tasks,summaryOnly,data.reviews)
     if(!summaryOnly){
       const appendix=add(paper,'div',null,'appendix')
@@ -4773,7 +4849,7 @@ function clientReport(d,locationOf,actions,anchor){
       }
       if(d.policy.sha256)add(record,'p',t('Extracted text SHA-256 · ','提取正文 SHA-256 · ')+d.policy.sha256)
       if(d.policy.sha256)add(record,'p',t('Compare this code with the saved record to check whether the extracted text has changed.','将此校验码与留存记录对照，可检查提取的正文是否变化。'))
-      evidence(appendix,data.reviews,data.tasks)
+      evidence(appendix,data.reviews,data.tasks,scenario)
       followUpSheet(appendix,tasks.map(x=>({...x,...data.tasks[x.key],review:data.reviews?.[x.key]})),d)
       if(d.pages||include?.checked)pageAppendix(paper,site.pages,include?.checked)
     }
@@ -4804,6 +4880,7 @@ function clientReport(d,locationOf,actions,anchor){
       drafts:!!workLogs.get(d)?.drafts.size,
       load:async()=>id?(await archiveRequest('/'+id+'/delivery')).json():{topics:[],tasks:{}},
       clientName:visit&&!fields.client?.trim()?profile.name:'',clientDraft:fields.client||'',
+      scenarios:!d.mode&&tasks.some(x=>taskRow(d,x.key))?reportScenarios():null,
       build:buildPaper,
       updateClient:(paper,value)=>setClient(paper.querySelector('.paperMeta'),value),
       send:(paper,_window,records,filename)=>{

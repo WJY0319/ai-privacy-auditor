@@ -85,7 +85,7 @@ function downloadCopy(blob,short){
 }
 
 // The preview and the print target share the same nodes. Discard approval on every edit.
-async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
+async function reviewDelivery({load,build,send,updateClient,scenarios,groups=[],tasks=[],reviewer='',clientName='',clientDraft='',short=false,portfolio=false,drafts=false}){
   if(el('deliveryReview'))return
   el('clientPaper')?.remove()
   const dialog=add(document.body,'dialog',null,'transient')
@@ -167,6 +167,13 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     exportClient.spellcheck=false
     exportClient.value=clientDraft
     exportClient.placeholder=t('Leave blank to omit','留空则不显示客户名称')
+  }
+  let scenario
+  if(scenarios){
+    scenario=add(add(people,'label',t('Follow-up scenario (optional)','核查场景（选填）')),'select')
+    scenario.id='reportScenario'
+    scenario.add(new Option(t('Use existing evidence only','仅依据已有证据'),''))
+    for(const [key,entry] of Object.entries(scenarios))scenario.add(new Option(entry.name,key))
   }
   const refs=new Map(groups.map(g=>[g.key,g.indices.map(followupId).join(', ')]))
   const entries=[]
@@ -289,7 +296,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     sections.length=0
     jumps.replaceChildren()
     const rows=entries.filter(e=>e.pick.checked).map(e=>({...e.item,answered:e.answered,summary:short?'':e.summary?.value.trim()}))
-    paper=build(data,rows,!!includeProfile?.checked,short,exportClient?.value.trim())
+    paper=build(data,rows,!!includeProfile?.checked,short,exportClient?.value.trim(),scenarios?.[scenario?.value])
     instructions.hidden=portfolio
     add(paper.querySelector('.coverBand'),'div',null,'reviewStamp')
     updateStamp()
@@ -418,6 +425,7 @@ async function reviewDelivery({load,build,send,updateClient,groups=[],tasks=[],r
     name.oninput=()=>{updateStamp();invalidate()}
     if(exportClient)exportClient.oninput=()=>{updateClient(paper,exportClient.value.trim());invalidate()}
     if(includeProfile)includeProfile.onchange=refresh
+    if(scenario)scenario.onchange=refresh
     full.onclick=()=>{if(short){chooseFormat(false);refresh()}}
     brief.onclick=()=>{if(!short){chooseFormat(true);refresh()}}
     refresh()

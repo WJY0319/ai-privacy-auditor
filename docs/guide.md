@@ -119,6 +119,16 @@ Choose **Start a client review**. With no clients saved, enter the client name, 
 
 首页选择 **开始客户审计**。没有客户档案时，在同一页填写客户名称、获授权页面、凭据编号或简短说明和有效期。勾选授权确认，选择 **保存并核对范围**。保存时会检查域名并启用授权，不开启定期任务。核对网址与选填的地区清单后，点击 **检查并归档** 才会访问网页。尚未生效的授权请选 **分开登记**。交付复核时可选择仅在本次导出显示客户名称。
 
+## Tailor a client PDF / 按场景准备客户 PDF
+
+In **Client PDF**, leave **Follow-up scenario** blank to use only existing evidence. For website findings, you can select checkout, account access, a contact form, appointment booking or content browsing. Choose a workflow within the agreed review scope. The selection applies only to this export dialog. Changing it updates the preview and requires fresh approval. No page is revisited, no form is submitted and no model or external service is called for this step.
+
+For example, a checkout review can ask the team to compare the cart and order confirmation using test data. A recommendation to check for order references does not establish that a request contained them. Look up R, C and L references on the corresponding page. A blocked attempt calls for a separate check of the site's own controls. Incomplete sources and outstanding policy questions take precedence over workflow suggestions. Policy-only and portfolio reports omit the selector.
+
+在 **客户 PDF** 中，默认仅依据已有证据生成建议。网站报告有相关发现时，可在 **核查场景** 中选择授权范围内的购物结账、注册与登录、咨询表单、预约服务或内容浏览。选择只在当前导出窗口有效。修改后需重新确认交付。此步骤不会重新访问页面、提交表单或调用模型及外部服务。
+
+例如，选择购物结账后，报告可能建议用测试数据对比购物车与订单确认环节，核实请求中是否包含订单编号。这项建议不能证明订单编号已发送。请在对应页面查阅 R、C 和 L 编号。审计工具拦截的连接需要另行验证网站自身的控制措施。政策缺失或适用范围待核实时，优先处理证据缺口。仅复核政策以及客户综合报告不显示场景选项。
+
 ## Reading the client report / 如何阅读客户报告
 
 Start with **Who should act next**. Use the A-number to find the same item in the evidence appendix and follow-up checklist. Suggested teams are recommendations. The report does not name internal assignees. A browser connection attempt cannot establish that a supplier received or used information.

@@ -2099,3 +2099,74 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("优先处理",p.inner_text(".nextHint"))
         self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
         self.assertFalse(self.errors)
+
+    def test_scenario_report(self):
+        p = self.page
+        p.on("dialog",lambda dialog:dialog.accept())
+        p.click("#demo")
+        p.wait_for_selector("#brief-focus li",timeout=35000)
+        p.click("#clientPrint")
+        p.fill("#reviewerName","Test reviewer")
+        paper = p.locator(".draftPaper")
+        self.assertEqual(p.input_value("#reportScenario"),"")
+        self.assertNotIn("order references",paper.inner_text())
+        p.check("#approveDelivery")
+        p.select_option("#reportScenario","checkout")
+        self.assertFalse(p.is_checked("#approveDelivery"))
+        self.assertTrue(p.is_disabled("#downloadDelivery"))
+        self.assertIn("Reviewer-selected",paper.inner_text())
+        self.assertIn("cart or payment",paper.locator(".firstEvidence").inner_text())
+        self.assertIn("order references",paper.locator(".appendix").inner_text())
+        self.assertIn("R3, L3",paper.locator(".appendix").inner_text())
+        p.select_option("#reportScenario","booking")
+        self.assertIn("appointment times",paper.inner_text())
+        self.assertNotIn("order references",paper.inner_text())
+        p.click("#briefFormat")
+        self.assertIn("booking references",paper.inner_text())
+        self.assertNotIn("metrics.example.org",paper.inner_text())
+        self.assertNotIn("180 days",paper.inner_text())
+        p.keyboard.press("Escape")
+        p.click("#lang button[aria-pressed=false]")
+        p.set_viewport_size({"width":375,"height":812})
+        p.click("#clientPrint")
+        p.fill("#reviewerName","复核团队")
+        self.assertEqual(p.input_value("#reportScenario"),"")
+        for case,phrase in [("account","账号标识"),("enquiry","留言内容"),("content","浏览记录")]:
+            p.select_option("#reportScenario",case)
+            self.assertIn(phrase,paper.inner_text())
+            self.assertIn("复核人指定",paper.inner_text())
+        self.assertTrue(p.locator("#deliveryReview").evaluate("e=>e.scrollWidth<=e.clientWidth"))
+        self.assertFalse(self.errors)
+
+    def test_scenario_evidence_limits(self):
+        checks = self.page.evaluate("""() => {
+          const row={requests:[0],topic:'访问分析'}
+          const page={comparison:{coverage:'extracted',rows:[row]},policy:{},third_party_attempts:[]}
+          const d={pages:[{report:page}],third_party_attempts:[{role:'events'}]}
+          const x={key:'page:0:row:0',evidenceIds:['R1','L5','Secret-777']}
+          const group={...followupLibrary().tracking,key:'tracking'}
+          function run(role,blocked=false){
+            page.third_party_attempts=[{role,blocked_by_guard:blocked}]
+            return reportAdvice(d,x,group,reportScenarios().checkout).retest
+          }
+          const results=[run('asset'),run('init'),run('events',true),run('events')]
+          const fix=reportAdvice(d,x,group,reportScenarios().enquiry).fix
+          results.push(fix.includes('message text')&&fix.includes('R1'))
+          row.coverage='partial'
+          results.push(run('events')===group.retest)
+          delete row.coverage
+          page.comparison.coverage='missing'
+          results.push(run('events')===group.retest)
+          page.comparison.coverage='extracted'
+          page.supplement={verified:false}
+          results.push(run('events')===group.retest)
+          return results
+        }""")
+        for line in checks[:2]:
+            self.assertIn("Loading files",line)
+            self.assertNotIn("order references",line)
+        self.assertIn("audit tool blocked",checks[2])
+        self.assertIn("R1, L5",checks[3])
+        self.assertIn("order references",checks[3])
+        self.assertNotIn("Secret-777",str(checks))
+        self.assertEqual(checks[4:],[True]*4)
