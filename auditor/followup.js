@@ -294,7 +294,8 @@ function reminderText(stage){
 }
 
 function openCorrespondence(topic){
-  el('clientQuestions')?.click()
+  // A reminder already identifies the topic, even while the suggested question is loading.
+  el('clientQuestions')?.openQuestion(topic)
   const tab=el('trackClient')
   if(tab){tab.dataset.topic=topic;tab.click()}
 }
