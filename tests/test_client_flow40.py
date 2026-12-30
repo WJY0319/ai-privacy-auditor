@@ -2170,3 +2170,32 @@ class ClientFlow(unittest.TestCase):
         self.assertIn("order references",checks[3])
         self.assertNotIn("Secret-777",str(checks))
         self.assertEqual(checks[4:],[True]*4)
+
+    def test_cookie_and_retention_advice(self):
+        p = self.page
+        outcomes=p.evaluate("""() => {
+          const row={cookies:[0],citations:[],topic:'Cookie'}
+          const page={comparison:{coverage:'extracted',rows:[row]},policy:{},cookies:[]}
+          const x={key:'row:0',evidenceIds:['C1']}
+          const group={...followupLibrary().cookies,key:'cookies'}
+          function cookie(hint,external=false,scenario){
+            page.cookies=[{purpose_hint:hint,cross_site:external,value:'private-value'}]
+            return reportAdvice(page,x,group,scenario)
+          }
+          const results=['security','preferences','marketing','analytics','unknown'].map(h=>cookie(h).retest)
+          results.push(cookie('unknown',true).retest,cookie('security',false,reportScenarios().checkout).fix)
+          row.cookies=[0,1]
+          page.cookies.push({purpose_hint:'analytics'})
+          results.push(reportAdvice(page,x,group).retest===('C1 · '+group.retest))
+          page.comparison.rows=[{topic:'数据保留',citations:[{line:4},{line:7}]}]
+          results.push(reportAdvice(page,{...x,evidenceIds:['L4','L7']},followupLibrary().retention).retest)
+          return results
+        }""")
+        for text,line in zip(["security team","displayed preference","advertising","analytics",
+                              "fresh browser","external domain","preserving the security"],outcomes):
+            self.assertIn(text,line)
+        self.assertTrue(outcomes[7])
+        self.assertIn("L4, L7",outcomes[8])
+        self.assertIn("each clause",outcomes[8])
+        self.assertNotIn("private-value",str(outcomes))
+        self.assertFalse(self.errors)

@@ -660,7 +660,7 @@ function actionViews(card,d,tasks,groups,highlights,chart,openTask){
     }
     function task(parent,i){
       const x=tasks[i]
-      const checks=taskChecks(groups,i)
+      const checks=taskChecks(groups,i).map(group=>reportAdvice(d,x,group))
       const row=add(parent,'article',null,'priorityTask')
       row.dataset.task=x.key
       const head=add(row,'div',null,'actionTitle')

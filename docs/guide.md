@@ -129,6 +129,10 @@ For example, a checkout review can ask the team to compare the cart and order co
 
 例如，选择购物结账后，报告可能建议用测试数据对比购物车与订单确认环节，核实请求中是否包含订单编号。这项建议不能证明订单编号已发送。请在对应页面查阅 R、C 和 L 编号。审计工具拦截的连接需要另行验证网站自身的控制措施。政策缺失或适用范围待核实时，优先处理证据缺口。仅复核政策以及客户综合报告不显示场景选项。
 
+With no scenario selected, the workspace and website PDF use the same checks. For example, a cookie name associated with security prompts a purpose check with the security team. A preference cookie prompts a return visit to compare the recorded choice with actual connections. Names are clues only. For multiple retention passages, match each clause to a data type before testing deletion.
+
+不选场景时，工作台和网站 PDF 使用相同的核查建议。例如，名称疑似与安全防护有关的 Cookie 会提示向安全团队确认用途。疑似保存偏好的 Cookie 会提示再次访问，对照已选偏好和实际连接。名称仅提供线索。政策中有多处保存期限时，先逐条确认适用的数据类型，再核对删除记录。
+
 ## Reading the client report / 如何阅读客户报告
 
 Start with **Who should act next**. Use the A-number to find the same item in the evidence appendix and follow-up checklist. Suggested teams are recommendations. The report does not name internal assignees. A browser connection attempt cannot establish that a supplier received or used information.

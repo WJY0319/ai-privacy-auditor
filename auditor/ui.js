@@ -4203,7 +4203,7 @@ function workChecklist(d,tasks,card,openTask){
     function highlight(){
       const {x,i,confirmed,waiting,overdue,due}=firstOpen
       const reason=confirmed?t('Confirmed issue','已确认问题'):waiting?t('More evidence needed','待补充证据'):priorityName(x.rank)
-      const group=taskChecks(questions,i)[0]
+      const group=reportAdvice(d,x,taskChecks(questions,i)[0])
       label.dataset.finding=followupId(i)
       label.textContent=[t('Start with ','优先处理 ')+followupId(i),plainTaskTitle(d,x),reason,overdue?t('Overdue · Due ','已逾期 · 截止 ')+due:''].filter(Boolean).join(' · ')
       if(group)hint.textContent=t('Ask the '+group.owner+' for '+group.proof.charAt(0).toLowerCase()+group.proof.slice(1),'建议请'+group.owner+'提供'+group.proof)
@@ -4415,7 +4415,7 @@ function decisionCard(d,site,anchor,ranks,openTask){
     }
     function drawHighlight(i,x,review){
       const row=taskRow(d,x.key)
-      const checks=taskChecks(questions,i)
+      const checks=taskChecks(questions,i).map(group=>reportAdvice(d,x,group))
       const item=add(rows,'li')
       const desc=add(item,'div')
       const title=plainTaskTitle(d,x)
@@ -4560,7 +4560,7 @@ function reportAdvice(d,x,group,scenario){
       if(step)advice.fix=t('Document who operates the address and whether it supports '+scenario.feature+'. Disable unnecessary connections in testing and verify the feature still works.','补全地址运营方及其是否用于'+scenario.feature+'的记录。在测试环境中停用不必要的连接，确认相关功能仍可使用。')
       advice.question=t('Which feature initiates this connection, and who operates the destination?','哪个功能触发了这次连接？目标地址由谁运营？')
       advice.retest=step?t('Compare '+step+'. Record when the address first appears and confirm its operator against the supplier list.','对比'+step+'两个环节，记录该地址首次出现的时点，并对照供应商清单确认运营方。'):
-        t('Match the address to the supplier register. Repeat the visit with the suspected feature disabled in a test environment and compare connections.','对照供应商清单确认地址归属。在测试环境中暂时关闭相关功能，复测该连接是否仍出现。')
+        t('Match the address to the supplier list. Repeat the visit with the suspected feature disabled in a test environment and compare connections.','对照供应商清单确认地址归属。在测试环境中暂时关闭相关功能，复测该连接是否仍出现。')
     }else if(resources){
       advice.fix=t('Correct when the tool loads under the agreed settings. Check loading and data transmission separately.','按确认的设置调整工具加载时机，分别检查工具加载和数据发送。')
       advice.proof=t('Separate records for loading the tool and sending activity data.','工具加载记录和行为数据发送记录，分开列示。')
@@ -4577,6 +4577,35 @@ function reportAdvice(d,x,group,scenario){
       advice.question=t('Is this service needed for '+scenario.feature+'?','这项服务是否用于'+scenario.feature+'？')
       advice.retest=t('Compare connections during '+step+'. Match each use to a documented purpose and the applicable policy clause.','对比'+step+'时的连接记录，逐项核对登记用途和适用条款。')
     }
+  }else if(row.cookies?.length&&(!step||row.cookies.every(i=>page.cookies?.[i]?.purpose_hint==='security'))){
+    const cookies=row.cookies.map(i=>page.cookies?.[i])
+    const hints=new Set(cookies.map(c=>c?.purpose_hint||'unknown'))
+    if(hints.size===1&&hints.has('preferences')){
+      advice.question=t('Does the saved choice still apply after a new visit?','重新访问时，网站是否仍遵循已保存的选择？')
+      advice.proof=t('A record of the selected preference and the behavior after reopening the page. Omit cookie values.','用户选择与重新打开页面后的行为对照，请勿提供 Cookie 值。')
+      advice.retest=t('The name suggests a saved choice. Refuse optional cookies, reopen the page and check both the displayed preference and actual requests.','名称提示可能用于保存偏好。拒绝可选 Cookie 后重新打开页面，分别核对显示的选择和实际连接。')
+    }else if(hints.size===1&&hints.has('security')){
+      advice.question=t('Which protection depends on this cookie?','哪项安全措施需要这个 Cookie？')
+      advice.proof=t('The security feature description, expiry setting and any secondary uses. Omit values.','安全功能说明、到期设置及其他用途，请省略 Cookie 值。')
+      advice.retest=t('The name suggests a security function. Confirm the purpose and expiry with the security team before changing settings.','名称提示可能用于安全防护。调整设置前，请安全团队核实具体用途和有效期。')
+      advice.fix=t('Correct any confirmed secondary use while preserving the security function. Verify both in a test environment.','修正已确认的不当附加用途，保留必要的安全功能，并在测试环境中分别验收。')
+    }else if([...hints].every(h=>['analytics','marketing'].includes(h))){
+      advice.question=t('Are these cookies actually used for measurement or advertising? When are they first set?','这些 Cookie 是否实际用于统计或广告？首次写入发生在什么时候？')
+      advice.proof=t('A redacted timeline of consent choices, cookie creation and related connections.','脱敏时间记录，包括用户选择、Cookie 写入和相关连接。')
+      advice.retest=t('The names suggest analytics or advertising. Check actual use, then compare first appearance before a choice, after refusal and on return.','名称提示可能与统计或广告有关。请先核实用途，再对比选择前、拒绝后和再次访问时的写入情况。')
+    }else if(cookies.some(c=>c?.cross_site)){
+      advice.question=t('Who controls each external cookie domain, and what feature needs it?','外部 Cookie 所属域名由谁管理？哪个功能需要它？')
+      advice.proof=t('A mapping of cookie domains to providers, features and expiry settings. Omit values.','Cookie 域名、服务商、功能和有效期对照表，无需提供值。')
+      advice.retest=t('Match each external domain to its operator. Repeat the visit with optional cookies refused and compare which domains remain.','核对各外部域名的运营方。拒绝可选 Cookie 后复测，比较仍出现的域名。')
+    }else if(hints.has('unknown')){
+      advice.retest=t('Identify which feature writes each cookie. Repeat the same action in a fresh browser session and compare names and lifetimes without recording values.','请确认各 Cookie 由哪个功能写入。使用新的浏览器会话重复同一操作，比较名称和有效期，无需记录值。')
+    }
+  }else if(row.topic==='数据保留'&&!step&&row.citations?.length){
+    const multiple=new Set(row.citations.map(c=>c.line)).size>1
+    advice.question=multiple?t('Which data does each quoted retention rule cover? Do any exceptions apply?','各处引用的保存条款分别适用于哪些数据？有哪些例外？'):
+      t('When does the stated period start, and does it include backups?','引文中的保存期限从何时起算？是否也适用于备份？')
+    advice.retest=multiple?t('Map each clause to a data type before comparing deletion records. Check exceptions and backup expiry separately.','请先将各条款对应到具体数据类型，再核对删除记录。分别检查例外条件和备份到期时间。'):
+      t('Compare the quoted rule with deletion records for one sample. Check the start date and confirm when backups expire.','抽查一条记录，对照引文核实起算日期、实际删除日期和备份到期时间。')
   }else if(row.cookies?.length&&step){
     advice.fix=t('Adjust the timing and lifetime of optional cookies used for '+scenario.feature+'. Verify the feature still works after refusal.','调整'+scenario.feature+'涉及的可选 Cookie 的写入时间和有效期，复测拒绝后相关功能能否使用。')
     advice.proof=t('Cookie names and lifetimes at each step, without values.','各环节的 Cookie 名称和有效期，无需提供值。')
