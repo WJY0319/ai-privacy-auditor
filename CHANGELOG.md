@@ -1,6 +1,6 @@
 # Community release notes
 
-## 5.0.0 (unreleased)
+## 5.0.0
 
 - Tailor bilingual website PDFs to an optional [follow-up scenario](docs/guide.md#tailor-a-client-pdf--按场景准备客户-pdf). Link checks to page evidence and distinguish suggested tests from recorded behavior.
 
@@ -70,13 +70,13 @@
 - Choose a full report or executive summary in the PDF dialog. Preview the selected content and approve it again after editing. Internal follow-up records stay out of the export.
 - Keep 4.x policy supplementation available and apply the same comparison and replay checks to 5.0 reports.
 
-## 4.9.0 (unreleased)
+### 4.9.0 development milestone included in 5.0.0
 
 - Start from a compact website form, check the default scope and see why a visit or document review is taking time.
 - Read consistent priority labels across the decision brief and client PDF. The first action includes suggested evidence. The printable follow-up checklist keeps the original references and puts open items in review order.
 - Search local history by archived client, site, date and report ID. Filter by report type or unfinished tracked tasks. Hidden selections remain visible as a count and can be cleared.
 
-## 4.8.0 (unreleased)
+### 4.8.0 development milestone included in 5.0.0
 
 - Switch between key issues, client evidence requests and remediation priorities in the decision brief. Keep original task references and separate resolved items.
 
@@ -86,44 +86,44 @@
 - Expand highlighted findings in plain language and jump to related client questions without changing draft selections.
 - Show evidence, material verification, saved tasks and per-export review status in an actionable checklist. Confirm an existing website policy in a linked version without revisiting the site.
 
-## 4.7.0 (unreleased)
+### 4.7.0 development milestone included in 5.0.0
 
 - Supplement a saved 4.x website review with a manually selected policy URL or local searchable PDF. Preview the extracted evidence before saving.
 - Reanalyse original observations using the saved checklists, update cross-page consistency and retain linked versions in local history. Protect the original from deletion while versions exist.
 - Distinguish pending and manually confirmed policy applicability in the decision brief and client report. Keep updates separate from fresh visits, trends and retests.
 
-## 4.6.0 (unreleased)
+### 4.6.0 development milestone included in 5.0.0
 
 - Wait for delayed policy text, filter specialist links and flag error pages served as successful responses.
 - Keep website observations when the notice fails. Explain missing evidence and offer a separate policy URL or local PDF review.
 - Stop guided resubmission on a website rate limit. See the [compatibility checks and limitations](benchmarks/validation46.md).
 
-## 4.5.0 (unreleased)
+### 4.5.0 development milestone included in 5.0.0
 
 - Review and confirm individual audit and client portfolio reports before PDF delivery. Identify the reviewer on the cover and check for updated records before export.
 - Track material verification separately from receipt. Existing received items remain unverified until reviewed.
 - Add selected response summaries, material counts and saved remediation progress. Keep private files, reply text, individual owners and notes out of automatic exports.
 - Exclude resolved tasks from the printable follow-up checklist while preserving the original findings and progress.
 
-## 4.4.0 (unreleased)
+### 4.4.0 development milestone included in 5.0.0
 
 - Log when questions were sent, keep timestamped client replies and track outstanding materials per saved report and topic.
 - Resume open questions from local reminders. Batch logging skips closed and previously sent topics. Nothing is sent externally.
 - Store optional redacted attachments with the report in the local database. Keep correspondence out of audit exports and include it in encrypted backups. Support restoring pre-4.4 backup schemas.
 
-## 4.3.0 (unreleased)
+### 4.3.0 development milestone included in 5.0.0
 
 - Put guided review and the quick form together on the bilingual home screen.
 - Resume saved client tasks, authorization checks and linked retests directly from a prioritized local queue. Show recent project reports when no action is pending.
 - Present one recommended action near the top of each decision brief. Keep findings separate from live task status.
 
-## 4.2.0 (unreleased)
+### 4.2.0 development milestone included in 5.0.0
 
 - Generate bilingual client questions and requests for supporting materials from local review tasks. Combine related findings while retaining report references.
 - Preview, copy or download selected requests as plain text. Keep report evidence, personal notes and remediation guidance out of client drafts.
 - Show suggested teams, conditional fixes and retest instructions separately, with links back to the original tasks.
 
-## 4.1.0 (unreleased)
+### 4.1.0 development milestone included in 5.0.0
 
 - Guide operators through a website, authorized client visit or policy-only review in English and Chinese. Keep the direct quick form available.
 - Suggest editable checklists locally from domain endings. Allow a basic review without regional checklists. Confirm the target before initiating the visit.
