@@ -83,7 +83,12 @@ with tempfile.TemporaryDirectory(prefix="Portable test ") as folder:
         assert device["ram_bytes"] is None or device["ram_bytes"] > 0
         assert device["free_bytes"] is None or device["free_bytes"] >= 0
         assert device["recommendation"] in (None, "qwen3:4b", "qwen2.5:1.5b")
-        assert b"AI Privacy Auditor" in call("")
+        home = call("")
+        assert b"AI Privacy Auditor" in home
+        scripts = re.findall(r'<script src="/([a-z0-9_]+[.]js)"', home.decode())
+        assert {"guided.js", "followup.js", "delivery.js", "remediation.js"} <= set(scripts)
+        for script in scripts:
+            assert call(script) == (root / "auditor" / script).read_bytes(), script
         assert b"mountAISetup" in call("ai_setup.js")
         assert b"Interactive sample" in call("demo")
         assert b"onboarding" in call("ui.js") and b"#welcome" in call("workspace.css")

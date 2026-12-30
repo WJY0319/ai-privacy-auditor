@@ -21,8 +21,9 @@ args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--noupx
         "--name", "Auditor", "--specpath", "build", "--paths", str(root),
         "--collect-all", "uvicorn", "--collect-data", "tldextract",
         "--copy-metadata", "tldextract"]
-for asset in ["index.html", "demo.html", "ui.js", "ai_setup.js", "body.js", "workspace.css"]:
-    args.extend(["--add-data", f"{root}/auditor/{asset}:auditor"])
+for pattern in ("*.html", "*.js", "*.css"):
+    for asset in sorted((root / "auditor").glob(pattern)):
+        args.extend(["--add-data", f"{asset}:auditor"])
 subprocess.run([*args, "packaging_native/entry.py"], cwd=root, check=True)
 output.mkdir(exist_ok=True)
 runtime = output / "runtime"
